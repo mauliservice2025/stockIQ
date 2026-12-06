@@ -21,13 +21,11 @@ console.log('Module groups found in sidebar:', moduleGroupMatches);
 
 // Check that each group has corresponding links
 const groupMap = {
-  'group-procurement': ['#/purchase-planning', '#/requisitions', '#/orders', '#/grn'],
+  'group-procurement': ['#/purchase-planning', '#/requisitions', '#/orders', '#/grn', '#/returns'],
   'group-quality': ['#/quality', '#/putaway', '#/warehouse-map'],
   'group-inventory': ['#/inventory', '#/opening-balance', '#/transfers', '#/receive-transfers'],
-  'group-production': ['#/production'],
-  'group-dispatch': ['#/dispatch'],
-  'group-control': ['#/returns', '#/adjustments', '#/reports', '#/masters', '#/audit'],
   'group-billing': ['#/billing-dashboard', '#/job-cards', '#/billing-estimates', '#/draft-bills', '#/final-bills', '#/vehicle-delivery'],
+  'group-mis-reports': ['#/reports', '#/audit', '#/mis-reports?report=BILL_REGISTER'],
   'group-item-master-setup': ['#/item-dashboard', '#/item-master', '#/item-categories', '#/item-subcategories', '#/item-brands', '#/item-manufacturers', '#/vehicle-compatibility', '#/uom-master', '#/hsn-master', '#/stock-transfers', '#/stock-counts', '#/warranty-scrap', '#/inventory-rules', '#/stock-ledger'],
   'group-org-location': [
     '#/organizations', '#/branches', '#/financial-calendar', '#/doc-series', '#/holiday-master', '#/registration-config',
@@ -59,14 +57,6 @@ for (const [groupId, links] of Object.entries(groupMap)) {
     process.exit(1);
   }
   if (groupId === 'group-masters' && isGroupVisible) {
-    console.error(`FAIL: ${groupId} should be HIDDEN for Sagar!`);
-    process.exit(1);
-  }
-  if (groupId === 'group-production' && isGroupVisible) {
-    console.error(`FAIL: ${groupId} should be HIDDEN for Sagar!`);
-    process.exit(1);
-  }
-  if (groupId === 'group-dispatch' && isGroupVisible) {
     console.error(`FAIL: ${groupId} should be HIDDEN for Sagar!`);
     process.exit(1);
   }

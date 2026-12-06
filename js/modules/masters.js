@@ -27,32 +27,54 @@ window.MastersModule = {
 
 
   renderSuppliersMaster() {
-    const allSuppliers = window.DB.getAll('suppliers') || [];
-    const query = (this.vendorSearchQuery || '').toLowerCase().trim();
-    const suppliers = query 
-      ? allSuppliers.filter(s => 
-          (s.name && s.name.toLowerCase().includes(query)) ||
-          (s.code && s.code.toLowerCase().includes(query)) ||
-          (s.city && s.city.toLowerCase().includes(query)) ||
-          (s.phone && s.phone.toLowerCase().includes(query)) ||
-          (s.contact && s.contact.toLowerCase().includes(query)) ||
-          (s.category && s.category.toLowerCase().includes(query))
-        )
-      : allSuppliers;
+    if (this.vendorFromDate === undefined) this.vendorFromDate = this.getTodayDate();
+    if (this.vendorToDate === undefined) this.vendorToDate = this.getTodayDate();
+    const fromDate = this.vendorFromDate === 'ALL' ? '' : (this.vendorFromDate || '');
+    const toDate = this.vendorToDate === 'ALL' ? '' : (this.vendorToDate || '');
+    const suppliers = this.getFilteredSuppliers();
 
     return `
-      <div class="content-card" style="padding: 10px 14px;">
-        <div class="card-header" style="margin-bottom: 6px; padding-bottom: 6px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <div class="card-title" style="font-size: 14.5px; font-weight: 700; margin: 0; display: inline-flex; align-items: center; gap: 6px;">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--primary-400)" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              Approved Supplier & Vendor Master (SRM)
+      <div class="content-card" style="margin-top: 0; border-top: none; border-top-left-radius: 0; border-top-right-radius: 0;">
+        <!-- Master Header: Title, Controls, Search & Filter -->
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--border-subtle); margin: 0;">
+          <div>
+            <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+              <span>Supplier & Vendor Master</span>
             </div>
-            <span id="vendor-master-count" class="badge badge-subtle" style="font-size: 11px; padding: 2px 7px;">${suppliers.length} Vendors</span>
           </div>
 
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <div style="position: relative; width: 220px;">
+            <!-- Date Range Filter (From Date & To Date) -->
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">From:</span>
+                <input 
+                  type="date" 
+                  id="vendor-from-date" 
+                  class="form-control form-control-sm" 
+                  style="width: 125px; height: 28px; font-size: 11.5px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" 
+                  value="${fromDate}" 
+                  title="From Date (Default: Today)" 
+                  onchange="window.MastersModule.setVendorFromDate(this.value)"
+                />
+              </div>
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">To:</span>
+                <input 
+                  type="date" 
+                  id="vendor-to-date" 
+                  class="form-control form-control-sm" 
+                  style="width: 125px; height: 28px; font-size: 11.5px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" 
+                  value="${toDate}" 
+                  title="To Date (Default: Today)" 
+                  onchange="window.MastersModule.setVendorToDate(this.value)"
+                />
+              </div>
+            </div>
+
+            <!-- Search Input -->
+            <div style="position: relative; min-width: 180px; max-width: 240px;">
+              <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-muted); pointer-events: none;">🔍</span>
               <input 
                 type="text" 
                 id="vendor-master-search" 
@@ -60,12 +82,14 @@ window.MastersModule = {
                 placeholder="Search vendor, city, phone..." 
                 value="${this.vendorSearchQuery || ''}" 
                 oninput="window.MastersModule.handleVendorSearch(this.value)"
-                style="padding: 3px 8px 3px 30px !important; font-size: 11.5px; height: 28px; border-radius: var(--radius-sm);"
+                style="padding-left: 32px !important; padding-right: 28px !important;"
               />
-              <span style="position: absolute; left: 8px; top: 6px; font-size: 11px; opacity: 0.6; pointer-events: none;">🔍</span>
+              ${this.vendorSearchQuery ? `
+                <button type="button" onclick="window.MastersModule.handleVendorSearch('');" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;" title="Clear search">✕</button>
+              ` : ''}
             </div>
 
-            <button class="btn btn-primary btn-sm" onclick="window.MastersModule.showAddSupplierModal()" style="padding: 4px 12px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;">
+            <button class="btn btn-primary btn-sm" onclick="window.MastersModule.showAddSupplierModal()" style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
               <span>+ Onboard New Vendor</span>
             </button>
           </div>
@@ -96,12 +120,111 @@ window.MastersModule = {
     `;
   },
 
+  getTodayDate() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  },
+
+  getSupplierDate(s) {
+    if (!s) return '';
+    const raw = s.created_at || s.createdAt || s.onboarding_date || s.date || s.registration_date;
+    if (!raw) return '';
+    if (typeof raw !== 'string') {
+      try {
+        const d = new Date(raw);
+        if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+      } catch (e) {}
+      return '';
+    }
+    const trimmed = raw.trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+      return trimmed.slice(0, 10);
+    }
+    const dmyMatch = trimmed.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+    if (dmyMatch) {
+      return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+    }
+    try {
+      const d = new Date(trimmed);
+      if (!isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+    } catch (e) {}
+    return '';
+  },
+
+  setVendorFromDate(val) {
+    this.vendorFromDate = val || '';
+    const tbody = document.getElementById('vendor-master-tbody');
+    if (tbody) {
+      tbody.innerHTML = this.renderSupplierTableRows(this.getFilteredSuppliers());
+      const countEl = document.getElementById('vendor-master-count');
+      if (countEl) countEl.innerText = `${this.getFilteredSuppliers().length} Vendors`;
+    } else {
+      this.render();
+    }
+  },
+
+  setVendorToDate(val) {
+    this.vendorToDate = val || '';
+    const tbody = document.getElementById('vendor-master-tbody');
+    if (tbody) {
+      tbody.innerHTML = this.renderSupplierTableRows(this.getFilteredSuppliers());
+      const countEl = document.getElementById('vendor-master-count');
+      if (countEl) countEl.innerText = `${this.getFilteredSuppliers().length} Vendors`;
+    } else {
+      this.render();
+    }
+  },
+
+  getFilteredSuppliers() {
+    const allSuppliers = window.DB.getAll('suppliers') || [];
+    if (this.vendorFromDate === undefined) this.vendorFromDate = this.getTodayDate();
+    if (this.vendorToDate === undefined) this.vendorToDate = this.getTodayDate();
+    const fromDate = this.vendorFromDate === 'ALL' ? '' : (this.vendorFromDate || '');
+    const toDate = this.vendorToDate === 'ALL' ? '' : (this.vendorToDate || '');
+    const query = (this.vendorSearchQuery || '').toLowerCase().trim();
+
+    return allSuppliers.filter(s => {
+      const sDate = this.getSupplierDate(s);
+      if (fromDate && (!sDate || sDate < fromDate)) return false;
+      if (toDate && (!sDate || sDate > toDate)) return false;
+
+      if (query) {
+        const match = (s.name && s.name.toLowerCase().includes(query)) ||
+                      (s.code && s.code.toLowerCase().includes(query)) ||
+                      (s.city && s.city.toLowerCase().includes(query)) ||
+                      (s.phone && s.phone.toLowerCase().includes(query)) ||
+                      (s.contact && s.contact.toLowerCase().includes(query)) ||
+                      (s.category && s.category.toLowerCase().includes(query));
+        if (!match) return false;
+      }
+      return true;
+    });
+  },
+
   renderSupplierTableRows(suppliers) {
+    const allSuppliers = window.DB.getAll('suppliers') || [];
+    const fromDate = this.vendorFromDate === 'ALL' ? '' : (this.vendorFromDate || '');
+    const toDate = this.vendorToDate === 'ALL' ? '' : (this.vendorToDate || '');
+
     if (!suppliers || suppliers.length === 0) {
       return `
         <tr>
-          <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 24px 10px; font-size: 12px;">
-            No suppliers or vendors found.
+          <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 35px 10px; font-size: 12px;">
+            <div style="font-size: 26px; margin-bottom: 6px;">📅</div>
+            <div style="font-size: 13.5px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">
+              No suppliers or vendors found ${(fromDate || toDate) ? `for ${fromDate === toDate ? `today (${fromDate})` : `date range ${fromDate} to ${toDate}`}` : 'matching current criteria'}.
+            </div>
+            <div style="font-size: 12px; color: var(--text-muted);">
+              ${allSuppliers.length > 0 ? `There are ${allSuppliers.length} vendor records on other dates. Adjust From/To date filter to view them.` : 'You can onboard a new vendor using "+ Onboard New Vendor".'}
+            </div>
           </td>
         </tr>
       `;
@@ -177,17 +300,7 @@ window.MastersModule = {
     this.vendorSearchQuery = (query || '').toLowerCase().trim();
     const tbody = document.getElementById('vendor-master-tbody');
     if (tbody) {
-      const allSuppliers = window.DB.getAll('suppliers') || [];
-      const filtered = this.vendorSearchQuery 
-        ? allSuppliers.filter(s => 
-            (s.name && s.name.toLowerCase().includes(this.vendorSearchQuery)) ||
-            (s.code && s.code.toLowerCase().includes(this.vendorSearchQuery)) ||
-            (s.city && s.city.toLowerCase().includes(this.vendorSearchQuery)) ||
-            (s.phone && s.phone.toLowerCase().includes(this.vendorSearchQuery)) ||
-            (s.contact && s.contact.toLowerCase().includes(this.vendorSearchQuery)) ||
-            (s.category && s.category.toLowerCase().includes(this.vendorSearchQuery))
-          )
-        : allSuppliers;
+      const filtered = this.getFilteredSuppliers();
       tbody.innerHTML = this.renderSupplierTableRows(filtered);
       const countEl = document.getElementById('vendor-master-count');
       if (countEl) countEl.innerText = `${filtered.length} Vendors`;
@@ -268,7 +381,11 @@ window.MastersModule = {
               </div>
               <div class="form-group">
                 <label class="form-label" style="font-weight: 600;">PIN / Postal Code</label>
-                <input type="text" id="new-sup-pincode" list="sup-pincode-datalist" class="form-control cell-mono" placeholder="e.g. 411026" value="" maxlength="10" oninput="window.MastersModule.lookupAddressByPin(this.value, 'new')">
+                <div style="position: relative;">
+                  <input type="text" id="new-sup-pincode" list="sup-pincode-datalist" class="form-control cell-mono" placeholder="e.g. 411026" value="" maxlength="10" oninput="window.MastersModule.lookupAddressByPin(this.value, 'new')" onblur="window.MastersModule.lookupAddressByPin(this.value, 'new')" onpaste="setTimeout(() => window.MastersModule.lookupAddressByPin(this.value, 'new'), 0)">
+                  <span id="new-sup-pin-spinner" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; display: none;">⏳</span>
+                </div>
+                <div id="new-sup-address-feedback" style="font-size: 10px; line-height: 1.2; margin-top: 3px; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
               </div>
             </div>
           </div>
@@ -410,7 +527,7 @@ window.MastersModule = {
     const remarks = document.getElementById('new-sup-remarks') ? document.getElementById('new-sup-remarks').value.trim() : '';
     const rating = document.getElementById('new-sup-rating') ? Number(document.getElementById('new-sup-rating').value) || 4.5 : 4.5;
 
-    window.DB.insert('suppliers', {
+    const newSup = {
       id: code,
       code: code,
       name: name,
@@ -437,7 +554,12 @@ window.MastersModule = {
       is_approved: true,
       status: 'APPROVED',
       created_at: new Date().toISOString()
-    });
+    };
+
+    window.DB.insert('suppliers', newSup);
+    if (window.DB && typeof window.DB.syncSupplierToBackend === 'function') {
+      window.DB.syncSupplierToBackend(newSup, 'POST');
+    }
 
     window.DB.logAudit('CREATE_SUPPLIER', 'MASTERS', code, `Onboarded vendor ${name} (${code}).`);
     window.State.closeModal();
@@ -446,11 +568,19 @@ window.MastersModule = {
   },
 
   refreshSupplierMasterView() {
-    if (window.OrgLocationModule && (window.location.hash === '#/suppliers' || window.location.hash === '#/supplier-master' || window.OrgLocationModule.activeTab === 'SUPPLIERS')) {
-      window.OrgLocationModule.render();
-    } else if (typeof window.MastersModule.render === 'function') {
-      const container = document.getElementById('view-container');
-      if (container) window.MastersModule.render(container);
+    this.vendorSearchQuery = '';
+    const currentHash = (window.location && window.location.hash ? window.location.hash.split('?')[0] : '');
+    if (currentHash !== '#/suppliers' && currentHash !== '#/supplier-master') {
+      window.location.hash = '#/suppliers';
+      return;
+    }
+    if (window.App && typeof window.App.handleRoute === 'function') {
+      window.App.handleRoute(false);
+    } else {
+      const container = document.getElementById('view-container') || document.getElementById('main-content');
+      if (container && typeof window.MastersModule.render === 'function') {
+        window.MastersModule.render(container);
+      }
     }
   },
 
@@ -532,7 +662,11 @@ window.MastersModule = {
               </div>
               <div class="form-group">
                 <label class="form-label" style="font-weight: 600;">PIN / Postal Code</label>
-                <input type="text" id="edit-sup-pincode" list="sup-pincode-datalist" class="form-control cell-mono" placeholder="e.g. 411026" value="${s.pincode || ''}" maxlength="10" oninput="window.MastersModule.lookupAddressByPin(this.value, 'edit')">
+                <div style="position: relative;">
+                  <input type="text" id="edit-sup-pincode" list="sup-pincode-datalist" class="form-control cell-mono" placeholder="e.g. 411026" value="${s.pincode || ''}" maxlength="10" oninput="window.MastersModule.lookupAddressByPin(this.value, 'edit')" onblur="window.MastersModule.lookupAddressByPin(this.value, 'edit')" onpaste="setTimeout(() => window.MastersModule.lookupAddressByPin(this.value, 'edit'), 0)">
+                  <span id="edit-sup-pin-spinner" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; display: none;">⏳</span>
+                </div>
+                <div id="edit-sup-address-feedback" style="font-size: 10px; line-height: 1.2; margin-top: 3px; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
               </div>
             </div>
           </div>
@@ -858,64 +992,19 @@ window.MastersModule = {
 
   lookupAddressByPin(pin, prefix = 'new') {
     const cleanPin = String(pin || '').replace(/\D/g, '').slice(0, 6);
+    const key = prefix === 'edit' ? 'editSupplier' : 'newSupplier';
     const feedback = document.getElementById(`${prefix}-sup-address-feedback`);
 
     if (cleanPin.length !== 6) {
-      if (feedback && cleanPin.length === 0) feedback.style.display = 'none';
+      if (feedback && String(pin || '').trim().length === 0) {
+        feedback.style.display = 'none';
+        feedback.innerHTML = '';
+      }
       return;
     }
 
-    const res = this.getAddressFromMaster({ pincode: cleanPin });
-    if (res && (res.city || res.state)) {
-      const cityEl = document.getElementById(`${prefix}-sup-city`);
-      const stateEl = document.getElementById(`${prefix}-sup-state`);
-      const pinEl = document.getElementById(`${prefix}-sup-pincode`);
-
-      if (cityEl && (!cityEl.value || cityEl.value.trim() === '' || prefix === 'new' || cityEl.dataset.autofilled === 'true')) {
-        cityEl.value = res.city || cityEl.value;
-        cityEl.dataset.autofilled = 'true';
-      }
-      if (stateEl) {
-        stateEl.value = res.state || stateEl.value;
-        stateEl.dataset.autofilled = 'true';
-      }
-      if (pinEl && pinEl.value !== cleanPin) {
-        pinEl.value = cleanPin;
-      }
-      if (feedback) {
-        feedback.style.display = 'block';
-        feedback.style.color = 'var(--color-success, #10b981)';
-        feedback.innerHTML = `<span style="display: inline-flex; align-items: center; gap: 4px;">📍 Fetched from Address Master: <strong>${res.city || ''}${res.state ? ', ' + res.state : ''}</strong> (PIN: ${cleanPin})</span>`;
-      }
-    } else {
-      // Async fallback to public postal API if online
-      if (typeof fetch === 'function') {
-        fetch(`https://api.postalpincode.in/pincode/${cleanPin}`)
-          .then(r => r.json())
-          .then(data => {
-            if (Array.isArray(data) && data[0] && data[0].Status === 'Success' && Array.isArray(data[0].PostOffice) && data[0].PostOffice.length > 0) {
-              const po = data[0].PostOffice[0];
-              const city = (po.Block && po.Block !== 'NA') ? po.Block : (po.District || po.Name);
-              const state = po.State || 'Maharashtra';
-              const cityEl = document.getElementById(`${prefix}-sup-city`);
-              const stateEl = document.getElementById(`${prefix}-sup-state`);
-              if (cityEl && (!cityEl.value || cityEl.dataset.autofilled === 'true')) {
-                cityEl.value = city;
-                cityEl.dataset.autofilled = 'true';
-              }
-              if (stateEl) {
-                stateEl.value = state;
-                stateEl.dataset.autofilled = 'true';
-              }
-              if (feedback) {
-                feedback.style.display = 'block';
-                feedback.style.color = 'var(--color-success, #10b981)';
-                feedback.innerHTML = `<span style="display: inline-flex; align-items: center; gap: 4px;">📍 Fetched from Address Master: <strong>${city}, ${state}</strong> (PIN: ${cleanPin})</span>`;
-              }
-            }
-          })
-          .catch(() => {});
-      }
+    if (window.PincodeHelper) {
+      window.PincodeHelper.applyToFields(cleanPin, key);
     }
   },
 
@@ -1152,6 +1241,10 @@ window.MastersModule = {
       if (!confirm(`Are you sure you want to delete vendor "${s.name}" (${s.code})?\n\nThis action cannot be undone.`)) {
         return;
       }
+    }
+
+    if (window.DB && typeof window.DB.syncSupplierToBackend === 'function') {
+      window.DB.syncSupplierToBackend(s, 'DELETE');
     }
 
     const deleted = window.DB.delete('suppliers', s.id || s.code);

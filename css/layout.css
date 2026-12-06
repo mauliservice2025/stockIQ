@@ -96,12 +96,12 @@
   letter-spacing: 0.5px;
 }
 
-/* Pin / Unpin Toggle Button */
+/* Pin / Unpin (Minimise / Maximise) Toggle Button */
 .sidebar-pin-btn {
   margin-left: auto;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-medium);
+  color: var(--text-secondary);
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
@@ -114,11 +114,19 @@
   flex-shrink: 0;
 }
 
+.sidebar-pin-btn svg {
+  transition: transform 0.25s ease;
+}
+
+.sidebar.collapsed .sidebar-pin-btn svg {
+  transform: rotate(180deg);
+}
+
 .sidebar-pin-btn:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--bg-surface-elevated);
   border-color: var(--primary-400);
-  transform: scale(1.08);
+  transform: scale(1.06);
 }
 
 .sidebar.pinned .sidebar-pin-btn,
@@ -127,6 +135,34 @@
   background: var(--primary-600);
   border-color: var(--primary-400);
   box-shadow: 0 0 10px var(--primary-glow);
+}
+
+/* Header Module & Sub-Module Search Bar */
+.header-search-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 320px;
+  max-width: 100%;
+}
+
+.header-search-container .sidebar-search-wrapper {
+  width: 100%;
+  height: 38px;
+  background: var(--bg-input, var(--bg-surface));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0 10px 0 12px;
+}
+
+.header-search-container .sidebar-search-count {
+  padding: 2px 8px;
+  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* --------------------------------------------------------------------------
@@ -1438,7 +1474,7 @@
    2. MAIN WRAPPER & TOP APP HEADER
    -------------------------------------------------------------------------- */
 .main-wrapper {
-  margin-left: var(--sidebar-width); /* Default 280px margin matching wide sidebar */
+  margin-left: var(--sidebar-width);
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1447,12 +1483,14 @@
   transition: margin-left 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
-/* When sidebar is unpinned (collapsed), main content uses compact margin so hover overlays smoothly */
+/* When sidebar is minimised (collapsed), main screen uses compact 72px margin */
 .sidebar.collapsed ~ .main-wrapper {
   margin-left: var(--sidebar-collapsed-width);
 }
 
-/* When sidebar is pinned (fixed open), main content shifts for the full fixed sidebar */
+/* As sidebar expands (via < button OR mouse cursor hover), main screen shifts smoothly */
+.sidebar.collapsed:hover ~ .main-wrapper,
+.sidebar.collapsed:focus-within ~ .main-wrapper,
 .sidebar.pinned ~ .main-wrapper,
 .sidebar:not(.collapsed) ~ .main-wrapper {
   margin-left: var(--sidebar-width);
@@ -1466,7 +1504,7 @@
   border-bottom: 1px solid var(--border-subtle);
   position: sticky;
   top: 0;
-  z-index: 90;
+  z-index: 120;
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -15,22 +15,9 @@ window.DashboardModule = {
       if (!window.DB.isPlantActive(p.plant_id)) return false;
       return plantId === 'ALL' || p.plant_id === plantId;
     });
-    const prs = window.DB.getAll('requisitions').filter(r => {
-      if (!window.DB.isPlantActive(r.plant_id)) return false;
-      return plantId === 'ALL' || r.plant_id === plantId;
-    });
-    const prdOrders = window.DB.getAll('productionOrders').filter(p => {
-      if (!window.DB.isPlantActive(p.plant_id)) return false;
-      return plantId === 'ALL' || p.plant_id === plantId;
-    });
-    const qas = window.DB.getAll('qualityInspections').filter(q => {
-      let pId = q.plant_id || q.plantId;
-      if (!pId && q.ref_doc_type === 'GRN' && q.ref_doc_no) {
-        const grn = window.DB.getAll('goodsReceipts').find(g => g.grn_number === q.ref_doc_no);
-        if (grn) pId = grn.plant_id;
-      }
-      if (pId && !window.DB.isPlantActive(pId)) return false;
-      return plantId === 'ALL' || !pId || pId === plantId;
+    const grns = window.DB.getAll('goodsReceipts').filter(g => {
+      if (!window.DB.isPlantActive(g.plant_id)) return false;
+      return plantId === 'ALL' || g.plant_id === plantId;
     });
     const auditLogs = window.DB.getAll('auditLogs');
 
@@ -48,10 +35,8 @@ window.DashboardModule = {
       reservedUnits += (b.reserved || 0);
     });
 
-    const pendingPRCount = prs.filter(p => p.status === 'PENDING_APPROVAL').length;
     const activePOCount = pos.filter(p => p.status === 'APPROVED' || p.status === 'PARTIALLY_RECEIVED').length;
-    const pendingQACount = qas.filter(q => q.status === 'PENDING').length;
-    const activeProdCount = prdOrders.filter(p => p.status === 'IN_PROGRESS' || p.status === 'RELEASED').length;
+    const pendingGRNCount = grns.filter(g => g.status === 'PENDING' || g.status === 'DRAFT').length;
 
     // Low stock items
     const lowStockItems = [];
@@ -70,58 +55,28 @@ window.DashboardModule = {
     container.innerHTML = `
       <!-- Lifecycle Stepper Process Navigation -->
       <div class="lifecycle-stepper">
-        <div class="step-node completed" onclick="location.hash='#/purchase-planning'" style="cursor:pointer;" title="Click to view Planning">
-          <div class="step-index">1</div>
-          <div class="step-label">Planning</div>
-        </div>
-        <div class="step-divider completed"></div>
-        <div class="step-node completed" onclick="location.hash='#/requisitions'" style="cursor:pointer;" title="Requisitions">
-          <div class="step-index">2</div>
-          <div class="step-label">PR</div>
-        </div>
-        <div class="step-divider completed"></div>
         <div class="step-node completed" onclick="location.hash='#/orders'" style="cursor:pointer;" title="Purchase Orders">
-          <div class="step-index">3</div>
+          <div class="step-index">1</div>
           <div class="step-label">PO</div>
         </div>
         <div class="step-divider completed"></div>
         <div class="step-node completed" onclick="location.hash='#/grn'" style="cursor:pointer;" title="Goods Receipt">
-          <div class="step-index">4</div>
+          <div class="step-index">2</div>
           <div class="step-label">GRN</div>
         </div>
         <div class="step-divider completed"></div>
-        <div class="step-node active" onclick="location.hash='#/quality'" style="cursor:pointer;" title="Quality QA/QC">
-          <div class="step-index">5</div>
-          <div class="step-label">QA/QC</div>
-        </div>
-        <div class="step-divider"></div>
-        <div class="step-node" onclick="location.hash='#/putaway'" style="cursor:pointer;" title="Putaway">
-          <div class="step-index">6</div>
-          <div class="step-label">Putaway</div>
-        </div>
-        <div class="step-divider"></div>
-        <div class="step-node" onclick="location.hash='#/inventory'" style="cursor:pointer;" title="Inventory Stock">
-          <div class="step-index">7</div>
+        <div class="step-node active" onclick="location.hash='#/inventory'" style="cursor:pointer;" title="Inventory Stock">
+          <div class="step-index">3</div>
           <div class="step-label">Inventory</div>
         </div>
         <div class="step-divider"></div>
-        <div class="step-node" onclick="location.hash='#/production'" style="cursor:pointer;" title="Manufacturing WIP">
-          <div class="step-index">8</div>
-          <div class="step-label">Production</div>
-        </div>
-        <div class="step-divider"></div>
         <div class="step-node" onclick="location.hash='#/transfers'" style="cursor:pointer;" title="Stock Transfers">
-          <div class="step-index">9</div>
+          <div class="step-index">4</div>
           <div class="step-label">Transfer</div>
         </div>
         <div class="step-divider"></div>
-        <div class="step-node" onclick="location.hash='#/dispatch'" style="cursor:pointer;" title="Dispatch & Gate Pass">
-          <div class="step-index">10</div>
-          <div class="step-label">Dispatch</div>
-        </div>
-        <div class="step-divider"></div>
         <div class="step-node" onclick="location.hash='#/reports'" style="cursor:pointer;" title="MIS Reports">
-          <div class="step-index">11</div>
+          <div class="step-index">5</div>
           <div class="step-label">Reports</div>
         </div>
       </div>
@@ -152,7 +107,7 @@ window.DashboardModule = {
           <div class="kpi-value">${Math.round(availableUnits).toLocaleString('en-IN')} <span style="font-size:14px; color:var(--text-muted);">Units</span></div>
           <div class="kpi-footer">
             <span style="color:var(--primary-400); font-weight:600;">${Math.round(reservedUnits)}</span>
-            <span class="kpi-subtitle">Reserved for Production Orders</span>
+            <span class="kpi-subtitle">Reserved Stock</span>
           </div>
         </div>
 
@@ -165,20 +120,20 @@ window.DashboardModule = {
           </div>
           <div class="kpi-value">${lowStockItems.length} <span style="font-size:14px; color:var(--text-muted);">SKUs</span></div>
           <div class="kpi-footer">
-            <a href="#/purchase-planning" style="color:var(--color-danger); font-weight:700; text-decoration:none;">View Replenishment Plan →</a>
+            <a href="#/orders" style="color:var(--color-danger); font-weight:700; text-decoration:none;">View Purchase Orders →</a>
           </div>
         </div>
 
         <div class="kpi-card">
           <div class="kpi-header">
-            <span class="kpi-label">Pending Inward / QA</span>
+            <span class="kpi-label">Active Orders & Receipts</span>
             <div class="kpi-icon-wrap warning">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
             </div>
           </div>
-          <div class="kpi-value">${pendingQACount + pendingPRCount} <span style="font-size:14px; color:var(--text-muted);">Tasks</span></div>
+          <div class="kpi-value">${activePOCount} <span style="font-size:14px; color:var(--text-muted);">Active POs</span></div>
           <div class="kpi-footer">
-            <span class="kpi-subtitle">${pendingPRCount} PR Approvals, ${pendingQACount} QA Holds</span>
+            <span class="kpi-subtitle">${pendingGRNCount} Pending GRN Receipts</span>
           </div>
         </div>
       </div>
@@ -258,7 +213,7 @@ window.DashboardModule = {
                 <span style="width:8px; height:8px; border-radius:50%; background:var(--color-info);"></span> Inward GRN
               </span>
               <span style="display:flex; align-items:center; gap:4px; color:var(--primary-400);">
-                <span style="width:8px; height:8px; border-radius:50%; background:var(--primary-400);"></span> Production Issue
+                <span style="width:8px; height:8px; border-radius:50%; background:var(--primary-400);"></span> Stock Consumption / Outward
               </span>
             </div>
           </div>
@@ -304,10 +259,10 @@ window.DashboardModule = {
         <div class="card-header">
           <div class="card-title">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-danger)" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            Critical Production Shortage & Replenishment Queue
+            Critical Stock Shortage & Reorder Queue
           </div>
-          <button class="btn btn-primary btn-sm" onclick="location.hash='#/purchase-planning'">
-            Open Automated Planning Engine →
+          <button class="btn btn-primary btn-sm" onclick="location.hash='#/orders'">
+            + Create Purchase Order →
           </button>
         </div>
 
@@ -345,8 +300,8 @@ window.DashboardModule = {
                   <td><span class="status-pill status-draft">${item.lead_time_days} Days</span></td>
                   <td><span class="status-pill status-rejected">BELOW REORDER</span></td>
                   <td>
-                    <button class="btn btn-primary btn-sm" onclick="window.DashboardModule.createQuickPR('${item.id}')">
-                      + Quick PR
+                    <button class="btn btn-primary btn-sm" onclick="location.hash='#/orders'">
+                      + Create PO
                     </button>
                   </td>
                 </tr>
@@ -363,7 +318,7 @@ window.DashboardModule = {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary-400)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
             Live Material Movement & Audit Stream
           </div>
-          <a href="#/audit" class="btn btn-secondary btn-sm">Full Audit Trail →</a>
+          <a href="#/reports" class="btn btn-secondary btn-sm">Full Audit Trail →</a>
         </div>
         <div class="table-responsive">
           <table class="data-table">
@@ -393,92 +348,5 @@ window.DashboardModule = {
         </div>
       </div>
     `;
-  },
-
-  createQuickPR(itemId) {
-    const item = window.DB.getById('items', itemId);
-    if (!item) return;
-
-    window.State.showModal({
-      title: `⚡ Quick Purchase Requisition: ${item.code}`,
-      contentHtml: `
-        <form id="quick-pr-form" onsubmit="window.DashboardModule.submitQuickPR(event, '${item.id}')">
-          <div class="form-grid">
-            <div class="form-group">
-              <label class="form-label">Material SKU</label>
-              <input type="text" class="form-control" value="${item.code} - ${item.name}" disabled>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Suggested Order Qty (${item.base_uom}) <span class="required">*</span></label>
-              <input type="number" id="quick-pr-qty" class="form-control" value="${item.moq || 100}" min="1" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Required By Date <span class="required">*</span></label>
-              <input type="date" id="quick-pr-date" class="form-control" value="${new Date(Date.now() + 7*86400000).toISOString().split('T')[0]}" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Priority</label>
-              <select id="quick-pr-priority" class="filter-select" style="width:100%;">
-                <option value="HIGH">High Priority</option>
-                <option value="URGENT">Urgent Line Stop</option>
-                <option value="MEDIUM">Medium</option>
-              </select>
-            </div>
-            <div class="form-group full-width">
-              <label class="form-label">Requisition Justification</label>
-              <textarea id="quick-pr-justification" class="form-control">Automated critical replenishment trigger: stock fell below reorder level ${item.reorder_level} ${item.base_uom}.</textarea>
-            </div>
-          </div>
-          <div class="modal-footer" style="padding-right:0; padding-bottom:0;">
-            <button type="button" class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-            <button type="submit" class="btn btn-primary">Generate Purchase Requisition</button>
-          </div>
-        </form>
-      `
-    });
-  },
-
-  submitQuickPR(e, itemId) {
-    e.preventDefault();
-    const item = window.DB.getById('items', itemId);
-    const qty = Number(document.getElementById('quick-pr-qty').value);
-    const reqDate = document.getElementById('quick-pr-date').value;
-    const priority = document.getElementById('quick-pr-priority').value;
-    const just = document.getElementById('quick-pr-justification').value;
-
-    const prNumber = `PR-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-
-    const targetPlantId = (window.State.currentPlantId !== 'ALL' && window.DB.isPlantActive(window.State.currentPlantId)) ? window.State.currentPlantId : (window.DB.getActivePlants()[0]?.id || 'PLANT-01');
-
-    window.DB.insert('requisitions', {
-      pr_number: prNumber,
-      plant_id: targetPlantId,
-      department_id: 'DEPT-01',
-      requested_by: window.State.currentUser.name,
-      required_date: reqDate,
-      priority: priority,
-      status: 'PENDING_APPROVAL',
-      justification: just,
-      items: [
-        {
-          item_id: item.id,
-          qty: qty,
-          uom: item.base_uom,
-          est_rate: item.last_purchase_price || item.standard_cost,
-          suggested_supplier: 'SUP-001'
-        }
-      ]
-    });
-
-    window.DB.logAudit(
-      'CREATE_PR',
-      'PROCUREMENT',
-      prNumber,
-      `Quick Purchase Requisition generated for ${qty} ${item.base_uom} of ${item.code}.`
-    );
-
-    window.State.closeModal();
-    window.State.showToast(`Requisition ${prNumber} created successfully! Pending manager sign-off.`);
-    location.hash = '#/requisitions';
   }
 };

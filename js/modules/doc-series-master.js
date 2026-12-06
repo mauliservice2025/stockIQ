@@ -77,7 +77,7 @@ window.DocSeriesMasterModule = {
       return mapped;
     }
     return [
-      { id: 'PLANT-01', code: 'MSC1', name: 'Mauli Service Center 1' },
+      { id: 'PLANT-01', code: 'MSC-01', name: 'Mauli Service Center - I' },
       { id: 'ALL', code: 'ALL', name: 'All Facilities (Global Series)' }
     ];
   },
@@ -224,8 +224,8 @@ window.DocSeriesMasterModule = {
     // Helper to ensure standard series for all workshop facilities (PLANT-01, PLANT-02, ALL)
     const ensureStandardSeries = (code, name, module, prefix) => {
       const branches = [
-        { id: `DNS-${prefix}-001`, branchId: 'PLANT-01', branchName: 'Mauli Service Center 1', branchCode: 'MSC1' },
-        { id: `DNS-${prefix}-002`, branchId: 'PLANT-02', branchName: 'Mauli Service Center 2', branchCode: 'MSC2' },
+        { id: `DNS-${prefix}-001`, branchId: 'PLANT-01', branchName: 'Mauli Service Center - I', branchCode: 'MSC1' },
+        { id: `DNS-${prefix}-002`, branchId: 'PLANT-02', branchName: 'Mauli Service Center - II', branchCode: 'MSC2' },
         { id: `DNS-${prefix}-ALL`, branchId: 'ALL', branchName: 'All Facilities (Global Series)', branchCode: 'ALL' }
       ];
       branches.forEach(b => {

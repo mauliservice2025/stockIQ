@@ -213,8 +213,8 @@ window.MisReportsModule = {
 
   getFacilityName(facId) {
     if (!facId) return 'All Facilities';
-    if (facId === 'PLANT-01' || facId === 'MSC1') return 'Mauli Service Center 1';
-    if (facId === 'PLANT-02' || facId === 'MSC2') return 'Mauli Service Center 2';
+    if (facId === 'PLANT-01' || facId === 'MSC1' || facId === 'MSC-01') return 'Mauli Service Center - I (MSC-01)';
+    if (facId === 'PLANT-02' || facId === 'MSC2' || facId === 'MSC-02') return 'Mauli Service Center - II (MSC-02)';
     const allPlants = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('plants') || []) : [];
     const p = allPlants.find(x => x.id === facId || x.code === facId);
     return p ? (p.name || p.title) : facId;
@@ -609,8 +609,8 @@ window.MisReportsModule = {
                 onchange="window.MisReportsModule.setFacilityFilter(this.value)"
               >
                 <option value="ALL" ${this.facilityFilter === 'ALL' ? 'selected' : ''}>All Facilities</option>
-                <option value="PLANT-01" ${this.facilityFilter === 'PLANT-01' ? 'selected' : ''}>Mauli Service Center 1 (MSC1)</option>
-                <option value="PLANT-02" ${this.facilityFilter === 'PLANT-02' ? 'selected' : ''}>Mauli Service Center 2 (MSC2)</option>
+                <option value="PLANT-01" ${this.facilityFilter === 'PLANT-01' ? 'selected' : ''}>Mauli Service Center - I (MSC-01)</option>
+                <option value="PLANT-02" ${this.facilityFilter === 'PLANT-02' ? 'selected' : ''}>Mauli Service Center - II (MSC-02)</option>
                 ${allPlants.filter(p => p.id !== 'PLANT-01' && p.id !== 'PLANT-02').map(p => `
                   <option value="${p.id}" ${this.facilityFilter === p.id ? 'selected' : ''}>${p.name || p.title || p.id}</option>
                 `).join('')}
@@ -779,20 +779,28 @@ window.MisReportsModule = {
 
       case 'ITEM_SERVICE_REVENUE': {
         let partsRev = 0, labourRev = 0, consumableRev = 0;
+        let transitClearedUnits = 0;
         validBills.forEach(b => {
           (b.items || []).forEach(it => {
             const amt = Number(it.amount || (it.qty * it.rate)) || 0;
+            const qty = Number(it.qty) || 1;
             const t = String(it.type || '').toUpperCase();
             if (t === 'LABOUR' || t === 'SERVICE') labourRev += amt;
-            else if (t === 'CONSUMABLE') consumableRev += amt;
-            else partsRev += amt;
+            else {
+              if (t === 'CONSUMABLE') consumableRev += amt;
+              else partsRev += amt;
+              const cleared = Number(it.transit_cleared_qty) || ((it.stock_permanently_deducted && it.stock_deducted) ? qty : 0);
+              transitClearedUnits += cleared;
+            }
           });
         });
+        const allBalances = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
+        const currentInTransit = allBalances.reduce((s, b) => s + ((window.DB && typeof window.DB.getBalanceTransitQty === 'function') ? window.DB.getBalanceTransitQty(b) : (Number(b.in_transit ?? b.quantity_in_transit ?? b.transit_qty ?? 0) || 0)), 0);
         const total = partsRev + labourRev + consumableRev;
         const labourShare = total > 0 ? Math.round((labourRev / total) * 100) : 0;
 
         return [
-          { label: 'Spare Parts Revenue', value: this.formatCurrency(partsRev), color: 'var(--primary-300)', sub: 'OEM & Aftermarket parts' },
+          { label: 'Spare Parts Revenue', value: this.formatCurrency(partsRev), color: 'var(--primary-300)', sub: `${transitClearedUnits} cleared from transit • ${currentInTransit} in transit` },
           { label: 'Labour / Service Revenue', value: this.formatCurrency(labourRev), color: 'var(--color-success)', sub: `${labourShare}% of total turnover` },
           { label: 'Consumables Revenue', value: this.formatCurrency(consumableRev), color: '#06b6d4', sub: 'Lubricants & Workshop oils' },
           { label: 'Gross Workshop Sales', value: this.formatCurrency(total), color: '#8b5cf6', sub: 'Parts + Labour combined' }
@@ -1052,9 +1060,19 @@ window.MisReportsModule = {
               </tr>
             </thead>
             <tbody>
-              ${validBills.length === 0 ? this.renderEmptyRow(11) : validBills.map(b => `
+              ${validBills.length === 0 ? this.renderEmptyRow(11) : validBills.map(b => {
+                const transitCleared = (b.items || []).reduce((sum, it) => {
+                  const t = String(it.type || '').toUpperCase();
+                  if (t === 'LABOUR' || t === 'SERVICE') return sum;
+                  const qty = Number(it.qty) || 1;
+                  return sum + (Number(it.transit_cleared_qty) || ((it.stock_permanently_deducted && it.stock_deducted) ? qty : 0));
+                }, 0);
+                return `
                 <tr>
-                  <td class="cell-mono font-bold" style="color: var(--primary-300);">${b.invoice_no || b.bill_no}</td>
+                  <td class="cell-mono font-bold" style="color: var(--primary-300);">
+                    <div>${b.invoice_no || b.bill_no}</div>
+                    ${transitCleared > 0 ? `<div style="font-size: 10px; font-weight: 600; color: var(--color-success); margin-top: 2px;">✓ Transit Cleared: ${transitCleared}</div>` : ''}
+                  </td>
                   <td>${this.formatDate(b.invoice_date || b.date)}</td>
                   <td>
                     <div style="font-weight: 600;">${b.customer_name || 'Customer'}</div>
@@ -1075,7 +1093,7 @@ window.MisReportsModule = {
                     <button type="button" class="btn btn-xs btn-primary" onclick="window.BillingModule.viewBillDetails('${b.id}')" title="View details">Open</button>
                   </td>
                 </tr>
-              `).join('')}
+              `; }).join('')}
             </tbody>
           </table>
         </div>
@@ -1458,6 +1476,8 @@ window.MisReportsModule = {
   // --------------------------------------------------------------------------
   renderItemServiceRevenueReport() {
     const validBills = this.filterRecords(this.getValidFinalBills());
+    const allBalances = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
+    const allItems = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('items') || []) : [];
     const itemsMap = {};
     const serviceMap = {};
     let totalPartsAmt = 0;
@@ -1478,8 +1498,18 @@ window.MisReportsModule = {
         } else {
           totalPartsAmt += amt;
           const k = it.code || it.item_code || it.name || 'Spare Part';
-          if (!itemsMap[k]) itemsMap[k] = { code: k, name: it.name || it.item_name || 'Spare Part', qty: 0, revenue: 0, type: t || 'PART' };
+          const cleared = Number(it.transit_cleared_qty) || ((it.stock_permanently_deducted && it.stock_deducted) ? qty : 0);
+          if (!itemsMap[k]) {
+            const matchedItem = allItems.find(m => m.code === k || m.id === it.item_id || m.id === k);
+            const itemBals = allBalances.filter(bal =>
+              (matchedItem && (bal.item_id === matchedItem.id || bal.item_id === matchedItem.code)) ||
+              bal.item_id === k || bal.item_code === k || bal.item_id === it.item_id
+            );
+            const inTransitNow = itemBals.reduce((s, bal) => s + ((window.DB && typeof window.DB.getBalanceTransitQty === 'function') ? window.DB.getBalanceTransitQty(bal) : (Number(bal.in_transit ?? bal.quantity_in_transit ?? bal.transit_qty ?? 0) || 0)), 0);
+            itemsMap[k] = { code: k, name: it.name || it.item_name || 'Spare Part', qty: 0, transitCleared: 0, inTransitNow, revenue: 0, type: t || 'PART' };
+          }
           itemsMap[k].qty += qty;
+          itemsMap[k].transitCleared += cleared;
           itemsMap[k].revenue += amt;
         }
       });
@@ -1496,16 +1526,25 @@ window.MisReportsModule = {
                 <th>Part Description</th>
                 <th style="width: 100px;">Category</th>
                 <th style="text-align: center; width: 100px;">Units Sold</th>
+                <th style="text-align: center; width: 180px;">Transit / Stock Status</th>
                 <th style="text-align: right;">Total Turnover (₹)</th>
               </tr>
             </thead>
             <tbody>
-              ${list.length === 0 ? this.renderEmptyRow(5) : list.map(p => `
+              ${list.length === 0 ? this.renderEmptyRow(6) : list.map(p => `
                 <tr>
                   <td class="cell-mono font-bold" style="color: var(--primary-300);">${p.code}</td>
                   <td style="font-weight: 600;">${p.name}</td>
                   <td><span class="badge badge-subtle">${p.type}</span></td>
                   <td style="text-align: center; font-weight: 700;">${p.qty}</td>
+                  <td style="text-align: center;">
+                    ${p.transitCleared > 0
+                      ? `<span class="badge badge-success" style="font-size: 11px;">✓ ${p.transitCleared} Cleared from Transit</span>`
+                      : `<span class="badge badge-subtle" style="font-size: 11px;">Direct Stock Issue</span>`}
+                    ${p.inTransitNow > 0
+                      ? `<div style="font-size: 10.5px; color: #f59e0b; font-weight: 600; margin-top: 2px;">${p.inTransitNow} still in transit</div>`
+                      : ''}
+                  </td>
                   <td style="text-align: right; font-weight: 700; color: var(--color-success);">${this.formatCurrency(p.revenue)}</td>
                 </tr>
               `).join('')}
@@ -2262,8 +2301,8 @@ window.MisReportsModule = {
 
     if (this.activeTab === 'FACILITY_COMPARISON') {
       const facMap = {
-        'PLANT-01': { id: 'PLANT-01', name: 'Mauli Service Center 1 (MSC1)', bills: 0, revenue: 0, collection: 0, balance: 0 },
-        'PLANT-02': { id: 'PLANT-02', name: 'Mauli Service Center 2 (MSC2)', bills: 0, revenue: 0, collection: 0, balance: 0 }
+        'PLANT-01': { id: 'PLANT-01', name: 'Mauli Service Center - I (MSC-01)', bills: 0, revenue: 0, collection: 0, balance: 0 },
+        'PLANT-02': { id: 'PLANT-02', name: 'Mauli Service Center - II (MSC-02)', bills: 0, revenue: 0, collection: 0, balance: 0 }
       };
 
       validBills.forEach(b => {

@@ -41,28 +41,26 @@ window.OrgLocationModule = {
     if (pageTopBar) pageTopBar.style.display = 'none';
 
     // If current route belongs to Store & Inventory Master, delegate to StoreInventoryModule
-    const currentHash = (window.location && window.location.hash) || '';
-    if (['#/stores', '#/store-master', '#/storage-locations', '#/racks', '#/shelves', '#/bins'].includes(currentHash)) {
+    const currentHash = ((window.location && window.location.hash) || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+    if (['#/stores', '#/store-master', '#/store-inventory', '#/store-master-setup', '#/storage-locations', '#/racks', '#/shelves', '#/bins'].includes(currentHash)) {
       if (window.StoreInventoryModule && typeof window.StoreInventoryModule.render === 'function') {
         window.StoreInventoryModule.render(container);
         return;
       }
     }
 
-    const storeContainer = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('store-inventory-subview-container') : null;
-    if (storeContainer && window.StoreInventoryModule && typeof window.StoreInventoryModule.renderActiveSubView === 'function') {
-      storeContainer.innerHTML = window.StoreInventoryModule.renderActiveSubView();
-      return;
-    }
-
     // Synchronize activeTab based on current window location hash if applicable
     const hash = (window.location && window.location.hash) || '';
     if (hash === '#/branches' || hash === '#/facilities') this.activeTab = 'BRANCHES';
+    else if (hash === '#/workflow-management') this.activeTab = 'WORKFLOW_MANAGEMENT';
     else if (hash === '#/doc-print-config' || hash === '#/document-print-configuration' || hash === '#/document-print-config') this.activeTab = 'DOC_PRINT_CONFIG';
     else if (hash === '#/financial-calendar') this.activeTab = 'FINANCIAL_CALENDAR';
     else if (hash === '#/doc-series' || hash === '#/document-series') this.activeTab = 'DOC_SERIES';
     else if (hash === '#/holiday-master' || hash === '#/holidays') this.activeTab = 'HOLIDAYS';
     else if (hash === '#/registration-config' || hash === '#/registration-configuration') this.activeTab = 'REGISTRATION_CONFIG';
+    else if (hash === '#/common-master' || hash === '#/lookup-master') this.activeTab = 'COMMON_MASTER';
+    else if (['#/address-master', '#/common-masters-2', '#/countries', '#/states', '#/districts', '#/cities', '#/pincodes'].includes(hash)) this.activeTab = 'ADDRESS_MASTER';
+    else if (hash === '#/tax-master') this.activeTab = 'TAX_MASTER';
     else if (hash === '#/organizations' || hash === '#/org-location') this.activeTab = 'ORGANIZATIONS';
 
     const allOrgs = window.DB.getAll('organizations') || [];
@@ -75,13 +73,17 @@ window.OrgLocationModule = {
 
     // Tab definitions with RBAC permission codes
     this.tabConfig = [
-      { key: 'ORGANIZATIONS', perm: 'ORG_MASTER', label: 'Organization Master' },
-      { key: 'BRANCHES', perm: 'BRANCH_MASTER', label: 'Facility Master' },
-      { key: 'DOC_PRINT_CONFIG', perm: 'DOC_PRINT_CONFIG_MASTER', label: 'Document Print Configuration Master' },
-      { key: 'FINANCIAL_CALENDAR', perm: 'FINANCIAL_CALENDAR_MASTER', label: 'Financial Calendar Master' },
-      { key: 'DOC_SERIES', perm: 'DOC_SERIES_MASTER', label: 'Document Number Series Master' },
-      { key: 'HOLIDAYS', perm: 'HOLIDAY_MASTER', label: 'Holiday Master' },
-      { key: 'REGISTRATION_CONFIG', perm: 'CONFIG_REGISTRATION', label: 'Registration Configuration' }
+      { key: 'ORGANIZATIONS', perm: 'ORG_MASTER', icon: '🏬', label: 'Organization Master' },
+      { key: 'BRANCHES', perm: 'BRANCH_MASTER', icon: '🏢', label: 'Facility Master' },
+      { key: 'WORKFLOW_MANAGEMENT', perm: 'ORG_MASTER', icon: '⚡', label: 'Workflow Management' },
+      { key: 'DOC_PRINT_CONFIG', perm: 'DOC_PRINT_CONFIG_MASTER', icon: '🖨️', label: 'Document Print Configuration' },
+      { key: 'FINANCIAL_CALENDAR', perm: 'FINANCIAL_CALENDAR_MASTER', icon: '📅', label: 'Financial Calendar Master' },
+      { key: 'DOC_SERIES', perm: 'DOC_SERIES_MASTER', icon: '🔢', label: 'Document Number Series Master' },
+      { key: 'HOLIDAYS', perm: 'HOLIDAY_MASTER', icon: '🌴', label: 'Holiday Master' },
+      { key: 'REGISTRATION_CONFIG', perm: 'CONFIG_REGISTRATION', icon: '⚙️', label: 'Registration Configuration' },
+      { key: 'COMMON_MASTER', perm: 'ORG_MASTER', icon: '🌐', label: 'Common Master' },
+      { key: 'ADDRESS_MASTER', perm: 'ORG_MASTER', icon: '📍', label: 'Address Master' },
+      { key: 'TAX_MASTER', perm: 'ORG_MASTER', icon: '💰', label: 'Tax Master' }
     ];
 
     const visibleTabs = this.tabConfig.filter(t => {
@@ -105,12 +107,22 @@ window.OrgLocationModule = {
 
     container.innerHTML = `
       <!-- 1. Tabs Header for All Permitted Masters -->
-      <div class="tabs-header" style="margin-top: 0 !important; margin-bottom: 6px !important; overflow-x: auto;">
-        ${visibleTabs.map(t => `
-          <button class="tab-btn ${this.activeTab === t.key ? 'active' : ''}" onclick="window.OrgLocationModule.switchTab('${t.key}')">
-            <span>${t.label}</span>
-          </button>
-        `).join('')}
+      <div class="submodule-nav-wrapper" id="org-location-submodule-nav">
+        <div class="tabs-header submodule-nav-header" role="tablist" aria-label="Organization Setup Navigation">
+          ${visibleTabs.map(t => `
+            <button 
+              type="button" 
+              role="tab"
+              aria-selected="${this.activeTab === t.key ? 'true' : 'false'}"
+              class="tab-btn submodule-tab-btn ${this.activeTab === t.key ? 'active' : ''}" 
+              data-key="${t.key}"
+              onclick="window.OrgLocationModule.switchTab('${t.key}')"
+              title="${t.label}"
+            >
+              <span>${t.icon ? `${t.icon} ` : ''}${t.label}</span>
+            </button>
+          `).join('')}
+        </div>
       </div>
 
       <!-- 2. Active Tab Content -->
@@ -118,6 +130,13 @@ window.OrgLocationModule = {
         ${this.renderActiveTabContent()}
       </div>
     `;
+
+    if (typeof window.initSubModuleNav === 'function') {
+      window.initSubModuleNav(container);
+    }
+    if (typeof window.scrollActiveSubModuleIntoView === 'function') {
+      setTimeout(() => window.scrollActiveSubModuleIntoView(container), 30);
+    }
   },
 
   switchTab(tabKey) {
@@ -138,14 +157,30 @@ window.OrgLocationModule = {
     this.statusFilter = 'ALL';
     this.parentFilter = 'ALL';
 
+    const navHeader = document.querySelector('#org-location-submodule-nav .submodule-nav-header') || document.querySelector('.submodule-nav-header');
+    if (navHeader) {
+      navHeader.querySelectorAll('.submodule-tab-btn, .tab-btn').forEach(btn => {
+        const isMatch = btn.getAttribute('data-key') === tabKey;
+        btn.classList.toggle('active', isMatch);
+        btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      });
+      if (typeof window.scrollActiveSubModuleIntoView === 'function') {
+        window.scrollActiveSubModuleIntoView(navHeader.closest('.submodule-nav-wrapper') || navHeader);
+      }
+    }
+
     const routeMap = {
       'ORGANIZATIONS': '#/organizations',
       'BRANCHES': '#/facilities',
+      'WORKFLOW_MANAGEMENT': '#/workflow-management',
       'DOC_PRINT_CONFIG': '#/doc-print-config',
       'FINANCIAL_CALENDAR': '#/financial-calendar',
       'DOC_SERIES': '#/doc-series',
       'HOLIDAYS': '#/holiday-master',
-      'REGISTRATION_CONFIG': '#/registration-config'
+      'REGISTRATION_CONFIG': '#/registration-config',
+      'COMMON_MASTER': '#/common-master',
+      'ADDRESS_MASTER': '#/address-master',
+      'TAX_MASTER': '#/tax-master'
     };
     if (routeMap[tabKey] && window.location.hash !== routeMap[tabKey]) {
       window.location.hash = routeMap[tabKey];
@@ -157,11 +192,15 @@ window.OrgLocationModule = {
   renderActiveTabContent() {
     if (this.activeTab === 'ORGANIZATIONS') return this.renderOrganizationsTab();
     if (this.activeTab === 'BRANCHES') return this.renderBranchesTab();
+    if (this.activeTab === 'WORKFLOW_MANAGEMENT') return this.renderWorkflowManagementTab();
     if (this.activeTab === 'DOC_PRINT_CONFIG') return this.renderDocPrintConfigTab();
     if (this.activeTab === 'FINANCIAL_CALENDAR') return this.renderFinancialCalendarTab();
     if (this.activeTab === 'DOC_SERIES') return this.renderDocSeriesTab();
     if (this.activeTab === 'HOLIDAYS') return this.renderHolidayTab();
     if (this.activeTab === 'REGISTRATION_CONFIG') return this.renderRegistrationConfigTab();
+    if (this.activeTab === 'COMMON_MASTER') return this.renderCommonMasterTab();
+    if (this.activeTab === 'ADDRESS_MASTER') return this.renderAddressMasterTab();
+    if (this.activeTab === 'TAX_MASTER') return this.renderTaxMasterTab();
     if (this.activeTab === 'STORES') return this.renderStoresTab();
     if (this.activeTab === 'LOCATIONS') return this.renderStorageLocationsTab();
     if (this.activeTab === 'RACKS') return this.renderRacksTab();
@@ -363,7 +402,7 @@ window.OrgLocationModule = {
         const parentOrg = allOrgs.find(o => o.id === b.organization_id) || allOrgs.find(o => o.name && o.name.includes('Mauli')) || allOrgs[0];
         const corpus = [
           b.id, b.code, b.name, b.plant_type, b.city, b.state, b.address,
-          b.contact_person, b.mobile, b.mobile_number, b.pincode, parentOrg ? parentOrg.name : '', parentOrg ? parentOrg.code : ''
+          b.contact_person, b.mobile, b.mobile_number, b.email, b.pincode, parentOrg ? parentOrg.name : '', parentOrg ? parentOrg.code : ''
         ].filter(Boolean).join(' ').toLowerCase();
         return tokens.every(t => corpus.includes(t));
       });
@@ -466,7 +505,6 @@ window.OrgLocationModule = {
                   <tr>
                     <td>
                       <div class="cell-mono cell-strong" style="color: var(--color-info);">${b.code}</div>
-                      <div style="font-size: 10px; color: var(--text-muted);">${b.id}</div>
                     </td>
                     <td>
                       <div style="display: flex; align-items: center; gap: 8px;">
@@ -499,6 +537,7 @@ window.OrgLocationModule = {
                     <td>
                       <div>${b.contact_person || 'Facility Head'}</div>
                       <div class="cell-mono" style="font-size: 11px; color: var(--accent-300);">${b.mobile_number || '9876543210'}</div>
+                      ${b.email ? `<div style="font-size: 10.5px; color: var(--text-muted);">${b.email}</div>` : ''}
                     </td>
                     <td class="text-center">
                       <span class="badge ${storesInBranch.length > 0 ? 'badge-primary' : 'badge-subtle'}">${storesInBranch.length}</span>
@@ -610,6 +649,55 @@ window.OrgLocationModule = {
       return window.RegistrationConfigModule.renderTab(container);
     }
     return '<div>Registration Configuration Master</div>';
+  },
+
+  // ==========================================================================
+  // TAB: COMMON MASTER (Universal Lookup Catalogues)
+  // ==========================================================================
+  renderCommonMasterTab() {
+    if (window.CommonLookupMasterModule && typeof window.CommonLookupMasterModule.renderTab === 'function') {
+      const container = document.getElementById('org-location-tab-content');
+      return window.CommonLookupMasterModule.renderTab(container);
+    }
+    return '<div>Common Master</div>';
+  },
+
+  // ==========================================================================
+  // TAB: ADDRESS MASTER (Geographic Hierarchy: Country -> State -> District -> City -> Pin Code)
+  // ==========================================================================
+  renderAddressMasterTab() {
+    if (window.CommonMasterModule && typeof window.CommonMasterModule.renderTab === 'function') {
+      const container = document.getElementById('org-location-tab-content');
+      return window.CommonMasterModule.renderTab(container);
+    }
+    return '<div>Address Master</div>';
+  },
+
+  // ==========================================================================
+  // TAB: TAX MASTER (Centralized GST Tax Slabs & Taxation Configuration)
+  // ==========================================================================
+  renderTaxMasterTab() {
+    if (window.TaxMasterModule && typeof window.TaxMasterModule.renderTab === 'function') {
+      const container = document.getElementById('org-location-tab-content');
+      return window.TaxMasterModule.renderTab(container);
+    }
+    return '<div>Tax Master</div>';
+  },
+
+  // ==========================================================================
+  // TAB: WORKFLOW MANAGEMENT (Configurable GST & Advance Payment Workflows)
+  // ==========================================================================
+  renderWorkflowManagementTab() {
+    if (window.WorkflowManagementModule && typeof window.WorkflowManagementModule.renderTab === 'function') {
+      setTimeout(() => {
+        const container = document.getElementById('org-location-tab-content');
+        if (container) {
+          window.WorkflowManagementModule.renderTab(container);
+        }
+      }, 0);
+      return '<div style="padding: 36px; text-align: center; color: var(--text-muted);">Loading Workflow Management configuration...</div>';
+    }
+    return '<div>Workflow Management</div>';
   },
 
   // ==========================================================================
@@ -778,20 +866,27 @@ window.OrgLocationModule = {
     const allStores = window.DB.getAll('warehouses') || [];
     const allRacks = window.DB.getAll('racks') || [];
 
+    if (this.parentFilter !== 'ALL' && !allStores.some(s => s.id === this.parentFilter || s.code === this.parentFilter)) {
+      this.parentFilter = 'ALL';
+    }
+
     let locations = allLocations;
     if (this.searchTerm) {
       const tokens = this.searchTerm.toLowerCase().trim().split(/\s+/).filter(Boolean);
       locations = locations.filter(l => {
-        const store = allStores.find(s => s.id === l.warehouse_id);
+        const store = allStores.find(s => s.id === l.warehouse_id || s.code === l.warehouse_id);
         const corpus = [
-          l.id, l.code, l.name, l.type, l.zone_type, l.aisle,
+          l.id, l.code, l.name, l.type, l.zone_type, l.location_type, l.aisle, l.status,
           store ? store.name : '', store ? store.code : ''
         ].filter(Boolean).join(' ').toLowerCase();
         return tokens.every(t => corpus.includes(t));
       });
     }
     if (this.parentFilter !== 'ALL') {
-      locations = locations.filter(l => l.warehouse_id === this.parentFilter);
+      locations = locations.filter(l => {
+        const store = allStores.find(s => s.id === l.warehouse_id || s.code === l.warehouse_id);
+        return l.warehouse_id === this.parentFilter || (store && store.id === this.parentFilter);
+      });
     }
 
     const pagedLocations = (typeof window !== 'undefined' && window.PaginationHelper)
@@ -828,6 +923,9 @@ window.OrgLocationModule = {
                 >&times;</button>
               ` : ''}
             </div>
+            ${(this.searchTerm || this.parentFilter !== 'ALL') ? `
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.OrgLocationModule.resetHierarchyFilters()">Clear Filters</button>
+            ` : ''}
           </div>
           <div>
             <button class="btn btn-primary btn-sm" onclick="window.OrgLocationModule.showAddStorageLocationModal()">
@@ -851,9 +949,11 @@ window.OrgLocationModule = {
             </thead>
             <tbody>
               ${pagedLocations.items.length === 0 ? `
-                <tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-muted);">No Storage Locations found.</td></tr>
+                <tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-muted);">
+                  ${allLocations.length > 0 ? 'No Storage Locations match active filters. <a href="javascript:void(0)" onclick="window.OrgLocationModule.resetHierarchyFilters()" style="text-decoration: underline;">Clear filters</a>' : 'No Storage Locations found.'}
+                </td></tr>
               ` : pagedLocations.items.map(l => {
-                const store = allStores.find(s => s.id === l.warehouse_id);
+                const store = allStores.find(s => s.id === l.warehouse_id || s.code === l.warehouse_id);
                 const racksCount = allRacks.filter(r => r.storage_location_id === l.id).length;
 
                 return `
@@ -866,11 +966,11 @@ window.OrgLocationModule = {
                       <div class="cell-strong">${l.name}</div>
                     </td>
                     <td>
-                      <div style="font-weight: 600; color: var(--color-success);">${store ? store.name : 'Main Store'}</div>
-                      <div class="cell-mono" style="font-size: 10px; color: var(--text-muted);">${store ? store.code : 'STORE-01'}</div>
+                      <div style="font-weight: 600; color: var(--color-success);">${store ? store.name : (l.warehouse_id || 'Unassigned Store')}</div>
+                      <div class="cell-mono" style="font-size: 10px; color: var(--text-muted);">${store ? store.code : (l.warehouse_id || '-')}</div>
                     </td>
                     <td>
-                      <span class="status-pill status-draft">${(l.location_type || 'ZONE').replace(/_/g, ' ')}</span>
+                      <span class="status-pill status-draft">${(l.location_type || l.zone_type || 'ZONE').replace(/_/g, ' ')}</span>
                     </td>
                     <td class="text-center">
                       <span class="badge ${racksCount > 0 ? 'badge-primary' : 'badge-subtle'}">${racksCount}</span>
@@ -914,20 +1014,29 @@ window.OrgLocationModule = {
     const allLocations = window.DB.getAll('zones') || [];
     const allShelves = window.DB.getAll('shelves') || [];
 
+    if (this.parentFilter !== 'ALL' && !allStores.some(s => s.id === this.parentFilter || s.code === this.parentFilter)) {
+      this.parentFilter = 'ALL';
+    }
+
     let racks = allRacks;
     if (this.searchTerm) {
       const tokens = this.searchTerm.toLowerCase().trim().split(/\s+/).filter(Boolean);
       racks = racks.filter(r => {
-        const store = allStores.find(s => s.id === r.warehouse_id);
+        const store = allStores.find(s => s.id === r.warehouse_id || s.code === r.warehouse_id);
+        const loc = allLocations.find(l => l.id === r.storage_location_id || l.code === r.storage_location_id);
         const corpus = [
           r.id, r.code, r.name, r.rack_type, r.aisle,
+          loc ? loc.name : '', loc ? loc.code : '',
           store ? store.name : '', store ? store.code : ''
         ].filter(Boolean).join(' ').toLowerCase();
         return tokens.every(t => corpus.includes(t));
       });
     }
     if (this.parentFilter !== 'ALL') {
-      racks = racks.filter(r => r.warehouse_id === this.parentFilter);
+      racks = racks.filter(r => {
+        const store = allStores.find(s => s.id === r.warehouse_id || s.code === r.warehouse_id);
+        return r.warehouse_id === this.parentFilter || (store && store.id === this.parentFilter);
+      });
     }
 
     const pagedRacks = (typeof window !== 'undefined' && window.PaginationHelper)
@@ -964,6 +1073,9 @@ window.OrgLocationModule = {
                 >&times;</button>
               ` : ''}
             </div>
+            ${(this.searchTerm || this.parentFilter !== 'ALL') ? `
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.OrgLocationModule.resetHierarchyFilters()">Clear Filters</button>
+            ` : ''}
           </div>
           <div>
             <button class="btn btn-primary btn-sm" onclick="window.OrgLocationModule.showAddRackModal()">
@@ -988,10 +1100,12 @@ window.OrgLocationModule = {
             </thead>
             <tbody>
               ${pagedRacks.items.length === 0 ? `
-                <tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--text-muted);">No Racks registered.</td></tr>
+                <tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--text-muted);">
+                  ${allRacks.length > 0 ? 'No Racks match active filters. <a href="javascript:void(0)" onclick="window.OrgLocationModule.resetHierarchyFilters()" style="text-decoration: underline;">Clear filters</a>' : 'No Racks registered.'}
+                </td></tr>
               ` : pagedRacks.items.map(r => {
-                const store = allStores.find(s => s.id === r.warehouse_id);
-                const loc = allLocations.find(l => l.id === r.storage_location_id);
+                const store = allStores.find(s => s.id === r.warehouse_id || s.code === r.warehouse_id);
+                const loc = allLocations.find(l => l.id === r.storage_location_id || l.code === r.storage_location_id);
                 const shelvesInRack = allShelves.filter(sh => sh.rack_id === r.id);
 
                 return `
@@ -1005,7 +1119,7 @@ window.OrgLocationModule = {
                     </td>
                     <td>
                       <div style="font-weight: 600; color: var(--color-warning);">${loc ? loc.name : 'General Storage'}</div>
-                      <div style="font-size: 10px; color: var(--text-muted);">${store ? store.name : 'Store'}</div>
+                      <div style="font-size: 10px; color: var(--text-muted);">${store ? store.name : (r.warehouse_id || 'Store')}</div>
                     </td>
                     <td>
                       <span class="status-pill status-draft">${r.rack_type || 'Selective Pallet'}</span>
@@ -1053,20 +1167,31 @@ window.OrgLocationModule = {
     const allShelves = window.DB.getAll('shelves') || [];
     const allRacks = window.DB.getAll('racks') || [];
     const allBins = window.DB.getAll('bins') || [];
+    const allStores = window.DB.getAll('warehouses') || [];
+
+    if (this.parentFilter !== 'ALL' && !allRacks.some(r => r.id === this.parentFilter || r.code === this.parentFilter)) {
+      this.parentFilter = 'ALL';
+    }
 
     let shelves = allShelves;
     if (this.searchTerm) {
       const tokens = this.searchTerm.toLowerCase().trim().split(/\s+/).filter(Boolean);
       shelves = shelves.filter(s => {
-        const rack = allRacks.find(r => r.id === s.rack_id);
+        const rack = allRacks.find(r => r.id === s.rack_id || r.code === s.rack_id);
+        const store = allStores.find(st => st.id === s.warehouse_id || st.code === s.warehouse_id);
         const corpus = [
-          s.id, s.code, s.level, rack ? rack.name : '', rack ? rack.code : ''
+          s.id, s.code, s.level_number !== undefined ? `Tier Level ${s.level_number}` : '',
+          rack ? rack.name : '', rack ? rack.code : '',
+          store ? store.name : '', store ? store.code : ''
         ].filter(Boolean).join(' ').toLowerCase();
         return tokens.every(t => corpus.includes(t));
       });
     }
     if (this.parentFilter !== 'ALL') {
-      shelves = shelves.filter(s => s.rack_id === this.parentFilter);
+      shelves = shelves.filter(s => {
+        const rack = allRacks.find(r => r.id === s.rack_id || r.code === s.rack_id);
+        return s.rack_id === this.parentFilter || (rack && rack.id === this.parentFilter);
+      });
     }
 
     const pagedShelves = (typeof window !== 'undefined' && window.PaginationHelper)
@@ -1078,7 +1203,7 @@ window.OrgLocationModule = {
         <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <!-- Filter by Parent Rack -->
-            <select class="form-control form-control-sm" onchange="window.OrgLocationModule.setParent(this.value)" style="width: 200px;">
+            <select class="form-control form-control-sm" onchange="window.OrgLocationModule.setParent(this.value)" style="width: 220px;">
               <option value="ALL">All Racks</option>
               ${allRacks.map(r => `<option value="${r.id}" ${this.parentFilter === r.id ? 'selected' : ''}>${r.code} - ${r.name}</option>`).join('')}
             </select>
@@ -1103,8 +1228,14 @@ window.OrgLocationModule = {
                 >&times;</button>
               ` : ''}
             </div>
+            ${(this.searchTerm || this.parentFilter !== 'ALL') ? `
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.OrgLocationModule.resetHierarchyFilters()">Clear Filters</button>
+            ` : ''}
           </div>
-          <div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.OrgLocationModule.showScannerModal('BIN')" title="Scan Shelf/Bin QR or Lookup Without Scanning">
+              📷 Scan / Lookup Bin &amp; Item
+            </button>
             <button class="btn btn-primary btn-sm" onclick="window.OrgLocationModule.showAddShelfModal()">
               + Register Shelf
             </button>
@@ -1126,10 +1257,17 @@ window.OrgLocationModule = {
             </thead>
             <tbody>
               ${pagedShelves.items.length === 0 ? `
-                <tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-muted);">No Shelves found.</td></tr>
+                <tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-muted);">
+                  ${allShelves.length > 0 ? 'No Shelves match active filters. <a href="javascript:void(0)" onclick="window.OrgLocationModule.resetHierarchyFilters()" style="text-decoration: underline;">Clear filters</a>' : 'No Shelves found.'}
+                </td></tr>
               ` : pagedShelves.items.map(s => {
-                const rack = allRacks.find(r => r.id === s.rack_id);
-                const binsCount = allBins.filter(b => b.shelf_id === s.id || (b.rack === (rack ? rack.code : '') && b.shelf === s.code)).length;
+                const rack = allRacks.find(r => r.id === s.rack_id || r.code === s.rack_id);
+                const binsCount = allBins.filter(b =>
+                  b.shelf_id === s.id ||
+                  ((!s.warehouse_id || !b.warehouse_id || b.warehouse_id === s.warehouse_id) &&
+                   b.rack === (rack ? rack.code : '') &&
+                   b.shelf === s.code)
+                ).length;
 
                 return `
                   <tr>
@@ -1138,8 +1276,8 @@ window.OrgLocationModule = {
                       <div style="font-size: 10px; color: var(--text-muted);">${s.id}</div>
                     </td>
                     <td>
-                      <div style="font-weight: 600; color: #f472b6;">${rack ? rack.name : 'Rack R-01'}</div>
-                      <div class="cell-mono" style="font-size: 10px; color: var(--text-muted);">${rack ? rack.code : 'R-01'}</div>
+                      <div style="font-weight: 600; color: #f472b6;">${rack ? rack.name : (s.rack_id || 'Unassigned Rack')}</div>
+                      <div class="cell-mono" style="font-size: 10px; color: var(--text-muted);">${rack ? rack.code : '-'}</div>
                     </td>
                     <td>
                       <span class="badge badge-subtle">Tier Level ${s.level_number || 1}</span>
@@ -1155,6 +1293,8 @@ window.OrgLocationModule = {
                     </td>
                     <td class="text-right">
                       <div style="display: inline-flex; gap: 5px; justify-content: flex-end; align-items: center;">
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.OrgLocationModule.showShelfOrBinParts('${s.code}', 'SHELF')" title="View Assigned Parts on Shelf">📦</button>
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.OrgLocationModule.printShelfQrSticker('${s.id}')" title="Print Shelf Rack QR Sticker">🏷️</button>
                         <button class="btn btn-icon btn-sm" onclick="window.OrgLocationModule.showEditShelfModal('${s.id}')" title="Edit Shelf">
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                         </button>
@@ -1188,20 +1328,43 @@ window.OrgLocationModule = {
     const allStores = window.DB.getAll('warehouses') || [];
     const allRacks = window.DB.getAll('racks') || [];
 
+    // Deep-link QR Scan Auto-Lookup: e.g. #/bins?scan=A-02-B01
+    if (typeof window !== 'undefined' && window.location && window.location.hash.includes('scan=')) {
+      const qStr = window.location.hash.split('?')[1] || '';
+      const scanVal = new URLSearchParams(qStr).get('scan');
+      if (scanVal && this._lastHandledScan !== window.location.hash) {
+        this._lastHandledScan = window.location.hash;
+        setTimeout(() => {
+          if (window.OrgLocationModule && typeof window.OrgLocationModule.handleScannedCode === 'function') {
+            window.OrgLocationModule.handleScannedCode(scanVal);
+          }
+        }, 60);
+      }
+    }
+
+    if (this.parentFilter !== 'ALL' && !allStores.some(s => s.id === this.parentFilter || s.code === this.parentFilter)) {
+      this.parentFilter = 'ALL';
+    }
+
     let bins = allBins;
     if (this.searchTerm) {
       const tokens = this.searchTerm.toLowerCase().trim().split(/\s+/).filter(Boolean);
       bins = bins.filter(b => {
-        const store = allStores.find(s => s.id === b.warehouse_id);
+        const store = allStores.find(s => s.id === b.warehouse_id || s.code === b.warehouse_id);
+        const rackObj = allRacks.find(r => r.id === b.rack_id || r.code === b.rack);
         const corpus = [
           b.id, b.code, b.rack, b.shelf, b.bin, b.status,
+          rackObj ? rackObj.name : '',
           store ? store.name : '', store ? store.code : ''
         ].filter(Boolean).join(' ').toLowerCase();
         return tokens.every(t => corpus.includes(t));
       });
     }
     if (this.parentFilter !== 'ALL') {
-      bins = bins.filter(b => b.warehouse_id === this.parentFilter);
+      bins = bins.filter(b => {
+        const store = allStores.find(s => s.id === b.warehouse_id || s.code === b.warehouse_id);
+        return b.warehouse_id === this.parentFilter || (store && store.id === this.parentFilter);
+      });
     }
 
     const pagedBins = (typeof window !== 'undefined' && window.PaginationHelper)
@@ -1238,8 +1401,14 @@ window.OrgLocationModule = {
                 >&times;</button>
               ` : ''}
             </div>
+            ${(this.searchTerm || this.parentFilter !== 'ALL') ? `
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.OrgLocationModule.resetHierarchyFilters()">Clear Filters</button>
+            ` : ''}
           </div>
-          <div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.OrgLocationModule.showScannerModal('BIN')" title="Scan Bin QR / Item Barcode or Lookup Without Scanning">
+              📷 Scan / Lookup Bin &amp; Item
+            </button>
             <button class="btn btn-primary btn-sm" onclick="window.OrgLocationModule.showAddBinModal()">
               + Register Bin
             </button>
@@ -1262,9 +1431,11 @@ window.OrgLocationModule = {
             </thead>
             <tbody>
               ${pagedBins.items.length === 0 ? `
-                <tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--text-muted);">No Bins found.</td></tr>
+                <tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--text-muted);">
+                  ${allBins.length > 0 ? 'No Bins match active filters. <a href="javascript:void(0)" onclick="window.OrgLocationModule.resetHierarchyFilters()" style="text-decoration: underline;">Clear filters</a>' : 'No Bins found.'}
+                </td></tr>
               ` : pagedBins.items.map(b => {
-                const store = allStores.find(s => s.id === b.warehouse_id);
+                const store = allStores.find(s => s.id === b.warehouse_id || s.code === b.warehouse_id);
 
                 return `
                   <tr>
@@ -1274,13 +1445,13 @@ window.OrgLocationModule = {
                     </td>
                     <td>
                       <div class="cell-mono" style="font-size: 11px;">
-                        <span style="color:#f472b6;">Rack: ${b.rack || 'R-01'}</span> &bull; 
-                        <span style="color:#c084fc;">Shelf: ${b.shelf || 'S-01'}</span> &bull; 
+                        <span style="color:#f472b6;">Rack: ${b.rack || '—'}</span> &bull; 
+                        <span style="color:#c084fc;">Shelf: ${b.shelf || '—'}</span> &bull; 
                         <span style="color:#60a5fa;">Slot: ${b.bin || 'B-01'}</span>
                       </div>
                     </td>
                     <td>
-                      <div style="font-weight: 600; color: var(--color-success);">${store ? store.name : 'Store'}</div>
+                      <div style="font-weight: 600; color: var(--color-success);">${store ? store.name : (b.warehouse_id || 'Store')}</div>
                       <div class="cell-mono" style="font-size: 10px; color: var(--text-muted);">${store ? store.code : ''}</div>
                     </td>
                     <td class="cell-num">${b.max_vol || 5} m³</td>
@@ -1298,6 +1469,8 @@ window.OrgLocationModule = {
                     </td>
                     <td class="text-right">
                       <div style="display: inline-flex; gap: 5px; justify-content: flex-end; align-items: center;">
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.OrgLocationModule.showShelfOrBinParts('${b.code}', 'BIN')" title="View Parts Assigned to Bin">📦</button>
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.OrgLocationModule.printBinQrSticker('${b.id}')" title="Print Bin QR Sticker">🏷️</button>
                         <button class="btn btn-icon btn-sm" onclick="window.OrgLocationModule.showEditBinModal('${b.id}')" title="Edit Bin">
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                         </button>
@@ -1323,8 +1496,448 @@ window.OrgLocationModule = {
     `;
   },
 
+  resetHierarchyFilters() {
+    this.searchTerm = '';
+    this.parentFilter = 'ALL';
+    if (window.StoreInventoryModule) {
+      window.StoreInventoryModule.searchTerm = '';
+    }
+    if (typeof window !== 'undefined' && window.PaginationHelper) {
+      window.PaginationHelper.reset(this.getCurrentTabPaginationKey());
+    }
+    this.refresh();
+  },
+
+  // =========================================================================
+  // QR CODE LABELS ON SHELF RACKS & BIN / ITEM SCANNING (WITH & WITHOUT CAMERA)
+  // =========================================================================
+  buildQrCodeHtml(qrPayload, labelText, size = 150) {
+    const encoded = encodeURIComponent(qrPayload);
+    const apiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=4&data=${encoded}`;
+    // Deterministic fallback SVG matrix if offline
+    let hash = 0;
+    for (let i = 0; i < qrPayload.length; i++) hash = ((hash << 5) - hash + qrPayload.charCodeAt(i)) | 0;
+    const cells = 11;
+    const cellSz = Math.floor(size / cells);
+    let rects = '';
+    for (let r = 0; r < cells; r++) {
+      for (let c = 0; c < cells; c++) {
+        const isFinder = (r < 3 && c < 3) || (r < 3 && c >= cells - 3) || (r >= cells - 3 && c < 3);
+        const bit = isFinder || (((Math.abs(hash) >> ((r * 7 + c * 13) % 24)) ^ (r + c)) & 1);
+        if (bit) rects += `<rect x="${c * cellSz}" y="${r * cellSz}" width="${cellSz}" height="${cellSz}" fill="#0f172a"/>`;
+      }
+    }
+    const fallbackSvg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="background:#fff; padding:4px; border:1px solid #cbd5e1; border-radius:4px;">${rects}</svg>`;
+    return `
+      <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
+        <img src="${apiUrl}" width="${size}" height="${size}" alt="QR ${labelText}" style="background:#fff; padding:4px; border:1px solid #cbd5e1; border-radius:4px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div style="display:none;">${fallbackSvg}</div>
+      </div>
+    `;
+  },
+
+  printShelfQrSticker(shelfId) {
+    const shelf = (window.DB.getAll('shelves') || []).find(s => s.id === shelfId);
+    if (!shelf) return;
+    const rack = (window.DB.getAll('racks') || []).find(r => r.id === shelf.rack_id || r.code === shelf.rack_id);
+    const store = (window.DB.getAll('warehouses') || []).find(w => w.id === shelf.warehouse_id || w.code === shelf.warehouse_id);
+    const bins = (window.DB.getAll('bins') || []).filter(b => b.shelf_id === shelf.id || b.shelf === shelf.code);
+    const origin = (typeof window !== 'undefined' && window.location && window.location.origin !== 'null') ? window.location.origin : 'http://localhost:3000';
+    const qrPayload = `${origin}/#/bins?scan=${encodeURIComponent(shelf.code)}`;
+
+    this.showQrStickerModal({
+      title: `🏷️ Shelf Rack QR Sticker — ${shelf.code}`,
+      code: shelf.code,
+      subtitle: `${store ? store.name : 'Store'} • Rack: ${rack ? rack.code : '—'} • Tier ${shelf.level_number || 1}`,
+      extraInfo: bins.length > 0 ? `Bins: ${bins.map(b => b.code).join(', ')}` : 'No bins assigned yet',
+      qrPayload
+    });
+  },
+
+  printBinQrSticker(binId) {
+    const bin = (window.DB.getAll('bins') || []).find(b => b.id === binId);
+    if (!bin) return;
+    const store = (window.DB.getAll('warehouses') || []).find(w => w.id === bin.warehouse_id || w.code === bin.warehouse_id);
+    const origin = (typeof window !== 'undefined' && window.location && window.location.origin !== 'null') ? window.location.origin : 'http://localhost:3000';
+    const qrPayload = `${origin}/#/bins?scan=${encodeURIComponent(bin.code)}`;
+
+    this.showQrStickerModal({
+      title: `🏷️ Bin QR Sticker — ${bin.code}`,
+      code: bin.code,
+      subtitle: `${store ? store.name : 'Store'} • Rack: ${bin.rack || '—'} • Shelf: ${bin.shelf || '—'}`,
+      extraInfo: `Max Weight: ${bin.max_weight || 1000} kg • Vol: ${bin.max_vol || 5} m³`,
+      qrPayload
+    });
+  },
+
+  showQrStickerModal({ title, code, subtitle, extraInfo, qrPayload }) {
+    const qrHtml = this.buildQrCodeHtml(qrPayload, code, 160);
+    window.State.showModal({
+      title,
+      maxWidth: '480px',
+      contentHtml: `
+        <div style="display:flex; flex-direction:column; align-items:center; gap:12px;">
+          <div id="qr-sticker-print-area" style="width:100%; max-width:360px; background:#ffffff; color:#0f172a; border:2px solid #0f172a; border-radius:8px; padding:16px; text-align:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:6px; margin-bottom:10px;">
+              <span style="font-weight:900; font-size:13px; color:#4f46e5;">StockIQ</span>
+              <span style="font-size:11px; font-weight:700;">SHELF / BIN LABEL</span>
+            </div>
+            <div style="font-size:22px; font-weight:900; font-family:monospace; letter-spacing:1px; margin-bottom:4px;">${code}</div>
+            <div style="font-size:11px; color:#475569; margin-bottom:10px;">${subtitle}</div>
+            ${qrHtml}
+            <div style="font-size:10px; color:#475569; margin-top:8px; border-top:1px dashed #cbd5e1; padding-top:6px;">${extraInfo}</div>
+            <div style="font-size:9px; color:#64748b; margin-top:4px; word-break:break-all;">Scan to view assigned parts: ${qrPayload}</div>
+          </div>
+          <div style="display:flex; gap:8px; width:100%; justify-content:center;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.OrgLocationModule.showShelfOrBinParts('${code}')">📦 Test Lookup Parts</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.OrgLocationModule.printStickerElement()">🖨️ Print Sticker</button>
+          </div>
+        </div>
+      `,
+      footerHtml: `<button type="button" class="btn btn-secondary" onclick="window.State.closeModal()">Close</button>`
+    });
+  },
+
+  printStickerElement() {
+    const el = document.getElementById('qr-sticker-print-area');
+    if (!el) return window.print();
+    const w = window.open('', '_blank', 'width=440,height=520');
+    if (!w) return window.print();
+    w.document.write(`<!DOCTYPE html><html><head><title>Print QR Sticker</title></head><body style="margin:20px; display:flex; justify-content:center;">${el.outerHTML}<script>setTimeout(()=>window.print(), 300);</script></body></html>`);
+    w.document.close();
+  },
+
+  showShelfOrBinParts(codeOrId, hintType = 'AUTO') {
+    const clean = String(codeOrId || '').trim();
+    if (!clean) return;
+    const upper = clean.toUpperCase();
+
+    const allBins = window.DB.getAll('bins') || [];
+    const allShelves = window.DB.getAll('shelves') || [];
+    const allStores = window.DB.getAll('warehouses') || [];
+    const allItems = window.DB.getAll('items') || [];
+    const allBalances = window.DB.getAll('inventoryBalances') || [];
+
+    const matchedBin = allBins.find(b =>
+      String(b.code || '').toUpperCase() === upper ||
+      String(b.id || '').toUpperCase() === upper ||
+      String(b.bin || '').toUpperCase() === upper
+    );
+    const matchedShelf = !matchedBin ? allShelves.find(s =>
+      String(s.code || '').toUpperCase() === upper ||
+      String(s.id || '').toUpperCase() === upper
+    ) : null;
+
+    const targetBins = matchedBin
+      ? [matchedBin]
+      : (matchedShelf ? allBins.filter(b => b.shelf_id === matchedShelf.id || b.shelf === matchedShelf.code) : []);
+    const targetBinIds = new Set(targetBins.map(b => b.id));
+    const targetBinCodes = new Set(targetBins.map(b => String(b.code || '').toUpperCase()));
+    targetBinCodes.add(upper);
+
+    // Find all inventory balances & items mapped to this bin/shelf
+    const rows = [];
+    const seenKeys = new Set();
+
+    allBalances.forEach(bal => {
+      const item = allItems.find(i => i.id === bal.item_id || i.code === (bal.item_code || bal.item_id));
+      const mapped = (typeof window.DB.resolveItemMappedBin === 'function')
+        ? window.DB.resolveItemMappedBin(item || bal.item_id || bal.item_code, bal.bin_id || bal.bin_code)
+        : { bin_id: bal.bin_id, bin_code: bal.bin_code };
+      const bId = bal.bin_id || mapped.bin_id || (item && (item.default_bin_id || item.bin_id)) || '';
+      const bCode = String(bal.bin_code || mapped.bin_code || (item && item.bin_code) || '').toUpperCase();
+      if (targetBinIds.has(bId) || targetBinCodes.has(bCode)) {
+        const key = `${bal.item_id}_${bal.batch_number || bal.batch_no || ''}_${bCode}`;
+        seenKeys.add(key);
+        rows.push({
+          item_code: item ? item.code : (bal.item_code || bal.item_id),
+          item_name: item ? item.name : (bal.item_name || 'Material Item'),
+          barcode: item ? (item.barcode || '—') : '—',
+          bin_code: bCode || upper,
+          batch: bal.batch_number || bal.batch_no || 'LOT-GEN',
+          on_hand: Number(bal.on_hand || 0),
+          available: Number(bal.available || 0),
+          uom: item?.base_uom || bal.uom || 'NOS',
+          rate: Number(bal.valuation_rate || item?.cost_price || 0)
+        });
+      }
+    });
+
+    // Also include catalog items directly assigned to this bin even if 0 stock balance
+    allItems.forEach(item => {
+      const iBinId = item.default_bin_id || item.bin_id || '';
+      const iBinCode = String(item.bin_code || '').toUpperCase();
+      if (targetBinIds.has(iBinId) || targetBinCodes.has(iBinCode)) {
+        const already = rows.some(r => r.item_code === item.code);
+        if (!already) {
+          rows.push({
+            item_code: item.code,
+            item_name: item.name,
+            barcode: item.barcode || '—',
+            bin_code: iBinCode || upper,
+            batch: '—',
+            on_hand: 0,
+            available: 0,
+            uom: item.base_uom || 'NOS',
+            rate: Number(item.cost_price || item.mrp || 0)
+          });
+        }
+      }
+    });
+
+    const store = matchedBin ? allStores.find(s => s.id === matchedBin.warehouse_id) : (matchedShelf ? allStores.find(s => s.id === matchedShelf.warehouse_id) : null);
+    const locationSummary = matchedBin
+      ? `${store ? store.name : 'Store'} → Rack: ${matchedBin.rack || '—'} → Shelf: ${matchedBin.shelf || '—'} → Bin: ${matchedBin.code}`
+      : (matchedShelf ? `${store ? store.name : 'Store'} → Shelf: ${matchedShelf.code} (${targetBins.length} bins)` : `Scanned Code: ${clean}`);
+
+    window.State.showModal({
+      title: `📦 Parts Assigned to ${matchedBin ? `Bin ${matchedBin.code}` : (matchedShelf ? `Shelf ${matchedShelf.code}` : clean)}`,
+      maxWidth: '820px',
+      contentHtml: `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="padding:10px 12px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.25); border-radius:6px; font-size:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div><strong>Location:</strong> ${locationSummary}</div>
+            <span class="badge badge-primary">${rows.length} Part(s) Assigned</span>
+          </div>
+          <div style="max-height:360px; overflow-y:auto; border:1px solid var(--border-subtle); border-radius:6px;">
+            <table class="data-table" style="width:100%; font-size:12px;">
+              <thead>
+                <tr>
+                  <th>Item Code</th>
+                  <th>Part Description</th>
+                  <th>Bin</th>
+                  <th>Batch / Lot #</th>
+                  <th class="text-right">On-Hand</th>
+                  <th class="text-right">Available</th>
+                  <th class="text-right">Unit Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.length === 0 ? `
+                  <tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">No spare parts currently assigned or stocked in <b>${clean}</b>.</td></tr>
+                ` : rows.map(r => `
+                  <tr>
+                    <td class="cell-mono font-bold" style="color:var(--primary-300);">${r.item_code}</td>
+                    <td><strong>${r.item_name}</strong><div style="font-size:10px; color:var(--text-muted);">Barcode: ${r.barcode}</div></td>
+                    <td class="cell-mono">${r.bin_code}</td>
+                    <td class="cell-mono">${r.batch}</td>
+                    <td class="cell-num font-bold">${Math.round(r.on_hand)} ${r.uom}</td>
+                    <td class="cell-num font-bold" style="color:var(--color-success);">${Math.round(r.available)}</td>
+                    <td class="cell-num">₹${r.rate.toLocaleString('en-IN')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="window.OrgLocationModule.showScannerModal('BIN')">📷 Scan / Lookup Another</button>
+        <button type="button" class="btn btn-primary" onclick="window.State.closeModal()">Done</button>
+      `
+    });
+  },
+
+  handleScannedCode(rawCode) {
+    let val = String(rawCode || '').trim();
+    if (!val) return;
+    // Extract ?scan=... if a full URL QR code was scanned
+    if (val.includes('scan=')) {
+      try {
+        const part = val.split('scan=')[1].split('&')[0];
+        val = decodeURIComponent(part);
+      } catch (e) {}
+    }
+    this.stopScannerCamera();
+
+    const upper = val.toUpperCase();
+    const allBins = window.DB.getAll('bins') || [];
+    const allShelves = window.DB.getAll('shelves') || [];
+    const allItems = window.DB.getAll('items') || [];
+
+    const isBinOrShelf = allBins.some(b => String(b.code || '').toUpperCase() === upper || String(b.id || '').toUpperCase() === upper) ||
+                         allShelves.some(s => String(s.code || '').toUpperCase() === upper || String(s.id || '').toUpperCase() === upper);
+    if (isBinOrShelf) {
+      return this.showShelfOrBinParts(val);
+    }
+
+    // Check if scanned/entered code is an Item SKU, Barcode/EAN, or Item Name
+    const matchedItem = allItems.find(i =>
+      String(i.code || '').toUpperCase() === upper ||
+      String(i.barcode || '').toUpperCase() === upper ||
+      String(i.part_number || '').toUpperCase() === upper ||
+      String(i.id || '').toUpperCase() === upper
+    );
+    if (matchedItem) {
+      return this.showScannedItemLocations(matchedItem);
+    }
+
+    // Fallback: show bin parts lookup or toast
+    this.showShelfOrBinParts(val);
+  },
+
+  showScannedItemLocations(item) {
+    const balances = (window.DB.getAll('inventoryBalances') || []).filter(b => b.item_id === item.id || b.item_code === item.code);
+    const warehouses = window.DB.getAll('warehouses') || [];
+    window.State.showModal({
+      title: `🔍 Item Scan / Lookup: ${item.code} — ${item.name}`,
+      maxWidth: '760px',
+      contentHtml: `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="padding:10px 12px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:6px; font-size:12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <div><strong>SKU:</strong> <span class="cell-mono">${item.code}</span> &bull; <strong>Barcode:</strong> <span class="cell-mono">${item.barcode || 'N/A'}</span></div>
+            <div><strong>MRP:</strong> ₹${Number(item.mrp || 0).toLocaleString('en-IN')}</div>
+          </div>
+          <table class="data-table" style="width:100%; font-size:12px;">
+            <thead>
+              <tr>
+                <th>Store / Warehouse</th>
+                <th>Bin Location</th>
+                <th>Batch / Lot #</th>
+                <th class="text-right">On-Hand</th>
+                <th class="text-right">Available</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${balances.length === 0 ? `
+                <tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">No stock balances recorded for this item yet.</td></tr>
+              ` : balances.map(b => {
+                const wh = warehouses.find(w => w.id === (b.warehouse_id || b.store_id));
+                const mapped = (typeof window.DB.resolveItemMappedBin === 'function')
+                  ? window.DB.resolveItemMappedBin(item, b.bin_id || b.bin_code)
+                  : { bin_code: b.bin_code || b.bin_id || 'Unassigned' };
+                return `
+                  <tr>
+                    <td><strong>${wh ? wh.name : (b.warehouse_id || 'Store')}</strong></td>
+                    <td class="cell-mono font-bold" style="color:var(--primary-300);">${mapped.bin_code || 'Unassigned'}</td>
+                    <td class="cell-mono">${b.batch_number || b.batch_no || 'LOT-GEN'}</td>
+                    <td class="cell-num font-bold">${Math.round(b.on_hand || 0)} ${item.base_uom || ''}</td>
+                    <td class="cell-num font-bold" style="color:var(--color-success);">${Math.round(b.available || 0)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="window.OrgLocationModule.showScannerModal('ITEM')">📷 Scan / Lookup Another</button>
+        <button type="button" class="btn btn-primary" onclick="window.State.closeModal()">Close</button>
+      `
+    });
+  },
+
+  showScannerModal(defaultMode = 'BIN') {
+    const allBins = window.DB.getAll('bins') || [];
+    const allShelves = window.DB.getAll('shelves') || [];
+    const allItems = window.DB.getAll('items') || [];
+
+    window.State.showModal({
+      title: '📷 Scan QR / Barcode or Lookup Without Scanning',
+      maxWidth: '640px',
+      contentHtml: `
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <!-- Manual / USB Barcode Gun Input (Works WITHOUT Camera) -->
+          <div style="padding:12px; background:rgba(99,102,241,0.06); border:1px solid rgba(99,102,241,0.25); border-radius:8px;">
+            <label style="font-size:12px; font-weight:700; display:block; margin-bottom:6px;">
+              ⌨️ Option 1: Type or USB-Scan Bin / Shelf / Item Barcode (No Camera Needed)
+            </label>
+            <div style="display:flex; gap:8px;">
+              <input
+                type="text"
+                id="scanner-manual-input"
+                class="form-control cell-mono"
+                placeholder="e.g. A-02-B01, ITEM-2W-001, or EAN Barcode..."
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.OrgLocationModule.handleScannedCode(this.value); }"
+                autofocus
+              />
+              <button type="button" class="btn btn-primary btn-sm" onclick="window.OrgLocationModule.handleScannedCode(document.getElementById('scanner-manual-input').value)">Lookup</button>
+            </div>
+          </div>
+
+          <!-- Zero-Scan Dropdown Selectors (Works WITHOUT Scanning) -->
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div style="padding:10px; border:1px solid var(--border-subtle); border-radius:8px;">
+              <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:5px;">🗄️ Option 2A: Select Shelf / Bin</label>
+              <select class="form-control form-control-sm" onchange="if(this.value) window.OrgLocationModule.showShelfOrBinParts(this.value)">
+                <option value="">-- Choose Bin / Shelf --</option>
+                ${allBins.map(b => `<option value="${b.code}">Bin: ${b.code} (Shelf ${b.shelf || '—'})</option>`).join('')}
+                ${allShelves.map(s => `<option value="${s.code}">Shelf: ${s.code}</option>`).join('')}
+              </select>
+            </div>
+            <div style="padding:10px; border:1px solid var(--border-subtle); border-radius:8px;">
+              <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:5px;">📦 Option 2B: Select Item (No Scan)</label>
+              <select class="form-control form-control-sm" onchange="if(this.value) window.OrgLocationModule.handleScannedCode(this.value)">
+                <option value="">-- Choose Spare Part --</option>
+                ${allItems.slice(0, 150).map(i => `<option value="${i.code}">${i.code} — ${i.name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Live Camera QR / Barcode Scanner -->
+          <div style="padding:12px; border:1px dashed var(--border-medium); border-radius:8px; text-align:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="font-size:12px; font-weight:700;">📷 Option 3: Live Phone / Webcam Camera Scan</span>
+              <button type="button" id="start-cam-scan-btn" class="btn btn-secondary btn-xs" onclick="window.OrgLocationModule.startScannerCamera()">Start Camera</button>
+            </div>
+            <video id="scanner-camera-video" playsinline muted style="display:none; width:100%; max-height:240px; border-radius:6px; background:#000; object-fit:cover;"></video>
+            <div id="scanner-camera-status" style="font-size:11px; color:var(--text-muted);">Click "Start Camera" to scan a Shelf QR Sticker or Item Barcode.</div>
+          </div>
+        </div>
+      `,
+      footerHtml: `<button type="button" class="btn btn-secondary" onclick="window.OrgLocationModule.stopScannerCamera(); window.State.closeModal();">Close</button>`
+    });
+  },
+
+  async startScannerCamera() {
+    const video = document.getElementById('scanner-camera-video');
+    const status = document.getElementById('scanner-camera-status');
+    if (!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (status) status.innerText = 'Camera not available on this device/browser. Please use Option 1 or Option 2 above.';
+      return;
+    }
+    try {
+      this._scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      video.srcObject = this._scannerStream;
+      video.style.display = 'block';
+      await video.play();
+
+      if ('BarcodeDetector' in window) {
+        const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'code_39'] });
+        if (status) status.innerText = 'Point camera at Shelf QR Sticker or Item Barcode...';
+        this._scannerTimer = setInterval(async () => {
+          if (!video || video.readyState < 2) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes && codes.length > 0 && codes[0].rawValue) {
+              this.handleScannedCode(codes[0].rawValue);
+            }
+          } catch (e) {}
+        }, 350);
+      } else {
+        if (status) status.innerText = 'Camera active. Browser does not support BarcodeDetector API — please type or select from Options 1 & 2 above.';
+      }
+    } catch (err) {
+      if (status) status.innerText = 'Camera permission denied or unavailable. Use Option 1 or Option 2 above.';
+    }
+  },
+
+  stopScannerCamera() {
+    if (this._scannerTimer) {
+      clearInterval(this._scannerTimer);
+      this._scannerTimer = null;
+    }
+    if (this._scannerStream) {
+      this._scannerStream.getTracks().forEach(t => t.stop());
+      this._scannerStream = null;
+    }
+  },
+
   getCurrentTabPaginationKey() {
-    switch (this.activeTab) {
+    const active = (window.StoreInventoryModule && ['LOCATIONS', 'RACKS', 'SHELVES', 'BINS'].includes(window.StoreInventoryModule.activeTab) && document.getElementById('store-inventory-subview-container'))
+      ? window.StoreInventoryModule.activeTab
+      : this.activeTab;
+    switch (active) {
       case 'BRANCHES': return 'branches';
       case 'STORES': return 'stores';
       case 'LOCATIONS': return 'locations';
@@ -1371,7 +1984,7 @@ window.OrgLocationModule = {
   setSearch(val) {
     this.searchTerm = val !== undefined && val !== null ? val : '';
     if (typeof window !== 'undefined' && window.PaginationHelper) {
-      window.PaginationHelper.reset('branches');
+      window.PaginationHelper.reset(this.getCurrentTabPaginationKey());
     }
     if (window.StoreInventoryModule) {
       window.StoreInventoryModule.searchTerm = (this.searchTerm || '').toLowerCase().trim();
@@ -1427,6 +2040,9 @@ window.OrgLocationModule = {
 
   setParent(val) {
     this.parentFilter = val;
+    if (typeof window !== 'undefined' && window.PaginationHelper) {
+      window.PaginationHelper.reset(this.getCurrentTabPaginationKey());
+    }
     const storeContainer = document.getElementById('store-inventory-subview-container');
     if (storeContainer && window.StoreInventoryModule && typeof window.StoreInventoryModule.renderActiveSubView === 'function') {
       storeContainer.innerHTML = window.StoreInventoryModule.renderActiveSubView();
@@ -1493,6 +2109,11 @@ window.OrgLocationModule = {
           </div>
         </div>
 
+        <div>
+          <label class="form-label">Facility Email</label>
+          <input type="email" id="branch-email" class="form-control" placeholder="facility@company.com" maxlength="150" />
+        </div>
+
         <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px;">
           <div>
             <label class="form-label">Physical Address <span style="color: var(--color-danger)">*</span></label>
@@ -1511,7 +2132,11 @@ window.OrgLocationModule = {
           </div>
           <div>
             <label class="form-label">Pincode</label>
-            <input type="text" id="branch-pincode" class="form-control" maxlength="6" placeholder="411001" oninput="this.value = this.value.replace(/\\D/g, '').slice(0,6)" />
+            <div style="position: relative;">
+              <input type="text" id="branch-pincode" class="form-control" maxlength="6" placeholder="411001" oninput="window.PincodeHelper ? window.PincodeHelper.onInput(this, 'newBranch') : (this.value = this.value.replace(/\\D/g, '').slice(0,6))" onblur="window.PincodeHelper && window.PincodeHelper.onBlur(this, 'newBranch')" onpaste="window.PincodeHelper && window.PincodeHelper.onPaste(event, this, 'newBranch')" />
+              <span id="branch-pin-spinner" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; display: none;">⏳</span>
+            </div>
+            <div id="branch-pin-feedback" style="font-size: 10px; line-height: 1.2; margin-top: 3px; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
           </div>
         </div>
 
@@ -1589,6 +2214,7 @@ window.OrgLocationModule = {
     const type = document.getElementById('branch-type')?.value || 'AUTOMOBILE_WORKSHOP';
     const contact = (document.getElementById('branch-contact')?.value || '').trim();
     const mobile = (document.getElementById('branch-mobile')?.value || '').trim().replace(/\D/g, '');
+    const email = (document.getElementById('branch-email')?.value || '').trim();
     const address = (document.getElementById('branch-address')?.value || '').trim();
     const city = (document.getElementById('branch-city')?.value || '').trim();
     const state = (document.getElementById('branch-state')?.value || '').trim();
@@ -1604,6 +2230,11 @@ window.OrgLocationModule = {
     }
     if (mobile.length !== 10) {
       window.State.showToast('Mobile Number must be exactly 10 digits.', 'error');
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      window.State.showToast('Please enter a valid email address.', 'error');
+      document.getElementById('branch-email')?.focus();
       return;
     }
 
@@ -1626,7 +2257,7 @@ window.OrgLocationModule = {
     const cleanBranchCode = (branchCode.substring(0, 4) || (city || 'PUN').substring(0, 3)).toUpperCase();
 
     const newBranch = {
-      id: `PLANT-${String(allBranches.length + 1).padStart(2, '0')}`,
+      id: `FAC-${String(allBranches.length + 1).padStart(2, '0')}`,
       organization_id: orgId || (allOrgs[0] ? allOrgs[0].id : 'ORG-001'),
       company_id: 'COMP-01',
       code: code,
@@ -1635,6 +2266,7 @@ window.OrgLocationModule = {
       plant_type: type,
       contact_person: contact,
       mobile_number: mobile,
+      email: email,
       address: address,
       city: city,
       state: state,
@@ -1717,6 +2349,11 @@ window.OrgLocationModule = {
           </div>
         </div>
 
+        <div>
+          <label class="form-label">Facility Email</label>
+          <input type="email" id="edit-branch-email" class="form-control" value="${branch.email || ''}" placeholder="facility@company.com" maxlength="150" />
+        </div>
+
         <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px;">
           <div>
             <label class="form-label">Address (Plot / Street / Area)</label>
@@ -1735,7 +2372,11 @@ window.OrgLocationModule = {
           </div>
           <div>
             <label class="form-label">Pincode</label>
-            <input type="text" id="edit-branch-pincode" class="form-control" maxlength="6" value="${branch.pincode || ''}" placeholder="411001" oninput="this.value = this.value.replace(/\\D/g, '').slice(0,6)" />
+            <div style="position: relative;">
+              <input type="text" id="edit-branch-pincode" class="form-control" maxlength="6" value="${branch.pincode || ''}" placeholder="411001" oninput="window.PincodeHelper ? window.PincodeHelper.onInput(this, 'editBranch') : (this.value = this.value.replace(/\\D/g, '').slice(0,6))" onblur="window.PincodeHelper && window.PincodeHelper.onBlur(this, 'editBranch')" onpaste="window.PincodeHelper && window.PincodeHelper.onPaste(event, this, 'editBranch')" />
+              <span id="edit-branch-pin-spinner" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; display: none;">⏳</span>
+            </div>
+            <div id="edit-branch-pin-feedback" style="font-size: 10px; line-height: 1.2; margin-top: 3px; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
           </div>
         </div>
 
@@ -1889,6 +2530,7 @@ window.OrgLocationModule = {
     const type = document.getElementById('edit-branch-type')?.value;
     const contact = (document.getElementById('edit-branch-contact')?.value || '').trim();
     const mobile = (document.getElementById('edit-branch-mobile')?.value || '').trim().replace(/\D/g, '');
+    const email = (document.getElementById('edit-branch-email')?.value || '').trim();
     const address = (document.getElementById('edit-branch-address')?.value || '').trim();
     const city = (document.getElementById('edit-branch-city')?.value || '').trim();
     const state = (document.getElementById('edit-branch-state')?.value || '').trim();
@@ -1910,6 +2552,11 @@ window.OrgLocationModule = {
       window.State.showToast('Mobile Number must be 10 digits.', 'error');
       return;
     }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      window.State.showToast('Please enter a valid email address.', 'error');
+      document.getElementById('edit-branch-email')?.focus();
+      return;
+    }
 
     const branchCode = code.startsWith('BRANCH-') ? code.replace('BRANCH-', '') : (code.startsWith('FACILITY-') ? code.replace('FACILITY-', 'FAC') : code);
     const cleanBranchCode = (branchCode.substring(0, 4) || (city || 'PUN').substring(0, 3)).toUpperCase();
@@ -1922,6 +2569,7 @@ window.OrgLocationModule = {
       plant_type: type,
       contact_person: contact,
       mobile_number: mobile,
+      email: email,
       address: address,
       city: city,
       state: state,
@@ -2257,8 +2905,15 @@ window.OrgLocationModule = {
   // --- 4. Storage Location Modal ---
   showAddStorageLocationModal() {
     const allStores = window.DB.getAll('warehouses') || [];
+    if (allStores.length === 0) {
+      window.State.showToast('Please create a Store in Store Master before adding a Storage Location.', 'warning');
+      return;
+    }
     const allLocations = window.DB.getAll('zones') || [];
     const nextCode = `LOC-Z-${String(allLocations.length + 1).padStart(2, '0')}`;
+    const defaultStoreId = (this.parentFilter !== 'ALL' && allStores.some(s => s.id === this.parentFilter))
+      ? this.parentFilter
+      : allStores[0].id;
 
     const contentHtml = `
       <form id="add-location-form" onsubmit="event.preventDefault(); window.OrgLocationModule.submitCreateStorageLocation();" style="display: flex; flex-direction: column; gap: 14px;">
@@ -2266,7 +2921,7 @@ window.OrgLocationModule = {
           <div>
             <label class="form-label">Parent Store <span style="color: var(--color-danger)">*</span></label>
             <select id="loc-store-id" class="form-control" required>
-              ${allStores.map(s => `<option value="${s.id}">${s.code} - ${s.name}</option>`).join('')}
+              ${allStores.map(s => `<option value="${s.id}" ${s.id === defaultStoreId ? 'selected' : ''}>${s.code} - ${s.name}</option>`).join('')}
             </select>
           </div>
           <div>
@@ -2324,18 +2979,28 @@ window.OrgLocationModule = {
     const type = document.getElementById('loc-type')?.value;
     const status = document.getElementById('loc-status')?.value || 'Active';
 
+    if (!storeId) {
+      window.State.showToast('Parent Store is mandatory.', 'error');
+      return;
+    }
     if (!code || !name) {
       window.State.showToast('Location Code and Name are mandatory.', 'error');
       return;
     }
 
     const allLocations = window.DB.getAll('zones') || [];
+    if (allLocations.some(l => l.warehouse_id === storeId && (l.code || '').toUpperCase() === code)) {
+      window.State.showToast(`Location Code "${code}" already exists in the selected store.`, 'error');
+      return;
+    }
+
     const newLoc = {
       id: `ZONE-${Date.now().toString(36).toUpperCase()}`,
       warehouse_id: storeId,
       code: code,
       name: name,
       location_type: type,
+      zone_type: type || 'STORAGE',
       status: status,
       created_at: new Date().toISOString()
     };
@@ -2343,8 +3008,14 @@ window.OrgLocationModule = {
     window.DB.insert('zones', newLoc);
     window.DB.logAudit('LOCATION_CREATED', 'ZONE', newLoc.id, `Created Storage Location ${name} (${code})`);
     window.State.closeModal();
+    this.searchTerm = '';
+    if (this.parentFilter !== 'ALL' && this.parentFilter !== storeId) {
+      this.parentFilter = 'ALL';
+    }
+    if (window.StoreInventoryModule) window.StoreInventoryModule.searchTerm = '';
+    if (typeof window !== 'undefined' && window.PaginationHelper) window.PaginationHelper.reset('locations');
     window.State.showToast(`Storage Location "${name}" created successfully!`, 'success');
-    this.render();
+    this.refresh();
   },
 
   showEditStorageLocationModal(locId) {
@@ -2416,26 +3087,47 @@ window.OrgLocationModule = {
     const type = document.getElementById('edit-loc-type')?.value;
     const status = document.getElementById('edit-loc-status')?.value;
 
+    if (!code || !name) {
+      window.State.showToast('Location Code and Name are mandatory.', 'error');
+      return;
+    }
+
     window.DB.update('zones', locId, {
       warehouse_id: storeId,
       code: code,
       name: name,
       location_type: type,
+      zone_type: type || 'STORAGE',
       status: status
     });
 
     window.DB.logAudit('LOCATION_UPDATED', 'ZONE', locId, `Updated Location ${name}`);
     window.State.closeModal();
     window.State.showToast(`Storage Location "${name}" updated!`, 'success');
-    this.render();
+    this.refresh();
   },
 
   // --- 5. Rack Modal ---
+  _buildRackLocationOptions(storeId, selectedLocId = '') {
+    const allLocations = window.DB.getAll('zones') || [];
+    const storeLocs = storeId ? allLocations.filter(l => l.warehouse_id === storeId) : allLocations;
+    if (storeLocs.length > 0) {
+      return storeLocs.map(l => `<option value="${l.id}" ${l.id === selectedLocId ? 'selected' : ''}>${l.code} - ${l.name}</option>`).join('');
+    }
+    return `<option value="">-- General Floor / Unassigned --</option>`;
+  },
+
   showAddRackModal() {
     const allStores = window.DB.getAll('warehouses') || [];
-    const allLocations = window.DB.getAll('zones') || [];
+    if (allStores.length === 0) {
+      window.State.showToast('Please create a Store in Store Master before adding a Rack.', 'warning');
+      return;
+    }
     const allRacks = window.DB.getAll('racks') || [];
     const nextCode = `R-${String(allRacks.length + 1).padStart(2, '0')}`;
+    const defaultStoreId = (this.parentFilter !== 'ALL' && allStores.some(s => s.id === this.parentFilter))
+      ? this.parentFilter
+      : allStores[0].id;
 
     const contentHtml = `
       <form id="add-rack-form" onsubmit="event.preventDefault(); window.OrgLocationModule.submitCreateRack();" style="display: flex; flex-direction: column; gap: 14px;">
@@ -2443,13 +3135,13 @@ window.OrgLocationModule = {
           <div>
             <label class="form-label">Parent Store <span style="color: var(--color-danger)">*</span></label>
             <select id="rack-store-id" class="form-control" required onchange="window.OrgLocationModule.onRackStoreChange(this.value)">
-              ${allStores.map(s => `<option value="${s.id}">${s.code} - ${s.name}</option>`).join('')}
+              ${allStores.map(s => `<option value="${s.id}" ${s.id === defaultStoreId ? 'selected' : ''}>${s.code} - ${s.name}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label class="form-label">Storage Location / Zone <span style="color: var(--color-danger)">*</span></label>
-            <select id="rack-location-id" class="form-control" required>
-              ${allLocations.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('')}
+            <label class="form-label">Storage Location / Zone</label>
+            <select id="rack-location-id" class="form-control">
+              ${this._buildRackLocationOptions(defaultStoreId)}
             </select>
           </div>
         </div>
@@ -2502,32 +3194,31 @@ window.OrgLocationModule = {
     });
   },
 
-  onRackStoreChange(storeId) {
-    const allLocations = window.DB.getAll('zones') || [];
-    const filtered = allLocations.filter(l => l.warehouse_id === storeId);
-    const sel = document.getElementById('rack-location-id');
+  onRackStoreChange(storeId, selectId = 'rack-location-id', selectedLocId = '') {
+    const sel = document.getElementById(selectId);
     if (sel) {
-      sel.innerHTML = filtered.length > 0 
-        ? filtered.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('')
-        : allLocations.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
+      sel.innerHTML = this._buildRackLocationOptions(storeId, selectedLocId);
     }
   },
 
   submitCreateRack() {
     const storeId = document.getElementById('rack-store-id')?.value;
-    const locId = document.getElementById('rack-location-id')?.value;
+    const locId = document.getElementById('rack-location-id')?.value || '';
     const code = (document.getElementById('rack-code')?.value || '').trim().toUpperCase();
     const name = (document.getElementById('rack-name')?.value || '').trim();
     const type = document.getElementById('rack-type')?.value;
     const weight = parseInt(document.getElementById('rack-weight')?.value, 10) || 3000;
     const shelvesCount = parseInt(document.getElementById('rack-shelves')?.value, 10) || 2;
 
+    if (!storeId) {
+      window.State.showToast('Parent Store is mandatory.', 'error');
+      return;
+    }
     if (!code || !name) {
       window.State.showToast('Rack Code and Name are mandatory.', 'error');
       return;
     }
 
-    const allRacks = window.DB.getAll('racks') || [];
     const newRack = {
       id: `RCK-${Date.now().toString(36).toUpperCase()}`,
       warehouse_id: storeId,
@@ -2560,34 +3251,48 @@ window.OrgLocationModule = {
 
     window.DB.logAudit('RACK_CREATED', 'RACK', newRack.id, `Created Rack ${name} (${code}) with ${shelvesCount} shelves`);
     window.State.closeModal();
+    this.searchTerm = '';
+    if (this.parentFilter !== 'ALL' && this.parentFilter !== storeId) {
+      this.parentFilter = 'ALL';
+    }
+    if (window.StoreInventoryModule) window.StoreInventoryModule.searchTerm = '';
+    if (typeof window !== 'undefined' && window.PaginationHelper) window.PaginationHelper.reset('racks');
     window.State.showToast(`Rack "${name}" and ${shelvesCount} shelves created successfully!`, 'success');
-    this.render();
+    this.refresh();
   },
 
   showEditRackModal(rackId) {
     const rack = window.DB.getById('racks', rackId);
     if (!rack) return;
     const allStores = window.DB.getAll('warehouses') || [];
-    const allLocations = window.DB.getAll('zones') || [];
+    const targetStoreId = rack.warehouse_id || (allStores[0] ? allStores[0].id : '');
 
     const contentHtml = `
       <form id="edit-rack-form" onsubmit="event.preventDefault(); window.OrgLocationModule.submitEditRack('${rackId}');" style="display: flex; flex-direction: column; gap: 14px;">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div>
             <label class="form-label">Parent Store</label>
-            <select id="edit-rack-store-id" class="form-control">
-              ${allStores.map(s => `<option value="${s.id}" ${s.id === rack.warehouse_id ? 'selected' : ''}>${s.code} - ${s.name}</option>`).join('')}
+            <select id="edit-rack-store-id" class="form-control" onchange="window.OrgLocationModule.onRackStoreChange(this.value, 'edit-rack-location-id')">
+              ${allStores.map(s => `<option value="${s.id}" ${s.id === targetStoreId ? 'selected' : ''}>${s.code} - ${s.name}</option>`).join('')}
             </select>
           </div>
+          <div>
+            <label class="form-label">Storage Location / Zone</label>
+            <select id="edit-rack-location-id" class="form-control">
+              ${this._buildRackLocationOptions(targetStoreId, rack.storage_location_id || '')}
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px;">
           <div>
             <label class="form-label">Rack Code</label>
             <input type="text" id="edit-rack-code" class="form-control" value="${rack.code}" required style="text-transform: uppercase; font-family: var(--font-mono);" />
           </div>
-        </div>
-
-        <div>
-          <label class="form-label">Rack Name</label>
-          <input type="text" id="edit-rack-name" class="form-control" value="${rack.name}" required />
+          <div>
+            <label class="form-label">Rack Name</label>
+            <input type="text" id="edit-rack-name" class="form-control" value="${rack.name}" required />
+          </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
@@ -2622,36 +3327,58 @@ window.OrgLocationModule = {
   },
 
   submitEditRack(rackId) {
+    const storeId = document.getElementById('edit-rack-store-id')?.value;
+    const locId = document.getElementById('edit-rack-location-id')?.value || '';
     const code = (document.getElementById('edit-rack-code')?.value || '').trim().toUpperCase();
     const name = (document.getElementById('edit-rack-name')?.value || '').trim();
     const weight = parseInt(document.getElementById('edit-rack-weight')?.value, 10) || 3000;
     const status = document.getElementById('edit-rack-status')?.value;
 
-    window.DB.update('racks', rackId, {
+    if (!code || !name) {
+      window.State.showToast('Rack Code and Name are mandatory.', 'error');
+      return;
+    }
+
+    const updates = {
       code: code,
       name: name,
+      storage_location_id: locId,
       max_weight_capacity_kg: weight,
       status: status
-    });
+    };
+    if (storeId) updates.warehouse_id = storeId;
+
+    window.DB.update('racks', rackId, updates);
 
     window.DB.logAudit('RACK_UPDATED', 'RACK', rackId, `Updated Rack ${name}`);
     window.State.closeModal();
     window.State.showToast(`Rack "${name}" updated!`, 'success');
-    this.render();
+    this.refresh();
   },
 
   // --- 6. Shelf Modal ---
   showAddShelfModal() {
     const allRacks = window.DB.getAll('racks') || [];
+    if (allRacks.length === 0) {
+      window.State.showToast('Please create a Rack in Rack Master before adding a Shelf.', 'warning');
+      return;
+    }
     const allShelves = window.DB.getAll('shelves') || [];
+    const allStores = window.DB.getAll('warehouses') || [];
     const nextCode = `S-${String(allShelves.length + 1).padStart(2, '0')}`;
+    const defaultRackId = (this.parentFilter !== 'ALL' && allRacks.some(r => r.id === this.parentFilter))
+      ? this.parentFilter
+      : allRacks[0].id;
 
     const contentHtml = `
       <form id="add-shelf-form" onsubmit="event.preventDefault(); window.OrgLocationModule.submitCreateShelf();" style="display: flex; flex-direction: column; gap: 14px;">
         <div>
           <label class="form-label">Parent Rack <span style="color: var(--color-danger)">*</span></label>
           <select id="shelf-rack-id" class="form-control" required>
-            ${allRacks.map(r => `<option value="${r.id}">${r.code} - ${r.name}</option>`).join('')}
+            ${allRacks.map(r => {
+              const st = allStores.find(s => s.id === r.warehouse_id || s.code === r.warehouse_id);
+              return `<option value="${r.id}" ${r.id === defaultRackId ? 'selected' : ''}>${r.code} - ${r.name}${st ? ` (${st.code})` : ''}</option>`;
+            }).join('')}
           </select>
         </div>
 
@@ -2694,11 +3421,21 @@ window.OrgLocationModule = {
     const level = parseInt(document.getElementById('shelf-level')?.value, 10) || 1;
     const weight = parseInt(document.getElementById('shelf-weight')?.value, 10) || 1500;
 
+    if (!rackId) {
+      window.State.showToast('Parent Rack is mandatory.', 'error');
+      return;
+    }
+    if (!code) {
+      window.State.showToast('Shelf Code is mandatory.', 'error');
+      return;
+    }
+
     const rack = window.DB.getById('racks', rackId);
+    const allStores = window.DB.getAll('warehouses') || [];
     const newShelf = {
       id: `SHF-${Date.now().toString(36).toUpperCase()}`,
       rack_id: rackId,
-      warehouse_id: rack ? rack.warehouse_id : 'WH-PUN-MAIN',
+      warehouse_id: rack ? rack.warehouse_id : (allStores[0] ? allStores[0].id : ''),
       code: code,
       level_number: level,
       weight_limit_kg: weight,
@@ -2709,16 +3446,29 @@ window.OrgLocationModule = {
     window.DB.insert('shelves', newShelf);
     window.DB.logAudit('SHELF_CREATED', 'SHELF', newShelf.id, `Created Shelf ${code} under Rack ${rack ? rack.code : ''}`);
     window.State.closeModal();
+    this.searchTerm = '';
+    if (this.parentFilter !== 'ALL' && this.parentFilter !== rackId) {
+      this.parentFilter = 'ALL';
+    }
+    if (window.StoreInventoryModule) window.StoreInventoryModule.searchTerm = '';
+    if (typeof window !== 'undefined' && window.PaginationHelper) window.PaginationHelper.reset('shelves');
     window.State.showToast(`Shelf "${code}" registered successfully!`, 'success');
-    this.render();
+    this.refresh();
   },
 
   showEditShelfModal(shelfId) {
     const shelf = window.DB.getById('shelves', shelfId);
     if (!shelf) return;
+    const allRacks = window.DB.getAll('racks') || [];
 
     const contentHtml = `
       <form id="edit-shelf-form" onsubmit="event.preventDefault(); window.OrgLocationModule.submitEditShelf('${shelfId}');" style="display: flex; flex-direction: column; gap: 14px;">
+        <div>
+          <label class="form-label">Parent Rack</label>
+          <select id="edit-shelf-rack-id" class="form-control">
+            ${allRacks.map(r => `<option value="${r.id}" ${r.id === shelf.rack_id ? 'selected' : ''}>${r.code} - ${r.name}</option>`).join('')}
+          </select>
+        </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div>
             <label class="form-label">Shelf Code</label>
@@ -2729,9 +3479,18 @@ window.OrgLocationModule = {
             <input type="number" id="edit-shelf-level" class="form-control" value="${shelf.level_number || 1}" min="1" max="10" />
           </div>
         </div>
-        <div>
-          <label class="form-label">Weight Limit (kg)</label>
-          <input type="number" id="edit-shelf-weight" class="form-control" value="${shelf.weight_limit_kg || 1500}" />
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div>
+            <label class="form-label">Weight Limit (kg)</label>
+            <input type="number" id="edit-shelf-weight" class="form-control" value="${shelf.weight_limit_kg || 1500}" />
+          </div>
+          <div>
+            <label class="form-label">Status</label>
+            <select id="edit-shelf-status" class="form-control">
+              <option value="Active" ${shelf.status !== 'Inactive' ? 'selected' : ''}>Active</option>
+              <option value="Inactive" ${shelf.status === 'Inactive' ? 'selected' : ''}>Inactive</option>
+            </select>
+          </div>
         </div>
       </form>
     `;
@@ -2752,37 +3511,103 @@ window.OrgLocationModule = {
   },
 
   submitEditShelf(shelfId) {
+    const rackId = document.getElementById('edit-shelf-rack-id')?.value;
     const code = (document.getElementById('edit-shelf-code')?.value || '').trim().toUpperCase();
     const level = parseInt(document.getElementById('edit-shelf-level')?.value, 10) || 1;
     const weight = parseInt(document.getElementById('edit-shelf-weight')?.value, 10) || 1500;
+    const status = document.getElementById('edit-shelf-status')?.value || 'Active';
 
-    window.DB.update('shelves', shelfId, {
+    if (!code) {
+      window.State.showToast('Shelf Code is mandatory.', 'error');
+      return;
+    }
+
+    const rack = rackId ? window.DB.getById('racks', rackId) : null;
+    const updates = {
       code: code,
       level_number: level,
-      weight_limit_kg: weight
-    });
+      weight_limit_kg: weight,
+      status: status
+    };
+    if (rackId) {
+      updates.rack_id = rackId;
+      if (rack && rack.warehouse_id) updates.warehouse_id = rack.warehouse_id;
+    }
+
+    window.DB.update('shelves', shelfId, updates);
 
     window.DB.logAudit('SHELF_UPDATED', 'SHELF', shelfId, `Updated Shelf ${code}`);
     window.State.closeModal();
     window.State.showToast(`Shelf "${code}" updated!`, 'success');
-    this.render();
+    this.refresh();
   },
 
   // --- 7. Bin Modal ---
+  _buildBinRackOptions(storeId) {
+    const allRacks = window.DB.getAll('racks') || [];
+    const filtered = storeId ? allRacks.filter(r => r.warehouse_id === storeId) : allRacks;
+    if (filtered.length > 0) {
+      return filtered.map(r => `<option value="${r.id}">${r.code} - ${r.name}</option>`).join('');
+    }
+    return `<option value="">-- General / No Rack --</option>`;
+  },
+
+  _buildBinShelfOptions(rackId, storeId) {
+    const allShelves = window.DB.getAll('shelves') || [];
+    const allRacks = window.DB.getAll('racks') || [];
+    let filtered = [];
+    if (rackId) {
+      filtered = allShelves.filter(s => s.rack_id === rackId);
+    } else if (storeId) {
+      filtered = allShelves.filter(s => s.warehouse_id === storeId);
+    }
+    if (filtered.length > 0) {
+      return filtered.map(s => {
+        const rk = allRacks.find(r => r.id === s.rack_id);
+        return `<option value="${s.id}">${s.code} (Tier ${s.level_number || 1}${rk ? ` • ${rk.code}` : ''})</option>`;
+      }).join('');
+    }
+    return `<option value="">-- General / No Shelf --</option>`;
+  },
+
+  onBinStoreChange(storeId) {
+    const rackSel = document.getElementById('bin-rack-id');
+    if (rackSel) {
+      rackSel.innerHTML = this._buildBinRackOptions(storeId);
+      this.onBinRackChange(rackSel.value, storeId);
+    }
+  },
+
+  onBinRackChange(rackId, storeId) {
+    const sId = storeId || document.getElementById('bin-store-id')?.value || '';
+    const shelfSel = document.getElementById('bin-shelf-id');
+    if (shelfSel) {
+      shelfSel.innerHTML = this._buildBinShelfOptions(rackId, sId);
+    }
+  },
+
   showAddBinModal() {
     const allRacks = window.DB.getAll('racks') || [];
-    const allShelves = window.DB.getAll('shelves') || [];
     const allStores = window.DB.getAll('warehouses') || [];
+    if (allStores.length === 0) {
+      window.State.showToast('Please create a Store in Store Master before adding a Bin.', 'warning');
+      return;
+    }
     const allBins = window.DB.getAll('bins') || [];
     const nextCode = `BIN-${String(allBins.length + 1).padStart(3, '0')}`;
+    const defaultStoreId = (this.parentFilter !== 'ALL' && allStores.some(s => s.id === this.parentFilter))
+      ? this.parentFilter
+      : allStores[0].id;
+    const defaultRack = allRacks.find(r => r.warehouse_id === defaultStoreId) || null;
+    const defaultRackId = defaultRack ? defaultRack.id : '';
 
     const contentHtml = `
       <form id="add-bin-form" onsubmit="event.preventDefault(); window.OrgLocationModule.submitCreateBin();" style="display: flex; flex-direction: column; gap: 14px;">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div>
             <label class="form-label">Parent Store <span style="color: var(--color-danger)">*</span></label>
-            <select id="bin-store-id" class="form-control" required>
-              ${allStores.map(s => `<option value="${s.id}">${s.code} - ${s.name}</option>`).join('')}
+            <select id="bin-store-id" class="form-control" required onchange="window.OrgLocationModule.onBinStoreChange(this.value)">
+              ${allStores.map(s => `<option value="${s.id}" ${s.id === defaultStoreId ? 'selected' : ''}>${s.code} - ${s.name}</option>`).join('')}
             </select>
           </div>
           <div>
@@ -2794,14 +3619,14 @@ window.OrgLocationModule = {
         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
           <div>
             <label class="form-label">Mounted Rack</label>
-            <select id="bin-rack-id" class="form-control">
-              ${allRacks.map(r => `<option value="${r.code}">${r.code} - ${r.name}</option>`).join('')}
+            <select id="bin-rack-id" class="form-control" onchange="window.OrgLocationModule.onBinRackChange(this.value)">
+              ${this._buildBinRackOptions(defaultStoreId)}
             </select>
           </div>
           <div>
             <label class="form-label">Shelf Level</label>
             <select id="bin-shelf-id" class="form-control">
-              ${allShelves.map(s => `<option value="${s.code}">${s.code} (Tier ${s.level_number})</option>`).join('')}
+              ${this._buildBinShelfOptions(defaultRackId, defaultStoreId)}
             </select>
           </div>
           <div>
@@ -2841,28 +3666,42 @@ window.OrgLocationModule = {
   submitCreateBin() {
     const storeId = document.getElementById('bin-store-id')?.value;
     const code = (document.getElementById('bin-code')?.value || '').trim().toUpperCase();
-    const rack = document.getElementById('bin-rack-id')?.value || 'R-01';
-    const shelf = document.getElementById('bin-shelf-id')?.value || 'S-01';
+    const rackRef = document.getElementById('bin-rack-id')?.value || '';
+    const shelfRef = document.getElementById('bin-shelf-id')?.value || '';
     const slot = (document.getElementById('bin-slot')?.value || 'B-01').trim().toUpperCase();
     const vol = parseFloat(document.getElementById('bin-vol')?.value) || 5;
     const weight = parseInt(document.getElementById('bin-weight')?.value, 10) || 1000;
 
+    if (!storeId) {
+      window.State.showToast('Parent Store is mandatory.', 'error');
+      return;
+    }
     if (!code) {
       window.State.showToast('Bin Code is mandatory.', 'error');
       return;
     }
 
     const allBins = window.DB.getAll('bins') || [];
-    if (allBins.some(b => b.code.toUpperCase() === code)) {
-      window.State.showToast(`Bin Code "${code}" already exists.`, 'error');
+    if (allBins.some(b => b.warehouse_id === storeId && (b.code || '').toUpperCase() === code)) {
+      window.State.showToast(`Bin Code "${code}" already exists in the selected store.`, 'error');
       return;
     }
+
+    const rackObj = rackRef ? window.DB.getById('racks', rackRef) : null;
+    const shelfObj = shelfRef ? window.DB.getById('shelves', shelfRef) : null;
+    const rackCode = rackObj ? rackObj.code : (rackRef || '—');
+    const shelfCode = shelfObj ? shelfObj.code : (shelfRef || '—');
+    const zoneId = rackObj ? (rackObj.storage_location_id || '') : '';
 
     const newBin = {
       id: `BIN-${Date.now().toString(36).toUpperCase()}`,
       warehouse_id: storeId,
-      rack: rack,
-      shelf: shelf,
+      zone_id: zoneId || null,
+      storage_location_id: zoneId || '',
+      rack_id: rackObj ? rackObj.id : '',
+      shelf_id: shelfObj ? shelfObj.id : '',
+      rack: rackCode,
+      shelf: shelfCode,
       bin: slot,
       code: code,
       max_vol: vol,
@@ -2875,8 +3714,14 @@ window.OrgLocationModule = {
     window.DB.insert('bins', newBin);
     window.DB.logAudit('BIN_CREATED', 'BIN', newBin.id, `Created Bin ${code}`);
     window.State.closeModal();
+    this.searchTerm = '';
+    if (this.parentFilter !== 'ALL' && this.parentFilter !== storeId) {
+      this.parentFilter = 'ALL';
+    }
+    if (window.StoreInventoryModule) window.StoreInventoryModule.searchTerm = '';
+    if (typeof window !== 'undefined' && window.PaginationHelper) window.PaginationHelper.reset('bins');
     window.State.showToast(`Bin "${code}" created successfully!`, 'success');
-    this.render();
+    this.refresh();
   },
 
   showEditBinModal(binId) {
@@ -2936,6 +3781,11 @@ window.OrgLocationModule = {
     const vol = parseFloat(document.getElementById('edit-bin-vol')?.value) || 5;
     const weight = parseInt(document.getElementById('edit-bin-weight')?.value, 10) || 1000;
 
+    if (!code) {
+      window.State.showToast('Bin Code is mandatory.', 'error');
+      return;
+    }
+
     window.DB.update('bins', binId, {
       code: code,
       status: status,
@@ -2946,7 +3796,7 @@ window.OrgLocationModule = {
     window.DB.logAudit('BIN_UPDATED', 'BIN', binId, `Updated Bin ${code}`);
     window.State.closeModal();
     window.State.showToast(`Bin "${code}" updated!`, 'success');
-    this.render();
+    this.refresh();
   },
 
   // ==========================================================================
@@ -3056,7 +3906,7 @@ window.OrgLocationModule = {
 
                                         ${rackShelves.map((shelf, shIdx) => {
                                           const isLastShelf = shIdx === rackShelves.length - 1;
-                                          const shelfBins = allBins.filter(b => b.shelf_id === shelf.id || (b.rack === rack.code && b.shelf === shelf.code));
+                                          const shelfBins = allBins.filter(b => b.shelf_id === shelf.id || (b.warehouse_id === store.id && b.rack === rack.code && b.shelf === shelf.code));
 
                                           return `
                                             <div style="padding-left: 20px;">
@@ -3106,14 +3956,11 @@ window.OrgLocationModule = {
   // DELETE ACTIONS & REFRESH (Storage Location, Rack, Shelf, Bin)
   // ==========================================================================
   refresh() {
-    if (window.StoreInventoryModule && (
-      window.location.hash.includes('storage-locations') || 
-      window.location.hash.includes('racks') || 
-      window.location.hash.includes('shelves') || 
-      window.location.hash.includes('bins') || 
-      window.location.hash.includes('store-inventory') || 
-      window.location.hash.includes('store-master')
-    )) {
+    const h = ((window.location && window.location.hash) || '').split('?')[0].toLowerCase();
+    const inStoreSetup = document.getElementById('store-inventory-subview-container') ||
+      h.includes('storage-locations') || h.includes('racks') || h.includes('shelves') ||
+      h.includes('bins') || h.includes('store-inventory') || h.includes('store-master');
+    if (window.StoreInventoryModule && inStoreSetup) {
       window.StoreInventoryModule.render();
       return;
     }

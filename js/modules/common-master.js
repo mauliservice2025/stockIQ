@@ -15,54 +15,81 @@ window.CommonMasterModule = {
   currentPage: 1,
   pageSize: 10,
 
+  escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
   render(container) {
+    if (window.OrgLocationModule && typeof window.OrgLocationModule.render === 'function') {
+      window.OrgLocationModule.activeTab = 'ADDRESS_MASTER';
+      window.OrgLocationModule.render(container);
+      return;
+    }
     if (!container) container = document.getElementById('view-container');
     if (!container) return;
 
-    // Synchronize activeTab based on current route hash if navigating directly
+    const pageTopBar = document.getElementById('page-top-bar') || (document.querySelector && document.querySelector('.page-top-bar'));
+    if (pageTopBar) pageTopBar.style.display = 'none';
+
+    container.innerHTML = this.renderContentCard();
+  },
+
+  renderTab(container) {
+    if (!container) container = document.getElementById('org-location-tab-content');
+    return this.renderContentCard();
+  },
+
+  renderContentCard() {
     const hash = (window.location && window.location.hash) || '';
     if (hash === '#/countries') this.activeTab = 'COUNTRIES';
     else if (hash === '#/states') this.activeTab = 'STATES';
     else if (hash === '#/districts') this.activeTab = 'DISTRICTS';
     else if (hash === '#/cities') this.activeTab = 'CITIES';
     else if (hash === '#/pincodes') this.activeTab = 'PINCODES';
-    else if ((hash === '#/address-master' || hash === '#/common-master' || hash === '#/common-masters-2') && !this.activeTab) {
-      this.activeTab = 'COUNTRIES';
-    }
+    else if (!this.activeTab) this.activeTab = 'COUNTRIES';
 
-    container.innerHTML = `
-      <!-- Address Master Header: Tabs Navigation (Left) + Search, Filters & Action Buttons (Right) -->
-      <div class="tabs-header" style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; padding-bottom: 0; border-bottom: 1px solid var(--border-subtle); overflow: visible;">
-        <!-- Left: Tab Buttons -->
-        <div style="display: flex; align-items: center; gap: 2px; flex-shrink: 0; margin-bottom: -1px;">
-          <button class="tab-btn ${this.activeTab === 'COUNTRIES' ? 'active' : ''}" onclick="window.CommonMasterModule.switchTab('COUNTRIES')">
-            <span>Country Master</span>
-          </button>
-          <button class="tab-btn ${this.activeTab === 'STATES' ? 'active' : ''}" onclick="window.CommonMasterModule.switchTab('STATES')">
-            <span>State Master</span>
-          </button>
-          <button class="tab-btn ${this.activeTab === 'DISTRICTS' ? 'active' : ''}" onclick="window.CommonMasterModule.switchTab('DISTRICTS')">
-            <span>District Master</span>
-          </button>
-          <button class="tab-btn ${this.activeTab === 'CITIES' ? 'active' : ''}" onclick="window.CommonMasterModule.switchTab('CITIES')">
-            <span>City Master</span>
-          </button>
-          <button class="tab-btn ${this.activeTab === 'PINCODES' ? 'active' : ''}" onclick="window.CommonMasterModule.switchTab('PINCODES')">
-            <span>Pin Code Master</span>
-          </button>
+    return `
+      <div class="content-card" id="common-master-wrapper" style="font-family: var(--font-sans, 'Inter', sans-serif);">
+        <!-- Address Master Single-Line Header Banner -->
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border-subtle); padding: 8px 12px; margin-bottom: 10px;">
+          <!-- Left: Icon & Title -->
+          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+            <span style="font-size: 16px;">📍</span>
+            <h2 style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin: 0; white-space: nowrap;">
+              Address Master
+            </h2>
+          </div>
+
+          <!-- Active Tab Filters & Actions (Single-line toolbar) -->
+          <div id="common-master-tab-toolbar" style="flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            ${this.renderActiveTabToolbar()}
+          </div>
         </div>
 
-        <!-- Right: Active Tab Filters & Actions (Moved into top line) -->
-        <div id="common-master-tab-toolbar" style="flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; min-width: 320px;">
-          ${this.renderActiveTabToolbar()}
+        <!-- Active Tab Table Content & Pagination -->
+        <div id="common-master-tab-content">
+          ${this.renderActiveTabContent()}
         </div>
-      </div>
-
-      <!-- Active Tab Table Content & Pagination -->
-      <div id="common-master-tab-content">
-        ${this.renderActiveTabContent()}
       </div>
     `;
+  },
+
+  resetFilters() {
+    this.searchTerm = '';
+    this.statusFilter = 'ALL';
+    this.countryFilter = 'ALL';
+    this.stateFilter = 'ALL';
+    this.districtFilter = 'ALL';
+    this.cityFilter = 'ALL';
+    this.currentPage = 1;
+    this.refreshToolbar();
+    this.refreshTabContent();
   },
 
   switchTab(tab) {
@@ -178,33 +205,50 @@ window.CommonMasterModule = {
 
   renderCountriesToolbar() {
     return `
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <div style="position: relative; display: inline-flex; align-items: center;">
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <select id="address-master-level-select" class="form-control form-control-sm" onchange="window.CommonMasterModule.switchTab(this.value)" style="width: 155px; height: 28px; font-size: 11px; flex-shrink: 0;">
+          <option value="COUNTRIES" ${this.activeTab === 'COUNTRIES' ? 'selected' : ''}>🌍 Country Master</option>
+          <option value="STATES" ${this.activeTab === 'STATES' ? 'selected' : ''}>🏛️ State Master</option>
+          <option value="DISTRICTS" ${this.activeTab === 'DISTRICTS' ? 'selected' : ''}>🏙️ District Master</option>
+          <option value="CITIES" ${this.activeTab === 'CITIES' ? 'selected' : ''}>🏘️ City Master</option>
+          <option value="PINCODES" ${this.activeTab === 'PINCODES' ? 'selected' : ''}>📮 Pin Code Master</option>
+        </select>
+
+        <div style="position: relative; width: 190px; flex-shrink: 0;">
           <input 
             type="text" 
             id="common-master-search-input"
             class="form-control form-control-sm" 
             placeholder="Search country, code, dial..." 
-            value="${this.searchTerm}" 
+            value="${this.escapeHtml(this.searchTerm)}" 
             oninput="window.CommonMasterModule.setSearch(this.value)" 
-            style="width: 240px; height: 32px; padding-right: 24px;" 
+            style="padding-left: 28px !important; padding-right: 24px !important; width: 100%; height: 28px; font-size: 11px;" 
           />
-          <button id="common-master-search-clear" type="button" onclick="window.CommonMasterModule.clearSearch()" style="position: absolute; right: 6px; background: none; border: none; color: var(--text-muted); cursor: pointer; display: ${this.searchTerm ? 'block' : 'none'}; font-size: 14px;">&times;</button>
+          <span style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-muted); pointer-events: none;">🔍</span>
+          ${this.searchTerm ? `
+            <button type="button" onclick="window.CommonMasterModule.clearSearch()" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;">&times;</button>
+          ` : ''}
         </div>
 
-        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStatusFilter(this.value)" style="width: 120px; height: 32px;">
+        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStatusFilter(this.value)" style="width: 110px; height: 28px; font-size: 11px; flex-shrink: 0;">
           <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
           <option value="Active" ${this.statusFilter === 'Active' ? 'selected' : ''}>● Active</option>
           <option value="Inactive" ${this.statusFilter === 'Inactive' ? 'selected' : ''}>○ Inactive</option>
         </select>
+
+        ${(this.searchTerm || this.statusFilter !== 'ALL') ? `
+          <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.resetFilters()" title="Reset all filters" style="height: 28px; font-size: 11px; line-height: 1; padding: 0 8px;">
+            Clear
+          </button>
+        ` : ''}
       </div>
 
-      <div style="display: flex; gap: 8px; align-items: center;">
-        <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.exportCountriesCsv()" title="Export CSV" style="height: 32px;">
-          <span>Export CSV</span>
+      <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+        <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.exportCountriesCsv()" title="Export CSV" style="height: 28px; font-size: 11px; padding: 0 8px;">
+          Export CSV
         </button>
-        <button class="btn btn-primary btn-sm" onclick="window.CommonMasterModule.showAddCountryModal()" style="height: 32px;">
-          <span>+ Add Country</span>
+        <button class="btn btn-primary btn-sm" onclick="window.CommonMasterModule.showAddCountryModal()" style="font-weight: 600; height: 28px; font-size: 11px; padding: 0 10px;">
+          + Add Country
         </button>
       </div>
     `;
@@ -213,40 +257,57 @@ window.CommonMasterModule = {
   renderStatesToolbar() {
     const allCountries = window.DB.getAll('countries') || [];
     return `
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setCountryFilter(this.value)" style="width: 155px; height: 32px;">
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <select id="address-master-level-select" class="form-control form-control-sm" onchange="window.CommonMasterModule.switchTab(this.value)" style="width: 155px; height: 28px; font-size: 11px; flex-shrink: 0;">
+          <option value="COUNTRIES" ${this.activeTab === 'COUNTRIES' ? 'selected' : ''}>🌍 Country Master</option>
+          <option value="STATES" ${this.activeTab === 'STATES' ? 'selected' : ''}>🏛️ State Master</option>
+          <option value="DISTRICTS" ${this.activeTab === 'DISTRICTS' ? 'selected' : ''}>🏙️ District Master</option>
+          <option value="CITIES" ${this.activeTab === 'CITIES' ? 'selected' : ''}>🏘️ City Master</option>
+          <option value="PINCODES" ${this.activeTab === 'PINCODES' ? 'selected' : ''}>📮 Pin Code Master</option>
+        </select>
+
+        <div style="position: relative; width: 190px; flex-shrink: 0;">
+          <input 
+            type="text" 
+            id="common-master-search-input"
+            class="form-control form-control-sm" 
+            placeholder="Search state, TIN, capital..." 
+            value="${this.escapeHtml(this.searchTerm)}" 
+            oninput="window.CommonMasterModule.setSearch(this.value)" 
+            style="padding-left: 28px !important; padding-right: 24px !important; width: 100%; height: 28px; font-size: 11px;" 
+          />
+          <span style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-muted); pointer-events: none;">🔍</span>
+          ${this.searchTerm ? `
+            <button type="button" onclick="window.CommonMasterModule.clearSearch()" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;">&times;</button>
+          ` : ''}
+        </div>
+
+        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setCountryFilter(this.value)" style="width: 145px; height: 28px; font-size: 11px; flex-shrink: 0;">
           <option value="ALL">All Countries</option>
           ${allCountries.map(c => `
             <option value="${c.id}" ${this.countryFilter === c.id ? 'selected' : ''}>${c.name} (${c.code})</option>
           `).join('')}
         </select>
 
-        <div style="position: relative; display: inline-flex; align-items: center;">
-          <input 
-            type="text" 
-            id="common-master-search-input"
-            class="form-control form-control-sm" 
-            placeholder="Search state, TIN, capital..." 
-            value="${this.searchTerm}" 
-            oninput="window.CommonMasterModule.setSearch(this.value)" 
-            style="width: 240px; height: 32px; padding-right: 24px;" 
-          />
-          <button id="common-master-search-clear" type="button" onclick="window.CommonMasterModule.clearSearch()" style="position: absolute; right: 6px; background: none; border: none; color: var(--text-muted); cursor: pointer; display: ${this.searchTerm ? 'block' : 'none'}; font-size: 14px;">&times;</button>
-        </div>
-
-        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStatusFilter(this.value)" style="width: 120px; height: 32px;">
+        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStatusFilter(this.value)" style="width: 110px; height: 28px; font-size: 11px; flex-shrink: 0;">
           <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
           <option value="Active" ${this.statusFilter === 'Active' ? 'selected' : ''}>● Active</option>
           <option value="Inactive" ${this.statusFilter === 'Inactive' ? 'selected' : ''}>○ Inactive</option>
         </select>
+
+        ${(this.searchTerm || this.countryFilter !== 'ALL' || this.statusFilter !== 'ALL') ? `
+          <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.resetFilters()" title="Reset all filters" style="height: 28px; font-size: 11px; line-height: 1; padding: 0 8px;">
+            Clear
+          </button>
+        ` : ''}
       </div>
 
-      <div style="display: flex; gap: 8px; align-items: center;">
-        <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.exportStatesCsv()" title="Export CSV" style="height: 32px;">
-          <span>Export CSV</span>
+      <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+        <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.exportStatesCsv()" title="Export CSV" style="height: 28px; font-size: 11px; padding: 0 8px;">
+          Export CSV
         </button>
-        <button class="btn btn-primary btn-sm" onclick="window.CommonMasterModule.showAddStateModal()" style="height: 32px;">
-          <span>+ Add State</span>
+        <button class="btn btn-primary btn-sm" onclick="window.CommonMasterModule.showAddStateModal()" style="font-weight: 600; height: 28px; font-size: 11px; padding: 0 10px;">
+          + Add State
         </button>
       </div>
     `;
@@ -255,40 +316,57 @@ window.CommonMasterModule = {
   renderDistrictsToolbar() {
     const allStates = window.DB.getAll('states') || [];
     return `
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStateFilter(this.value)" style="width: 155px; height: 32px;">
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <select id="address-master-level-select" class="form-control form-control-sm" onchange="window.CommonMasterModule.switchTab(this.value)" style="width: 155px; height: 28px; font-size: 11px; flex-shrink: 0;">
+          <option value="COUNTRIES" ${this.activeTab === 'COUNTRIES' ? 'selected' : ''}>🌍 Country Master</option>
+          <option value="STATES" ${this.activeTab === 'STATES' ? 'selected' : ''}>🏛️ State Master</option>
+          <option value="DISTRICTS" ${this.activeTab === 'DISTRICTS' ? 'selected' : ''}>🏙️ District Master</option>
+          <option value="CITIES" ${this.activeTab === 'CITIES' ? 'selected' : ''}>🏘️ City Master</option>
+          <option value="PINCODES" ${this.activeTab === 'PINCODES' ? 'selected' : ''}>📮 Pin Code Master</option>
+        </select>
+
+        <div style="position: relative; width: 190px; flex-shrink: 0;">
+          <input 
+            type="text" 
+            id="common-master-search-input"
+            class="form-control form-control-sm" 
+            placeholder="Search district, code, division..." 
+            value="${this.escapeHtml(this.searchTerm)}" 
+            oninput="window.CommonMasterModule.setSearch(this.value)" 
+            style="padding-left: 28px !important; padding-right: 24px !important; width: 100%; height: 28px; font-size: 11px;" 
+          />
+          <span style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-muted); pointer-events: none;">🔍</span>
+          ${this.searchTerm ? `
+            <button type="button" onclick="window.CommonMasterModule.clearSearch()" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;">&times;</button>
+          ` : ''}
+        </div>
+
+        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStateFilter(this.value)" style="width: 145px; height: 28px; font-size: 11px; flex-shrink: 0;">
           <option value="ALL">All States</option>
           ${allStates.map(s => `
             <option value="${s.id}" ${this.stateFilter === s.id ? 'selected' : ''}>${s.name} (${s.code})</option>
           `).join('')}
         </select>
 
-        <div style="position: relative; display: inline-flex; align-items: center;">
-          <input 
-            type="text" 
-            id="common-master-search-input"
-            class="form-control form-control-sm" 
-            placeholder="Search district, code, division..." 
-            value="${this.searchTerm}" 
-            oninput="window.CommonMasterModule.setSearch(this.value)" 
-            style="width: 240px; height: 32px; padding-right: 24px;" 
-          />
-          <button id="common-master-search-clear" type="button" onclick="window.CommonMasterModule.clearSearch()" style="position: absolute; right: 6px; background: none; border: none; color: var(--text-muted); cursor: pointer; display: ${this.searchTerm ? 'block' : 'none'}; font-size: 14px;">&times;</button>
-        </div>
-
-        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStatusFilter(this.value)" style="width: 120px; height: 32px;">
+        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStatusFilter(this.value)" style="width: 110px; height: 28px; font-size: 11px; flex-shrink: 0;">
           <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
           <option value="Active" ${this.statusFilter === 'Active' ? 'selected' : ''}>● Active</option>
           <option value="Inactive" ${this.statusFilter === 'Inactive' ? 'selected' : ''}>○ Inactive</option>
         </select>
+
+        ${(this.searchTerm || this.stateFilter !== 'ALL' || this.statusFilter !== 'ALL') ? `
+          <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.resetFilters()" title="Reset all filters" style="height: 28px; font-size: 11px; line-height: 1; padding: 0 8px;">
+            Clear
+          </button>
+        ` : ''}
       </div>
 
-      <div style="display: flex; gap: 8px; align-items: center;">
-        <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.exportDistrictsCsv()" title="Export CSV" style="height: 32px;">
-          <span>Export CSV</span>
+      <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+        <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.exportDistrictsCsv()" title="Export CSV" style="height: 28px; font-size: 11px; padding: 0 8px;">
+          Export CSV
         </button>
-        <button class="btn btn-primary btn-sm" onclick="window.CommonMasterModule.showAddDistrictModal()" style="height: 32px;">
-          <span>+ Add District</span>
+        <button class="btn btn-primary btn-sm" onclick="window.CommonMasterModule.showAddDistrictModal()" style="font-weight: 600; height: 28px; font-size: 11px; padding: 0 10px;">
+          + Add District
         </button>
       </div>
     `;
@@ -297,40 +375,57 @@ window.CommonMasterModule = {
   renderCitiesToolbar() {
     const allDistricts = window.DB.getAll('districts') || [];
     return `
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setDistrictFilter(this.value)" style="width: 155px; height: 32px;">
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <select id="address-master-level-select" class="form-control form-control-sm" onchange="window.CommonMasterModule.switchTab(this.value)" style="width: 155px; height: 28px; font-size: 11px; flex-shrink: 0;">
+          <option value="COUNTRIES" ${this.activeTab === 'COUNTRIES' ? 'selected' : ''}>🌍 Country Master</option>
+          <option value="STATES" ${this.activeTab === 'STATES' ? 'selected' : ''}>🏛️ State Master</option>
+          <option value="DISTRICTS" ${this.activeTab === 'DISTRICTS' ? 'selected' : ''}>🏙️ District Master</option>
+          <option value="CITIES" ${this.activeTab === 'CITIES' ? 'selected' : ''}>🏘️ City Master</option>
+          <option value="PINCODES" ${this.activeTab === 'PINCODES' ? 'selected' : ''}>📮 Pin Code Master</option>
+        </select>
+
+        <div style="position: relative; width: 190px; flex-shrink: 0;">
+          <input 
+            type="text" 
+            id="common-master-search-input"
+            class="form-control form-control-sm" 
+            placeholder="Search city, code, tier..." 
+            value="${this.escapeHtml(this.searchTerm)}" 
+            oninput="window.CommonMasterModule.setSearch(this.value)" 
+            style="padding-left: 28px !important; padding-right: 24px !important; width: 100%; height: 28px; font-size: 11px;" 
+          />
+          <span style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-muted); pointer-events: none;">🔍</span>
+          ${this.searchTerm ? `
+            <button type="button" onclick="window.CommonMasterModule.clearSearch()" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;">&times;</button>
+          ` : ''}
+        </div>
+
+        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setDistrictFilter(this.value)" style="width: 145px; height: 28px; font-size: 11px; flex-shrink: 0;">
           <option value="ALL">All Districts</option>
           ${allDistricts.map(d => `
             <option value="${d.id}" ${this.districtFilter === d.id ? 'selected' : ''}>${d.name} (${d.code})</option>
           `).join('')}
         </select>
 
-        <div style="position: relative; display: inline-flex; align-items: center;">
-          <input 
-            type="text" 
-            id="common-master-search-input"
-            class="form-control form-control-sm" 
-            placeholder="Search city, code, tier..." 
-            value="${this.searchTerm}" 
-            oninput="window.CommonMasterModule.setSearch(this.value)" 
-            style="width: 240px; height: 32px; padding-right: 24px;" 
-          />
-          <button id="common-master-search-clear" type="button" onclick="window.CommonMasterModule.clearSearch()" style="position: absolute; right: 6px; background: none; border: none; color: var(--text-muted); cursor: pointer; display: ${this.searchTerm ? 'block' : 'none'}; font-size: 14px;">&times;</button>
-        </div>
-
-        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStatusFilter(this.value)" style="width: 120px; height: 32px;">
+        <select class="form-control form-control-sm" onchange="window.CommonMasterModule.setStatusFilter(this.value)" style="width: 110px; height: 28px; font-size: 11px; flex-shrink: 0;">
           <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
           <option value="Active" ${this.statusFilter === 'Active' ? 'selected' : ''}>● Active</option>
           <option value="Inactive" ${this.statusFilter === 'Inactive' ? 'selected' : ''}>○ Inactive</option>
         </select>
+
+        ${(this.searchTerm || this.districtFilter !== 'ALL' || this.statusFilter !== 'ALL') ? `
+          <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.resetFilters()" title="Reset all filters" style="height: 28px; font-size: 11px; line-height: 1; padding: 0 8px;">
+            Clear
+          </button>
+        ` : ''}
       </div>
 
-      <div style="display: flex; gap: 8px; align-items: center;">
-        <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.exportCitiesCsv()" title="Export CSV" style="height: 32px;">
-          <span>Export CSV</span>
+      <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+        <button class="btn btn-secondary btn-sm" onclick="window.CommonMasterModule.exportCitiesCsv()" title="Export CSV" style="height: 28px; font-size: 11px; padding: 0 8px;">
+          Export CSV
         </button>
-        <button class="btn btn-primary btn-sm" onclick="window.CommonMasterModule.showAddCityModal()" style="height: 32px;">
-          <span>+ Add City</span>
+        <button class="btn btn-primary btn-sm" onclick="window.CommonMasterModule.showAddCityModal()" style="font-weight: 600; height: 28px; font-size: 11px; padding: 0 10px;">
+          + Add City
         </button>
       </div>
     `;
@@ -500,8 +595,7 @@ window.CommonMasterModule = {
     const pagedCountries = countries.slice(startIndex, startIndex + this.pageSize);
 
     return `
-      <div class="content-card">
-        <div class="table-responsive">
+      <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
@@ -583,7 +677,6 @@ window.CommonMasterModule = {
         </div>
 
         ${this.renderPaginationControls(totalRecords)}
-      </div>
     `;
   },
 
@@ -620,8 +713,7 @@ window.CommonMasterModule = {
     const pagedStates = states.slice(startIndex, startIndex + this.pageSize);
 
     return `
-      <div class="content-card">
-        <div class="table-responsive">
+      <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
@@ -698,7 +790,6 @@ window.CommonMasterModule = {
         </div>
 
         ${this.renderPaginationControls(totalRecords)}
-      </div>
     `;
   },
 
@@ -739,8 +830,7 @@ window.CommonMasterModule = {
     const pagedDistricts = districts.slice(startIndex, startIndex + this.pageSize);
 
     return `
-      <div class="content-card">
-        <div class="table-responsive">
+      <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
@@ -814,7 +904,6 @@ window.CommonMasterModule = {
         </div>
 
         ${this.renderPaginationControls(totalRecords)}
-      </div>
     `;
   },
 
@@ -856,8 +945,7 @@ window.CommonMasterModule = {
     const pagedCities = cities.slice(startIndex, startIndex + this.pageSize);
 
     return `
-      <div class="content-card">
-        <div class="table-responsive">
+      <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
@@ -936,7 +1024,6 @@ window.CommonMasterModule = {
         </div>
 
         ${this.renderPaginationControls(totalRecords)}
-      </div>
     `;
   },
 
@@ -979,8 +1066,7 @@ window.CommonMasterModule = {
     const pagedPincodes = pincodes.slice(startIndex, startIndex + this.pageSize);
 
     return `
-      <div class="content-card">
-        <div class="table-responsive">
+      <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
@@ -2153,7 +2239,11 @@ window.CommonMasterModule = {
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div>
             <label class="form-label">Pin Code (Postal Code) <span style="color: var(--color-danger)">*</span></label>
-            <input type="text" id="new-pin-code" class="form-control" placeholder="e.g. 410501" required maxlength="10" style="font-family: var(--font-mono); font-weight: 700; font-size: 14px; letter-spacing: 1px;" />
+            <div style="position: relative;">
+              <input type="text" id="new-pin-code" class="form-control" placeholder="e.g. 410501" required maxlength="10" style="font-family: var(--font-mono); font-weight: 700; font-size: 14px; letter-spacing: 1px;" oninput="window.PincodeHelper && window.PincodeHelper.onInput(this, 'newPinMaster')" onblur="window.PincodeHelper && window.PincodeHelper.onBlur(this, 'newPinMaster')" onpaste="window.PincodeHelper && window.PincodeHelper.onPaste(event, this, 'newPinMaster')" />
+              <span id="new-pin-spinner" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; display: none;">⏳</span>
+            </div>
+            <div id="new-pin-feedback" style="font-size: 10px; line-height: 1.2; margin-top: 3px; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
           </div>
           <div>
             <label class="form-label">City / Town <span style="color: var(--color-danger)">*</span></label>
@@ -2239,7 +2329,11 @@ window.CommonMasterModule = {
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div>
             <label class="form-label">Pin Code (Postal Code) <span style="color: var(--color-danger)">*</span></label>
-            <input type="text" id="edit-pin-code" class="form-control" value="${pin.pincode}" required maxlength="10" style="font-family: var(--font-mono); font-weight: 700; font-size: 14px; letter-spacing: 1px;" />
+            <div style="position: relative;">
+              <input type="text" id="edit-pin-code" class="form-control" value="${pin.pincode}" required maxlength="10" style="font-family: var(--font-mono); font-weight: 700; font-size: 14px; letter-spacing: 1px;" oninput="window.PincodeHelper && window.PincodeHelper.onInput(this, 'editPinMaster')" onblur="window.PincodeHelper && window.PincodeHelper.onBlur(this, 'editPinMaster')" onpaste="window.PincodeHelper && window.PincodeHelper.onPaste(event, this, 'editPinMaster')" />
+              <span id="edit-pin-spinner" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; display: none;">⏳</span>
+            </div>
+            <div id="edit-pin-feedback" style="font-size: 10px; line-height: 1.2; margin-top: 3px; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
           </div>
           <div>
             <label class="form-label">City / Town <span style="color: var(--color-danger)">*</span></label>

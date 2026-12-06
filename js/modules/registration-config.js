@@ -18,7 +18,7 @@ window.RegistrationConfigModule = {
   currentWorkingConfig: null,
 
   DEFAULT_FACILITIES: [
-    { id: 'PLANT-01', code: 'MAULI-01', name: 'Mauli Service Center 1 (Pune Central)', city: 'Pune', is_active: true }
+    { id: 'PLANT-01', code: 'MSC-01', name: 'Mauli Service Center - I', city: 'Ravet', is_active: true }
   ],
 
   getFacilities(onlyActive = true) {
@@ -30,7 +30,7 @@ window.RegistrationConfigModule = {
         return {
           id: p.id,
           code: (p.code || p.branch_code || p.id).toUpperCase(),
-          name: p.name || `Facility ${p.id}`,
+          name: p.name || (p.code ? p.code : 'Facility'),
           city: p.city || 'Pune',
           is_active: !!isActive
         };

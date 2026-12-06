@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
   <title>StockIQ - Enterprise Inventory & Supply Chain Management System</title>
   
   <!-- Immediate Zero-Flicker Theme Mode Initialization -->
@@ -22,9 +22,10 @@
   
   <!-- Stylesheets -->
   <link rel="stylesheet" href="css/variables.css?v=1.8">
-  <link rel="stylesheet" href="css/components.css?v=2.2">
+  <link rel="stylesheet" href="css/components.css?v=3.1">
   <link rel="stylesheet" href="css/layout.css?v=1.9">
   <link rel="stylesheet" href="css/warehouse.css?v=1.8">
+  <link rel="stylesheet" href="css/responsive.css?v=1.0">
 
   <!-- Immediate Resilient Sidebar & Multi-Module Toggle Script -->
   <script>
@@ -160,6 +161,7 @@
     document.addEventListener('DOMContentLoaded', function() {
       var isPinned = localStorage.getItem('STOCKIQ_SIDEBAR_PINNED') !== 'false';
       var sidebar = document.getElementById('app-sidebar');
+      var pinBtn = document.getElementById('sidebar-pin-btn');
       if (sidebar) {
         if (isPinned) {
           sidebar.classList.add('pinned');
@@ -168,6 +170,10 @@
           sidebar.classList.remove('pinned');
           sidebar.classList.add('collapsed');
         }
+      }
+      if (pinBtn) {
+        pinBtn.classList.toggle('pinned', isPinned);
+        pinBtn.title = isPinned ? 'Minimise Sidebar' : 'Maximise Sidebar';
       }
     });
 
@@ -189,6 +195,7 @@
     window.filterSidebarModules = function(query) {
       try {
         var q = (query || '').trim().toLowerCase();
+        var sidebar = document.getElementById('app-sidebar');
         var clearBtn = document.getElementById('sidebar-search-clear-btn');
         var countBadge = document.getElementById('sidebar-search-count');
         var sidebarContent = document.querySelector('.sidebar-content');
@@ -202,135 +209,139 @@
           }
         }
 
-        var standaloneNavItems = sidebarContent.querySelectorAll(':scope > a.nav-item');
-        var moduleGroups = sidebarContent.querySelectorAll('.module-group');
-        var emptyState = document.getElementById('sidebar-search-empty');
-
         if (!q) {
-          if (window.App && typeof window.App.filterSidebarByPermissions === 'function') {
-            window.App.filterSidebarByPermissions();
-          } else {
-            standaloneNavItems.forEach(function(el) { el.style.display = ''; });
-            moduleGroups.forEach(function(group) {
-              group.style.display = '';
-              group.classList.remove('open');
-              var subItems = group.querySelectorAll('.sub-nav-item');
-              subItems.forEach(function(sub) { sub.style.display = ''; });
-              var subGroups = group.querySelectorAll('.sub-module-group');
-              subGroups.forEach(function(sg) { sg.style.display = ''; sg.classList.add('open'); });
-            });
-          }
+          var resBox = document.getElementById('header-search-results');
+          if (resBox) { resBox.style.display = 'none'; resBox.innerHTML = ''; }
           if (countBadge) countBadge.style.display = 'none';
-          if (emptyState) emptyState.remove();
           return;
         }
 
-        var totalMatches = 0;
+        // Populate interactive Header Search Results dropdown without expanding or mutating the sidebar
+        var resultsBox = document.getElementById('header-search-results');
+        var seenRoutes = new Set();
+        var pageMatches = [];
+        var escHtml = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
 
-        // Filter standalone links (e.g. Dashboard)
-        standaloneNavItems.forEach(function(el) {
-          if (el.getAttribute('data-rbac-hidden') === 'true') {
-            el.style.display = 'none';
-            return;
-          }
-          var text = el.textContent.toLowerCase();
-          if (text.indexOf(q) !== -1) {
-            el.style.display = '';
-            totalMatches++;
-          } else {
-            el.style.display = 'none';
-          }
-        });
-
-        // Filter module groups and their sub-items
-        moduleGroups.forEach(function(group) {
-          if (group.getAttribute('data-rbac-hidden') === 'true') {
-            group.style.display = 'none';
-            return;
-          }
-          var headerTitleEl = group.querySelector('.module-header-title');
-          var groupTitle = headerTitleEl ? headerTitleEl.textContent.toLowerCase() : '';
-          var groupMatches = groupTitle.indexOf(q) !== -1;
-
-          var subItems = group.querySelectorAll('.sub-nav-item');
-          var matchingSubCount = 0;
-
-          subItems.forEach(function(sub) {
-            if (sub.getAttribute('data-rbac-hidden') === 'true') {
-              sub.style.display = 'none';
-              return;
-            }
-            var subTitleEl = sub.querySelector('.sub-nav-title') || sub;
-            var subText = subTitleEl.textContent.toLowerCase();
-            var subKeywords = (sub.getAttribute('data-keywords') || '').toLowerCase();
-            if (groupMatches || subText.indexOf(q) !== -1 || (subKeywords && subKeywords.indexOf(q) !== -1)) {
-              sub.style.display = '';
-              matchingSubCount++;
-              totalMatches++;
-            } else {
-              sub.style.display = 'none';
-            }
-          });
-
-          // Also handle nested sub-module groups (.sub-module-group)
-          var subGroups = group.querySelectorAll('.sub-module-group');
-          subGroups.forEach(function(sg) {
-            var sgTitleEl = sg.querySelector('.sub-module-title');
-            var sgTitle = sgTitleEl ? sgTitleEl.textContent.toLowerCase() : '';
-            var sgMatches = groupMatches || (sgTitle.indexOf(q) !== -1);
-
-            var sgItems = sg.querySelectorAll('.sub-nav-item');
-            var matchingSgItems = 0;
-            sgItems.forEach(function(item) {
-              if (sgMatches && item.getAttribute('data-rbac-hidden') !== 'true') {
-                if (item.style.display === 'none') {
-                  item.style.display = '';
-                  matchingSubCount++;
-                  totalMatches++;
-                }
-              }
-              if (item.style.display !== 'none' && item.getAttribute('data-rbac-hidden') !== 'true') {
-                matchingSgItems++;
-              }
-            });
-
-            if (sgMatches || matchingSgItems > 0) {
-              sg.style.display = '';
-              sg.classList.add('open');
-            } else {
-              sg.style.display = 'none';
-            }
-          });
-
-          if (matchingSubCount > 0) {
-            group.style.display = '';
-            group.classList.add('open'); // Expand matching module
-          } else {
-            group.style.display = 'none';
+        sidebarContent.querySelectorAll('a.nav-item').forEach(function(link) {
+          if (link.getAttribute('data-rbac-hidden') === 'true') return;
+          var href = link.getAttribute('href') || '';
+          if (!href || href === '#') return;
+          var titleEl = link.querySelector('.sub-nav-title') || link.querySelector('span:not(.nav-item-icon)');
+          var title = (titleEl ? titleEl.textContent : link.textContent || '').trim();
+          var keywords = (link.getAttribute('data-keywords') || '').toLowerCase();
+          var grp = link.closest('.module-group');
+          var grpTitle = grp ? ((grp.querySelector('.module-header-title')?.textContent || '').trim()) : 'Dashboard';
+          var grpIcon = grp ? ((grp.querySelector('.module-header-icon')?.textContent || '').trim()) : '📊';
+          var hay = (title + ' ' + grpTitle + ' ' + keywords + ' ' + href).toLowerCase();
+          if (hay.indexOf(q) !== -1 && !seenRoutes.has(href)) {
+            seenRoutes.add(href);
+            pageMatches.push({ href: href, title: title, section: grpTitle, icon: grpIcon });
           }
         });
+
+        if (window.App && window.App.routes) {
+          Object.keys(window.App.routes).forEach(function(routeHash) {
+            if (seenRoutes.has(routeHash)) return;
+            var meta = window.App.routes[routeHash];
+            if (!meta || !meta.title) return;
+            var hay = (meta.title + ' ' + (meta.section || '') + ' ' + routeHash).toLowerCase();
+            if (hay.indexOf(q) !== -1) {
+              seenRoutes.add(routeHash);
+              pageMatches.push({ href: routeHash, title: meta.title, section: meta.section || 'Module', icon: '📄' });
+            }
+          });
+        }
 
         if (countBadge) {
           countBadge.style.display = 'flex';
-          countBadge.innerHTML = '<span>Matches: <strong>' + totalMatches + '</strong> found</span><a href="javascript:void(0)" onclick="var inp=document.getElementById(\'sidebar-module-search\'); if(inp){ inp.value=\'\'; window.filterSidebarModules(\'\'); inp.focus(); }" style="color: var(--primary-400); text-decoration: underline; cursor: pointer;">Clear</a>';
+          countBadge.innerHTML = '<span>Matches: <strong>' + pageMatches.length + '</strong> found</span><a href="javascript:void(0)" onclick="var inp=document.getElementById(\'sidebar-module-search\'); if(inp){ inp.value=\'\'; window.filterSidebarModules(\'\'); inp.focus(); }" style="color: var(--primary-400); text-decoration: underline; cursor: pointer;">Clear</a>';
         }
 
-        // Empty state when no matches found
-        if (totalMatches === 0) {
-          if (!emptyState) {
-            emptyState = document.createElement('div');
-            emptyState.id = 'sidebar-search-empty';
-            emptyState.className = 'sidebar-empty-search';
-            sidebarContent.appendChild(emptyState);
+        if (resultsBox) {
+          window._headerSearchActiveIdx = pageMatches.length > 0 ? 0 : -1;
+          if (pageMatches.length === 0) {
+            resultsBox.innerHTML = '<div style="padding: 14px 12px; text-align: center; font-size: 12px; color: var(--text-muted);">No matching pages found for &quot;<strong>' + escHtml(q) + '</strong>&quot;</div>';
+          } else {
+            resultsBox.innerHTML = pageMatches.map(function(p, idx) {
+              var activeBg = idx === 0 ? 'background: rgba(99, 102, 241, 0.16);' : '';
+              var safeHrefJs = escHtml(p.href).replace(/'/g, "\\'");
+              return '<div class="header-search-item" data-idx="' + idx + '" data-href="' + escHtml(p.href) + '" ' +
+                'onclick="window.openHeaderSearchResult(\'' + safeHrefJs + '\', false)" ' +
+                'onmouseenter="window._headerSearchActiveIdx=' + idx + '; document.querySelectorAll(\'#header-search-results .header-search-item\').forEach(function(el,i){ el.style.background = i===' + idx + ' ? \'rgba(99, 102, 241, 0.16)\' : \'transparent\'; });" ' +
+                'style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 7px; cursor: pointer; transition: background 0.12s; ' + activeBg + '">' +
+                '<div style="display: flex; align-items: center; gap: 9px; min-width: 0;">' +
+                  '<span style="font-size: 15px; flex-shrink: 0;">' + escHtml(p.icon) + '</span>' +
+                  '<div style="min-width: 0;">' +
+                    '<div style="font-size: 12.5px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escHtml(p.title) + '</div>' +
+                    '<div style="font-size: 10.5px; color: var(--text-muted);">' + escHtml(p.section) + ' &bull; <span style="font-family: monospace;">' + escHtml(p.href) + '</span></div>' +
+                  '</div>' +
+                '</div>' +
+                '<div style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">' +
+                  '<button type="button" onclick="event.stopPropagation(); window.openHeaderSearchResult(\'' + safeHrefJs + '\', false)" style="font-size: 11px; font-weight: 600; color: var(--primary-400); background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.28); border-radius: 5px; padding: 3px 8px; cursor: pointer;" title="Open in current window">Open ↗</button>' +
+                  '<button type="button" onclick="event.stopPropagation(); window.openHeaderSearchResult(\'' + safeHrefJs + '\', true)" style="font-size: 11px; font-weight: 600; color: #10b981; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 5px; padding: 3px 8px; cursor: pointer;" title="Open in new window">⧉ New Window</button>' +
+                '</div>' +
+              '</div>';
+            }).join('');
           }
-          emptyState.innerHTML = '<span class="sidebar-empty-search-icon">🔎</span>No modules match &quot;<strong>' + q.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</strong>&quot;<br><button type="button" onclick="var inp=document.getElementById(\'sidebar-module-search\'); if(inp){ inp.value=\'\'; window.filterSidebarModules(\'\'); inp.focus(); }" style="margin-top: 10px; background: rgba(99,102,241,0.15); border: 1px solid var(--primary-500); color: var(--primary-300); padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 600;">Reset Filter</button>';
-        } else if (emptyState) {
-          emptyState.remove();
+          resultsBox.style.display = 'block';
         }
       } catch (err) {
         console.error('filterSidebarModules error:', err);
       }
     };
+
+    window.openHeaderSearchResult = function(href, inNewWindow) {
+      if (!href) return;
+      var inp = document.getElementById('sidebar-module-search');
+      var resultsBox = document.getElementById('header-search-results');
+      if (resultsBox) { resultsBox.style.display = 'none'; resultsBox.innerHTML = ''; }
+      if (inp) { inp.value = ''; inp.blur(); }
+      window.filterSidebarModules('');
+      if (inNewWindow) {
+        var targetUrl = window.location.origin + window.location.pathname + href;
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        window.location.hash = href;
+      }
+    };
+
+    window.handleHeaderSearchKeydown = function(e, inp) {
+      var resultsBox = document.getElementById('header-search-results');
+      var items = resultsBox ? resultsBox.querySelectorAll('.header-search-item') : [];
+      if (e.key === 'Escape') {
+        if (inp) { inp.value = ''; inp.blur(); }
+        window.filterSidebarModules('');
+        return;
+      }
+      if (!items || items.length === 0) return;
+      var cur = typeof window._headerSearchActiveIdx === 'number' ? window._headerSearchActiveIdx : 0;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        cur = (cur + 1) % items.length;
+        window._headerSearchActiveIdx = cur;
+        items.forEach(function(el, i) { el.style.background = i === cur ? 'rgba(99, 102, 241, 0.16)' : 'transparent'; });
+        items[cur].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        cur = (cur - 1 + items.length) % items.length;
+        window._headerSearchActiveIdx = cur;
+        items.forEach(function(el, i) { el.style.background = i === cur ? 'rgba(99, 102, 241, 0.16)' : 'transparent'; });
+        items[cur].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        var target = items[cur] || items[0];
+        var href = target && target.getAttribute('data-href');
+        if (href) window.openHeaderSearchResult(href);
+      }
+    };
+
+    document.addEventListener('click', function(e) {
+      var container = document.getElementById('sidebar-search-container');
+      var resultsBox = document.getElementById('header-search-results');
+      if (container && resultsBox && !container.contains(e.target)) {
+        resultsBox.style.display = 'none';
+      }
+    });
 
     window.toggleUserProfileMenu = function(e) {
       if (e) e.stopPropagation();
@@ -369,192 +380,22 @@
           <span class="brand-title">StockIQ</span>
           <span class="brand-subtitle">Enterprise SCM</span>
         </div>
+        <button type="button" class="sidebar-pin-btn" id="sidebar-pin-btn" onclick="window.toggleSidebarPin()" aria-label="Minimise or Maximise Sidebar" title="Minimise Sidebar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
         <button type="button" class="sidebar-mobile-close-btn" id="sidebar-mobile-close-btn" onclick="window.closeMobileSidebar()" aria-label="Close navigation menu" title="Close navigation menu">✕</button>
-      </div>
-
-      <!-- Sidebar Search Tab & Filter -->
-      <div class="sidebar-search-container" id="sidebar-search-container">
-        <div class="sidebar-search-wrapper">
-          <span class="sidebar-search-icon">🔍</span>
-          <input
-            type="text"
-            id="sidebar-module-search"
-            class="sidebar-search-input"
-            placeholder="Search modules or sub-modules..."
-            autocomplete="off"
-            spellcheck="false"
-            oninput="window.filterSidebarModules(this.value)"
-            onkeydown="if(event.key==='Escape'){ this.value=''; window.filterSidebarModules(''); this.blur(); }"
-          />
-          <button
-            type="button"
-            id="sidebar-search-clear-btn"
-            class="sidebar-search-clear"
-            onclick="var inp=document.getElementById('sidebar-module-search'); if(inp){ inp.value=''; window.filterSidebarModules(''); inp.focus(); }"
-            title="Clear search"
-          >✕</button>
-        </div>
-        <div id="sidebar-search-count" class="sidebar-search-count" style="display: none;"></div>
       </div>
 
       <!-- Navigation Content with Collapsible Module Groups -->
       <nav class="sidebar-content">
-        <!-- Dashboard Standalone Link -->
-        <a href="#/dashboard" class="nav-item active" style="margin-bottom: 8px;">
+      <a href="#/dashboard" class="nav-item active" style="margin-bottom: 8px;">
           <span class="nav-item-icon">📊</span>
           <span>Operations Dashboard</span>
         </a>
 
-        <!-- Procurement Lifecycle Dropdown -->
-        <div class="module-group" id="group-procurement">
-          <div class="module-header" onclick="window.toggleModuleGroup(this)">
-            <div class="module-header-left">
-              <span class="module-header-icon">🛒</span>
-              <span class="module-header-title">Procurement</span>
-            </div>
-            <div class="module-header-right">
-              <span class="module-dropdown-caret">▾</span>
-            </div>
-          </div>
-          <div class="module-sub-menu">
-            <a href="#/purchase-planning" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">MRP & Planning</span>
-              <span class="nav-item-badge">Auto</span>
-            </a>
-            <a href="#/requisitions" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Requisitions (PR)</span>
-            </a>
-            <a href="#/orders" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Purchase Orders (PO)</span>
-            </a>
-            <a href="#/grn" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Goods Receipt (GRN)</span>
-            </a>
-            <a href="#/suppliers" class="sub-nav-item nav-item" id="nav-item-suppliers">
-              <span class="sub-nav-title">Supplier & Vendor Master</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Quality & Warehousing Dropdown -->
-        <div class="module-group" id="group-quality">
-          <div class="module-header" onclick="window.toggleModuleGroup(this)">
-            <div class="module-header-left">
-              <span class="module-header-icon">🔬</span>
-              <span class="module-header-title">Quality & Storage</span>
-            </div>
-            <div class="module-header-right">
-              <span class="module-dropdown-caret">▾</span>
-            </div>
-          </div>
-          <div class="module-sub-menu">
-            <a href="#/quality" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Quality Inspection (QA)</span>
-            </a>
-            <a href="#/putaway" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Directed Putaway</span>
-            </a>
-            <a href="#/warehouse-map" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Warehouse Visualizer</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Inventory & Logistics Dropdown -->
-        <div class="module-group" id="group-inventory">
-          <div class="module-header" onclick="window.toggleModuleGroup(this)">
-            <div class="module-header-left">
-              <span class="module-header-icon">🏬</span>
-              <span class="module-header-title">Inventory & Logistics</span>
-            </div>
-            <div class="module-header-right">
-              <span class="module-dropdown-caret">▾</span>
-            </div>
-          </div>
-          <div class="module-sub-menu">
-            <a href="#/inventory" class="sub-nav-item nav-item" id="nav-item-inventory">
-              <span class="sub-nav-title">Stock Balances</span>
-            </a>
-            <a href="#/opening-balance" class="sub-nav-item nav-item" id="nav-item-opening-balance">
-              <span class="sub-nav-title">Opening Balance</span>
-            </a>
-            <a href="#/transfers" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Stock Transfer</span>
-            </a>
-            <a href="#/receive-transfers" class="sub-nav-item nav-item" id="nav-item-receive-transfers">
-              <span class="sub-nav-title">Receive Stock Transfer</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Manufacturing Dropdown -->
-        <div class="module-group" id="group-production">
-          <div class="module-header" onclick="window.toggleModuleGroup(this)">
-            <div class="module-header-left">
-              <span class="module-header-icon">⚙️</span>
-              <span class="module-header-title">Production & BOM</span>
-            </div>
-            <div class="module-header-right">
-              <span class="module-dropdown-caret">▾</span>
-            </div>
-          </div>
-          <div class="module-sub-menu">
-            <a href="#/production" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Work Orders & BOM</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Outbound Sales & Dispatch Dropdown -->
-        <div class="module-group" id="group-dispatch">
-          <div class="module-header" onclick="window.toggleModuleGroup(this)">
-            <div class="module-header-left">
-              <span class="module-header-icon">📤</span>
-              <span class="module-header-title">Outbound Logistics</span>
-            </div>
-            <div class="module-header-right">
-              <span class="module-dropdown-caret">▾</span>
-            </div>
-          </div>
-          <div class="module-sub-menu">
-            <a href="#/dispatch" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Dispatch & Gate Pass</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Governance, Audits & Analytics Dropdown -->
-        <div class="module-group" id="group-control">
-          <div class="module-header" onclick="window.toggleModuleGroup(this)">
-            <div class="module-header-left">
-              <span class="module-header-icon">🛡️</span>
-              <span class="module-header-title">Audits & Reports</span>
-            </div>
-            <div class="module-header-right">
-              <span class="module-dropdown-caret">▾</span>
-            </div>
-          </div>
-          <div class="module-sub-menu">
-            <a href="#/returns" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Reverse Logistics (RMA)</span>
-            </a>
-            <a href="#/adjustments" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Cycle Counts & Adjust</span>
-            </a>
-            <a href="#/reports" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Executive MIS Reports</span>
-            </a>
-            <a href="#/masters" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Master Data Config</span>
-            </a>
-            <a href="#/audit" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Audit Trail Log</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Billing & Workshop Suite (Job Card -> Estimate -> Draft Bill -> Final Bill Flow) -->
-        <div class="module-group" id="group-billing">
+      <div class="module-group" id="group-billing">
           <div class="module-header" onclick="window.toggleModuleGroup(this)">
             <div class="module-header-left">
               <span class="module-header-icon">🧾</span>
@@ -577,20 +418,212 @@
             <a href="#/customer-billing" class="sub-nav-item nav-item" id="nav-item-customer-billing">
               <span class="sub-nav-title">Billing</span>
             </a>
-            <a href="#/draft-bills" class="sub-nav-item nav-item" id="nav-item-draft-bills">
-              <span class="sub-nav-title">Draft Bill</span>
-            </a>
-            <a href="#/final-bills" class="sub-nav-item nav-item" id="nav-item-final-bills">
-              <span class="sub-nav-title">Bill List</span>
+            <a href="#/counter-sale" class="sub-nav-item nav-item" id="nav-item-counter-sale">
+              <span class="sub-nav-title">Counter Sale</span>
             </a>
             <a href="#/vehicle-delivery" class="sub-nav-item nav-item" id="nav-item-vehicle-delivery">
               <span class="sub-nav-title">Vehicle Delivery</span>
+            </a>
+            <a href="#/recovery" class="sub-nav-item nav-item" id="nav-item-recovery">
+              <span class="sub-nav-title">Outstanding &amp; Recovery</span>
             </a>
           </div>
         </div>
 
         <!-- Consolidated MIS Reports Module (12 Comprehensive Workshop & Billing Reports) -->
-        <div class="module-group" id="group-mis-reports">
+
+      <div class="module-group" id="group-inventory">
+          <div class="module-header" onclick="window.toggleModuleGroup(this)">
+            <div class="module-header-left">
+              <span class="module-header-icon">🏬</span>
+              <span class="module-header-title">Inventory Management</span>
+            </div>
+            <div class="module-header-right">
+              <span class="module-dropdown-caret">▾</span>
+            </div>
+          </div>
+          <div class="module-sub-menu">
+            <a href="#/inventory" class="sub-nav-item nav-item" id="nav-item-inventory">
+              <span class="sub-nav-title">Stock Balances</span>
+            </a>
+            <a href="#/adjustments" class="sub-nav-item nav-item" id="nav-item-adjustments">
+              <span class="sub-nav-title">Stock Adjustment</span>
+            </a>
+            <a href="#/opening-balance" class="sub-nav-item nav-item" id="nav-item-opening-balance">
+              <span class="sub-nav-title">Opening Balance</span>
+            </a>
+            <a href="#/transfers" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Stock Transfer</span>
+            </a>
+            <a href="#/receive-transfers" class="sub-nav-item nav-item" id="nav-item-receive-transfers">
+              <span class="sub-nav-title">Receive Stock Transfer</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Governance & Control Dropdown -->
+
+      <div class="module-group" id="group-procurement">
+          <div class="module-header" onclick="window.toggleModuleGroup(this)">
+            <div class="module-header-left">
+              <span class="module-header-icon">🛒</span>
+              <span class="module-header-title">Procurement</span>
+            </div>
+            <div class="module-header-right">
+              <span class="module-dropdown-caret">▾</span>
+            </div>
+          </div>
+          <div class="module-sub-menu">
+            <a href="#/purchase-requests" class="sub-nav-item nav-item" id="nav-item-purchase-requests">
+              <span class="sub-nav-title">Purchase Requests (PR)</span>
+            </a>
+            <a href="#/orders" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Purchase Orders (PO)</span>
+            </a>
+            <a href="#/grn" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Goods Receipt (GRN)</span>
+            </a>
+            <a href="#/suppliers" class="sub-nav-item nav-item" id="nav-item-suppliers">
+              <span class="sub-nav-title">Supplier & Vendor Master</span>
+            </a>
+            <a href="#/returns" class="sub-nav-item nav-item" id="nav-item-rtv-returns">
+              <span class="sub-nav-title">Return to Vendor (RTV) & Purchase Returns</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Inventory Management Dropdown -->
+
+      <div class="module-group" id="group-item-master-setup">
+          <div class="module-header" onclick="window.toggleModuleGroup(this)">
+            <div class="module-header-left">
+              <span class="module-header-icon">📦</span>
+              <span class="module-header-title">Item Master Setup</span>
+            </div>
+            <div class="module-header-right">
+              <span class="module-dropdown-caret">▾</span>
+            </div>
+          </div>
+          <div class="module-sub-menu" id="subgroup-item-setup">
+            <a href="#/item-dashboard" class="sub-nav-item nav-item" id="nav-item-item-dashboard">
+              <span class="sub-nav-title">Item Master Dashboard</span>
+            </a>
+            <a href="#/item-master" class="sub-nav-item nav-item" id="nav-item-item-master">
+              <span class="sub-nav-title">Item Master</span>
+            </a>
+            <a href="#/tgp-master" class="sub-nav-item nav-item" id="nav-item-tgp-master">
+              <span class="sub-nav-title">TGP Configuration</span>
+            </a>
+            <a href="#/service-master" class="sub-nav-item nav-item" id="nav-item-service-master">
+              <span class="sub-nav-title">Service Master</span>
+            </a>
+            <a href="#/item-categories" class="sub-nav-item nav-item" id="nav-item-item-categories" title="Item Category & Sub-Category Master">
+              <span class="sub-nav-title">Item Category & Sub-Category Master</span>
+              <span style="display:none">Item Category Master</span>
+            </a>
+            <!-- Merged into Category Master; hidden backward compatibility link -->
+            <a href="#/item-subcategories" class="sub-nav-item nav-item" id="nav-item-item-subcategories" style="display: none;" title="Item Sub-Category Master">
+              <span class="sub-nav-title">Item Sub-Category Master</span>
+            </a>
+            <a href="#/item-brands" class="sub-nav-item nav-item" id="nav-item-item-brands">
+              <span class="sub-nav-title">Brand Master</span>
+            </a>
+            <a href="#/item-manufacturers" class="sub-nav-item nav-item" id="nav-item-item-manufacturers">
+              <span class="sub-nav-title">Manufacturer Master</span>
+            </a>
+            <a href="#/vehicle-compatibility" class="sub-nav-item nav-item" id="nav-item-vehicle-compatibility">
+              <span class="sub-nav-title">Vehicle Compatibility</span>
+            </a>
+            <a href="#/uom-master" class="sub-nav-item nav-item" id="nav-item-uom-master">
+              <span class="sub-nav-title">UOM Master</span>
+            </a>
+            <a href="#/hsn-master" class="sub-nav-item nav-item" id="nav-item-hsn-master">
+              <span class="sub-nav-title">HSN/SAC Master</span>
+            </a>
+            <a href="#/stock-ledger" class="sub-nav-item nav-item" id="nav-item-stock-ledger">
+              <span class="sub-nav-title">Stock Ledger & Valuation</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Customer Relationship (CRM) -->
+
+      <div class="module-group" id="group-crm">
+          <div class="module-header" onclick="window.toggleModuleGroup(this)">
+            <div class="module-header-left">
+              <span class="module-header-icon">💬</span>
+              <span class="module-header-title">Customer Relationship (CRM)</span>
+            </div>
+            <div class="module-header-right">
+              <span class="module-dropdown-caret">▾</span>
+            </div>
+          </div>
+          <div class="module-sub-menu" id="subgroup-crm">
+            <a href="#/reminder-dashboard" class="sub-nav-item nav-item" id="nav-item-reminder-dashboard">
+              <span class="sub-nav-title">Service Reminder Dashboard</span>
+            </a>
+            <a href="#/reminder-configuration" class="sub-nav-item nav-item" id="nav-item-reminder-configuration">
+              <span class="sub-nav-title">Reminder Configuration</span>
+            </a>
+            <a href="#/reminder-processing" class="sub-nav-item nav-item" id="nav-item-reminder-processing">
+              <span class="sub-nav-title">Reminder Processing</span>
+            </a>
+            <a href="#/reminder-history" class="sub-nav-item nav-item" id="nav-item-reminder-history">
+              <span class="sub-nav-title">Reminder History</span>
+            </a>
+            <a href="#/reminder-reports" class="sub-nav-item nav-item" id="nav-item-reminder-reports">
+              <span class="sub-nav-title">Reminder Reports</span>
+            </a>
+            <a href="#/message-templates" class="sub-nav-item nav-item" id="nav-item-message-templates">
+              <span class="sub-nav-title">Message Template Master</span>
+            </a>
+            <a href="#/feedback" class="sub-nav-item nav-item" id="nav-item-feedback">
+              <span class="sub-nav-title">Feedback &amp; Reputation</span>
+            </a>
+            <a href="#/marketing" class="sub-nav-item nav-item" id="nav-item-marketing">
+              <span class="sub-nav-title">Marketing &amp; Branch Launch</span>
+            </a>
+            <a href="#/society-camps" class="sub-nav-item nav-item" id="nav-item-society-camps">
+              <span class="sub-nav-title">Society Camp &amp; Vouchers</span>
+            </a>
+            <a href="#/offer-engine" class="sub-nav-item nav-item" id="nav-item-offer-engine">
+              <span class="sub-nav-title">Offer &amp; Coupon Engine</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Item Master Setup Suite -->
+
+      <div class="module-group" id="group-store-inventory">
+          <div class="module-header" onclick="window.toggleModuleGroup(this)">
+            <div class="module-header-left">
+              <span class="module-header-icon">🏬</span>
+              <span class="module-header-title">Store Master Setup</span>
+            </div>
+            <div class="module-header-right">
+              <span class="module-dropdown-caret">▾</span>
+            </div>
+          </div>
+          <div class="module-sub-menu" id="subgroup-store-setup">
+            <a href="#/store-master" class="sub-nav-item nav-item" id="nav-item-store-master">
+              <span class="sub-nav-title">Store Master</span>
+            </a>
+
+            <a href="#/storage-locations" class="sub-nav-item nav-item" id="nav-item-storage-locations">
+              <span class="sub-nav-title">Storage Location Master</span>
+            </a>
+            <a href="#/racks" class="sub-nav-item nav-item" id="nav-item-racks">
+              <span class="sub-nav-title">Rack Master</span>
+            </a>
+            <a href="#/shelves" class="sub-nav-item nav-item" id="nav-item-shelves">
+              <span class="sub-nav-title">Shelf Master</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Organization & Facility Setup Module -->
+
+      <div class="module-group" id="group-mis-reports">
           <div class="module-header" onclick="window.toggleModuleGroup(this)">
             <div class="module-header-left">
               <span class="module-header-icon">📊</span>
@@ -601,6 +634,9 @@
             </div>
           </div>
           <div class="module-sub-menu" id="subgroup-mis-reports">
+            <a href="#/reports" class="sub-nav-item nav-item" id="nav-executive-mis-reports">
+              <span class="sub-nav-title">Executive MIS Reports</span>
+            </a>
             <a href="#/mis-reports?report=BILL_REGISTER" class="sub-nav-item nav-item" id="nav-mis-bill-register">
               <span class="sub-nav-title">1. Bill Register & Billing Summary</span>
             </a>
@@ -641,130 +677,58 @@
         </div>
 
         <!-- Customer Relationship Management (CRM) - Service Reminders -->
-        <div class="module-group" id="group-crm">
+
+      <div class="module-group" id="group-user-roles-security">
           <div class="module-header" onclick="window.toggleModuleGroup(this)">
             <div class="module-header-left">
-              <span class="module-header-icon">💬</span>
-              <span class="module-header-title">Customer Relationship (CRM)</span>
+              <span class="module-header-icon">🔐</span>
+              <span class="module-header-title">User Roles & Security</span>
             </div>
             <div class="module-header-right">
               <span class="module-dropdown-caret">▾</span>
             </div>
           </div>
-          <div class="module-sub-menu" id="subgroup-crm">
-            <a href="#/reminder-dashboard" class="sub-nav-item nav-item" id="nav-item-reminder-dashboard">
-              <span class="sub-nav-title">Service Reminder Dashboard</span>
+          <div class="module-sub-menu" id="subgroup-user-roles-security">
+            <a href="#/security-dashboard" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Security Dashboard (KPIs)</span>
             </a>
-            <a href="#/reminder-configuration" class="sub-nav-item nav-item" id="nav-item-reminder-configuration">
-              <span class="sub-nav-title">Reminder Configuration</span>
+            <a href="#/users" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">User Master</span>
             </a>
-            <a href="#/reminder-processing" class="sub-nav-item nav-item" id="nav-item-reminder-processing">
-              <span class="sub-nav-title">Reminder Processing</span>
+            <a href="#/roles" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Role Master</span>
             </a>
-            <a href="#/reminder-history" class="sub-nav-item nav-item" id="nav-item-reminder-history">
-              <span class="sub-nav-title">Reminder History</span>
+            <a href="#/permissions" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Permission Master</span>
             </a>
-            <a href="#/reminder-reports" class="sub-nav-item nav-item" id="nav-item-reminder-reports">
-              <span class="sub-nav-title">Reminder Reports</span>
+            <a href="#/role-permissions" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Role-Permission Matrix</span>
             </a>
-            <a href="#/message-templates" class="sub-nav-item nav-item" id="nav-item-message-templates">
-              <span class="sub-nav-title">Message Template Master</span>
+            <a href="#/approval-authorities" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Approval Limits & Authority</span>
             </a>
-          </div>
-        </div>
-
-        <!-- Item Master Setup Suite -->
-        <div class="module-group" id="group-item-master-setup">
-          <div class="module-header" onclick="window.toggleModuleGroup(this)">
-            <div class="module-header-left">
-              <span class="module-header-icon">📦</span>
-              <span class="module-header-title">Item Master Setup</span>
-            </div>
-            <div class="module-header-right">
-              <span class="module-dropdown-caret">▾</span>
-            </div>
-          </div>
-          <div class="module-sub-menu" id="subgroup-item-setup">
-            <a href="#/item-dashboard" class="sub-nav-item nav-item" id="nav-item-item-dashboard">
-              <span class="sub-nav-title">Item Master Dashboard</span>
+            <a href="#/password-policy" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Password Policy Config</span>
             </a>
-            <a href="#/item-master" class="sub-nav-item nav-item" id="nav-item-item-master">
-              <span class="sub-nav-title">Item Master</span>
+            <a href="#/login-security" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Login Security & Lockouts</span>
             </a>
-            <a href="#/service-master" class="sub-nav-item nav-item" id="nav-item-service-master">
-              <span class="sub-nav-title">Service Master</span>
+            <a href="#/sessions" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Live User Sessions</span>
             </a>
-            <a href="#/item-categories" class="sub-nav-item nav-item" id="nav-item-item-categories" title="Item Category & Sub-Category Master">
-              <span class="sub-nav-title">Item Category & Sub-Category Master</span>
-              <span style="display:none">Item Category Master</span>
+            <a href="#/login-history" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Authentication History</span>
             </a>
-            <!-- Merged into Category Master; hidden backward compatibility link -->
-            <a href="#/item-subcategories" class="sub-nav-item nav-item" id="nav-item-item-subcategories" style="display: none;" title="Item Sub-Category Master">
-              <span class="sub-nav-title">Item Sub-Category Master</span>
+            <a href="#/access-reports" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Periodic Access Review Reports</span>
             </a>
-            <a href="#/item-brands" class="sub-nav-item nav-item" id="nav-item-item-brands">
-              <span class="sub-nav-title">Brand Master</span>
-            </a>
-            <a href="#/item-manufacturers" class="sub-nav-item nav-item" id="nav-item-item-manufacturers">
-              <span class="sub-nav-title">Manufacturer Master</span>
-            </a>
-            <a href="#/vehicle-compatibility" class="sub-nav-item nav-item" id="nav-item-vehicle-compatibility">
-              <span class="sub-nav-title">Vehicle Compatibility</span>
-            </a>
-            <a href="#/uom-master" class="sub-nav-item nav-item" id="nav-item-uom-master">
-              <span class="sub-nav-title">UOM Master</span>
-            </a>
-            <a href="#/hsn-master" class="sub-nav-item nav-item" id="nav-item-hsn-master">
-              <span class="sub-nav-title">HSN/SAC Master</span>
-            </a>
-            <a href="#/stock-counts" class="sub-nav-item nav-item" id="nav-item-stock-counts">
-              <span class="sub-nav-title">Physical Count & Adjust</span>
-            </a>
-            <a href="#/warranty-scrap" class="sub-nav-item nav-item" id="nav-item-warranty-scrap">
-              <span class="sub-nav-title">Warranty & Scrap Stores</span>
-            </a>
-            <a href="#/inventory-rules" class="sub-nav-item nav-item" id="nav-item-inventory-rules">
-              <span class="sub-nav-title">Inventory Rules & Access</span>
-            </a>
-            <a href="#/stock-ledger" class="sub-nav-item nav-item" id="nav-item-stock-ledger">
-              <span class="sub-nav-title">Stock Ledger & Valuation</span>
+            <a href="#/user-activity" class="sub-nav-item nav-item">
+              <span class="sub-nav-title">Security Audit Trail</span>
             </a>
           </div>
         </div>
-
-        <!-- Store Master Setup Suite (BRD Compliant) -->
-        <div class="module-group" id="group-store-inventory">
-          <div class="module-header" onclick="window.toggleModuleGroup(this)">
-            <div class="module-header-left">
-              <span class="module-header-icon">🏬</span>
-              <span class="module-header-title">Store Master Setup</span>
-            </div>
-            <div class="module-header-right">
-              <span class="module-dropdown-caret">▾</span>
-            </div>
-          </div>
-          <div class="module-sub-menu" id="subgroup-store-setup">
-            <a href="#/store-master" class="sub-nav-item nav-item" id="nav-item-store-master">
-              <span class="sub-nav-title">Store Master</span>
-            </a>
-
-            <a href="#/storage-locations" class="sub-nav-item nav-item" id="nav-item-storage-locations">
-              <span class="sub-nav-title">Storage Location Master</span>
-            </a>
-            <a href="#/racks" class="sub-nav-item nav-item" id="nav-item-racks">
-              <span class="sub-nav-title">Rack Master</span>
-            </a>
-            <a href="#/shelves" class="sub-nav-item nav-item" id="nav-item-shelves">
-              <span class="sub-nav-title">Shelf Master</span>
-            </a>
-            <a href="#/bins" class="sub-nav-item nav-item" id="nav-item-bins">
-              <span class="sub-nav-title">Bin Master</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Organization & Facility Setup Module -->
-        <div class="module-group" id="group-org-location">
+        <!-- Sidebar Logout Button -->
+      <div class="module-group" id="group-org-location">
           <div class="module-header" onclick="window.toggleModuleGroup(this)">
             <div class="module-header-left">
               <span class="module-header-icon">🏢</span>
@@ -780,6 +744,9 @@
             </a>
             <a href="#/branches" class="sub-nav-item nav-item" id="nav-item-branches">
               <span class="sub-nav-title">Facility Master</span>
+            </a>
+            <a href="#/workflow-management" class="sub-nav-item nav-item" id="nav-item-workflow-management" data-keywords="workflow management gst applicability advance payment parts labour config">
+              <span class="sub-nav-title">Workflow Management</span>
             </a>
             <a href="#/doc-print-config" class="sub-nav-item nav-item" id="nav-item-doc-print-config">
               <span class="sub-nav-title">Document Print Configuration Master</span>
@@ -808,68 +775,35 @@
           </div>
         </div>
 
-        <!-- User Roles & Security Module -->
-        <div class="module-group" id="group-user-roles-security">
+        <!-- Human Resource Management (HR) Suite (BRD v1.0) -->
+        <div class="module-group" id="group-hr-management">
           <div class="module-header" onclick="window.toggleModuleGroup(this)">
             <div class="module-header-left">
-              <span class="module-header-icon">🔐</span>
-              <span class="module-header-title">User Roles & Security</span>
+              <span class="module-header-icon">🧑‍💼</span>
+              <span class="module-header-title">Human Resources (HR)</span>
             </div>
             <div class="module-header-right">
               <span class="module-dropdown-caret">▾</span>
             </div>
           </div>
-          <div class="module-sub-menu" id="subgroup-user-roles-security">
-            <a href="#/security-dashboard" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Security Dashboard (KPIs)</span>
-            </a>
-            <a href="#/users" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">User Master</span>
-            </a>
-            <a href="#/roles" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Role Master</span>
-            </a>
-            <a href="#/permissions" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Permission Master</span>
-            </a>
-            <a href="#/role-permissions" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Role-Permission Matrix</span>
-            </a>
-            <a href="#/user-roles" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">User-Role & Org Hierarchy</span>
-            </a>
-            <a href="#/sod-rules" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Segregation of Duties (SoD)</span>
-            </a>
-            <a href="#/approval-authorities" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Approval Limits & Authority</span>
-            </a>
-            <a href="#/delegations" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Delegations & Temp Access</span>
-            </a>
-            <a href="#/access-requests" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Access Request Workflow</span>
-            </a>
-            <a href="#/password-policy" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Password Policy Config</span>
-            </a>
-            <a href="#/login-security" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Login Security & Lockouts</span>
-            </a>
-            <a href="#/sessions" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Live User Sessions</span>
-            </a>
-            <a href="#/login-history" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Authentication History</span>
-            </a>
-            <a href="#/access-reports" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Periodic Access Review Reports</span>
-            </a>
-            <a href="#/user-activity" class="sub-nav-item nav-item">
-              <span class="sub-nav-title">Security Audit Trail</span>
-            </a>
+          <div class="module-sub-menu" id="subgroup-hr-management">
+            <a href="#/hr-dashboard" class="sub-nav-item nav-item" id="nav-item-hr-dashboard" data-perm="HR_DASHBOARD"><span class="sub-nav-title">HR Dashboard</span></a>
+            <a href="#/hr-employees" class="sub-nav-item nav-item" id="nav-item-hr-employees" data-perm="HR_EMPLOYEES"><span class="sub-nav-title">Employee Master</span></a>
+            <a href="#/hr-attendance" class="sub-nav-item nav-item" id="nav-item-hr-attendance" data-perm="HR_ATTENDANCE_PUNCH"><span class="sub-nav-title">Attendance Punch &amp; Kiosk</span></a>
+            <a href="#/hr-biometrics" class="sub-nav-item nav-item" id="nav-item-hr-biometrics" data-perm="HR_BIOMETRICS"><span class="sub-nav-title">Face &amp; Geofence Attendance</span></a>
+            <a href="#/hr-register" class="sub-nav-item nav-item" id="nav-item-hr-register" data-perm="HR_DAILY_REGISTER"><span class="sub-nav-title">Daily Attendance Register</span></a>
+            <a href="#/hr-shifts" class="sub-nav-item nav-item" id="nav-item-hr-shifts" data-perm="HR_SHIFTS_ROSTERS"><span class="sub-nav-title">Shifts &amp; Weekly-Off Rosters</span></a>
+            <a href="#/hr-corrections" class="sub-nav-item nav-item" id="nav-item-hr-corrections" data-perm="HR_CORRECTIONS"><span class="sub-nav-title">Corrections, Manual &amp; On-Duty</span></a>
+            <a href="#/hr-leave" class="sub-nav-item nav-item" id="nav-item-hr-leave" data-perm="HR_LEAVE"><span class="sub-nav-title">Leave Management &amp; Comp-Off</span></a>
+            <a href="#/hr-overtime" class="sub-nav-item nav-item" id="nav-item-hr-overtime" data-perm="HR_OVERTIME"><span class="sub-nav-title">Overtime Management</span></a>
+            <a href="#/hr-monthly-close" class="sub-nav-item nav-item" id="nav-item-hr-monthly-close" data-perm="HR_MONTH_CLOSE"><span class="sub-nav-title">Monthly Lock &amp; Payroll Export</span></a>
+            <a href="#/hr-separation" class="sub-nav-item nav-item" id="nav-item-hr-separation" data-perm="HR_SEPARATION"><span class="sub-nav-title">Separation &amp; Exit Clearance</span></a>
+            <a href="#/hr-reports" class="sub-nav-item nav-item" id="nav-item-hr-reports" data-perm="HR_REPORTS"><span class="sub-nav-title">HR &amp; Statutory Reports</span></a>
+            <a href="#/hr-productivity" class="sub-nav-item nav-item" id="nav-item-hr-productivity" data-perm="HR_REPORTS"><span class="sub-nav-title">Staff Productivity &amp; Incentives</span></a>
+            <a href="#/hr-policies" class="sub-nav-item nav-item" id="nav-item-hr-policies" data-perm="HR_POLICY_CONFIG"><span class="sub-nav-title">HR Policies &amp; Privacy</span></a>
           </div>
         </div>
+
         <!-- Sidebar Logout Button -->
         <div class="sidebar-logout-footer" style="padding: 10px 14px; border-top: 1px solid var(--border-subtle); margin-top: auto;">
           <button type="button" id="sidebar-logout-btn" onclick="window.App.handleSignOut()" title="Logout of Application" style="width: 100%; display: flex; align-items: center; gap: 9px; padding: 8px 12px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.22); border-radius: var(--radius-sm); color: #f87171; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; transition: all 0.2s ease;">
@@ -877,7 +811,7 @@
             <span>Logout</span>
           </button>
         </div>
-      </nav>
+    </nav>
     </aside>
 
     <!-- Mobile & Tablet Sidebar Backdrop Overlay -->
@@ -902,6 +836,33 @@
           <div class="header-mobile-brand">
             <div class="header-mobile-brand-icon">IQ</div>
             <span class="header-mobile-brand-title">StockIQ</span>
+          </div>
+
+          <!-- Header Module & Sub-Module Search Bar -->
+          <div class="header-search-container" id="sidebar-search-container" style="position: relative;">
+            <div class="sidebar-search-wrapper">
+              <span class="sidebar-search-icon">🔍</span>
+              <input
+                type="text"
+                id="sidebar-module-search"
+                class="sidebar-search-input"
+                placeholder="Search modules or sub-modules..."
+                autocomplete="off"
+                spellcheck="false"
+                oninput="window.filterSidebarModules(this.value)"
+                onfocus="if(this.value.trim()){ window.filterSidebarModules(this.value); }"
+                onkeydown="window.handleHeaderSearchKeydown(event, this)"
+              />
+              <button
+                type="button"
+                id="sidebar-search-clear-btn"
+                class="sidebar-search-clear"
+                onclick="var inp=document.getElementById('sidebar-module-search'); if(inp){ inp.value=''; window.filterSidebarModules(''); inp.focus(); }"
+                title="Clear search"
+              >✕</button>
+            </div>
+            <div id="sidebar-search-count" class="sidebar-search-count" style="display: none;"></div>
+            <div id="header-search-results" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; width: 490px; max-width: 90vw; max-height: 380px; overflow-y: auto; background: var(--bg-surface-elevated, #1e293b); border: 1px solid var(--border-medium, rgba(148,163,184,0.25)); border-radius: 10px; box-shadow: 0 14px 35px rgba(0,0,0,0.35); z-index: 9999; padding: 6px;"></div>
           </div>
         </div>
 
@@ -1017,6 +978,11 @@
         <!-- Rendered dynamically by window.PinnedSubmodulesModule -->
       </div>
 
+      <!-- Universal Sub-Module Navigation Bar (Billing Pill Format for All Modules) -->
+      <div class="submodule-nav-wrapper universal-submodule-nav" id="universal-submodule-nav" style="display: none;">
+        <div class="tabs-header submodule-nav-header" id="universal-submodule-track" role="tablist" aria-label="Sub-Module Navigation"></div>
+      </div>
+
       <!-- Page Top Header & Breadcrumbs -->
       <div class="page-top-bar" id="page-top-bar">
         <div class="page-title-group">
@@ -1064,54 +1030,60 @@
   <!-- ==================================================================== -->
   <!-- 3. CORE SCRIPTS (Order preserved: Data -> State -> Modules -> App) -->
   <!-- ==================================================================== -->
-  <script src="js/data/mock-data.js?v=3.7"></script>
-  <script src="js/data/db.js?v=3.6"></script>
-  <script src="js/state.js?v=3.6"></script>
+  <script src="js/data/mock-data.js?v=4.4"></script>
+  <script src="js/data/db.js?v=5.9"></script>
+  <script src="js/state.js?v=4.3"></script>
   <script src="js/pagination.js?v=1.0"></script>
 
   <!-- Module Controllers -->
   <script src="js/modules/dashboard.js?v=3.5"></script>
-  <script src="js/modules/purchase-planning.js?v=3.5"></script>
-  <script src="js/modules/requisitions.js?v=3.5"></script>
-  <script src="js/modules/purchase-orders.js?v=3.5"></script>
-  <script src="js/modules/goods-receipt.js?v=3.5"></script>
-  <script src="js/modules/quality-inspection.js?v=3.5"></script>
-  <script src="js/modules/putaway.js?v=3.5"></script>
-  <script src="js/modules/warehouse-visualizer.js?v=3.5"></script>
-  <script src="js/modules/inventory.js?v=3.6"></script>
-  <script src="js/modules/opening-balance.js?v=1.1"></script>
-  <script src="js/modules/transfers.js?v=3.5"></script>
-  <script src="js/modules/receive-transfers.js?v=1.0"></script>
-  <script src="js/modules/production.js?v=3.5"></script>
-  <script src="js/modules/dispatch.js?v=3.5"></script>
-  <script src="js/modules/returns.js?v=3.5"></script>
-  <script src="js/modules/adjustments.js?v=3.5"></script>
-  <script src="js/modules/reports.js?v=3.5"></script>
-  <script src="js/modules/masters.js?v=3.6"></script>
-  <script src="js/modules/common-master.js?v=3.5"></script>
-  <script src="js/modules/common-lookup-master.js?v=3.5"></script>
-  <script src="js/modules/tax-master.js?v=3.5"></script>
-  <script src="js/modules/organizations.js?v=3.5"></script>
-  <script src="js/modules/org-location.js?v=3.5"></script>
-  <script src="js/modules/financial-calendar.js?v=3.6"></script>
-  <script src="js/modules/doc-series-master.js?v=3.6"></script>
-  <script src="js/modules/doc-print-config.js?v=1.7"></script>
-  <script src="js/modules/holiday-master.js?v=1.0"></script>
-  <script src="js/modules/registration-config.js?v=1.1"></script>
-  <script src="js/modules/item-setup-master.js?v=1.2"></script>
+  <script src="js/modules/purchase-requests.js?v=1.1"></script>
+  <script src="js/modules/purchase-orders.js?v=4.3"></script>
+  <script src="js/modules/goods-receipt.js?v=4.1"></script>
+  <script src="js/modules/inventory.js?v=4.2"></script>
+  <script src="js/modules/opening-balance.js?v=3.0"></script>
+  <script src="js/modules/transfers.js?v=4.7"></script>
+  <script src="js/modules/receive-transfers.js?v=2.0"></script>
+  <script src="js/modules/recovery.js?v=1.0"></script>
+  <script src="js/modules/feedback.js?v=1.0"></script>
+  <script src="js/modules/marketing.js?v=1.0"></script>
+  <script src="js/modules/society-camp.js?v=1.0"></script>
+  <script src="js/modules/offer-engine.js?v=1.0"></script>
+  <script src="js/modules/returns.js?v=4.5"></script>
+  <script src="js/modules/adjustments.js?v=6.4"></script>
+  <script src="js/modules/reports.js?v=3.8"></script>
+  <script src="js/modules/productivity.js?v=1.0"></script>
+  <script src="js/modules/masters.js?v=4.0"></script>
+  <script src="js/modules/common-master.js?v=3.7"></script>
+  <script src="js/modules/common-lookup-master.js?v=3.6"></script>
+  <script src="js/modules/tax-master.js?v=3.7"></script>
+  <script src="js/modules/organizations.js?v=3.6"></script>
+  <script src="js/modules/org-location.js?v=4.3"></script>
+  <script src="js/modules/financial-calendar.js?v=3.7"></script>
+  <script src="js/modules/doc-series-master.js?v=3.7"></script>
+  <script src="js/modules/doc-print-config.js?v=3.4"></script>
+  <script src="js/modules/holiday-master.js?v=1.1"></script>
+  <script src="js/modules/registration-config.js?v=1.2"></script>
+  <script src="js/modules/workflow-management.js?v=1.0"></script>
+  <script src="js/modules/advance-payment.js?v=1.0"></script>
+  <script src="js/modules/item-setup-master.js?v=1.4"></script>
+  <script src="js/modules/tgp-master.js?v=1.0"></script>
   <script src="js/modules/service-master.js?v=1.0"></script>
   <script src="js/modules/item-dashboard.js?v=1.0"></script>
   <script src="js/html2pdf.bundle.min.js"></script>
-  <script src="js/modules/billing.js?v=3.0"></script>
-  <script src="js/modules/customer-reminders.js?v=1.0"></script>
-  <script src="js/modules/store-inventory.js?v=3.5"></script>
-  <script src="js/modules/audit.js?v=3.5"></script>
-  <script src="js/modules/user-management.js?v=3.7"></script>
+  <script src="js/modules/billing.js?v=5.0"></script>
+  <script src="js/modules/customer-reminders.js?v=1.1"></script>
+  <script src="js/modules/store-inventory.js?v=4.8"></script>
+  <script src="js/modules/user-management.js?v=4.9"></script>
+  <script src="js/modules/hr-face-geo.js?v=1.3"></script>
+  <script src="js/modules/hr-engine.js?v=1.5"></script>
+  <script src="js/modules/hr-biometric-ui.js?v=1.5"></script>
+  <script src="js/modules/hr-module.js?v=1.6"></script>
   <script src="js/modules/auth.js?v=3.5"></script>
-  <script src="js/modules/pinned-submodules.js?v=1.1"></script>
-  <script src="js/modules/mis-reports.js?v=1.2"></script>
+  <script src="js/modules/pinned-submodules.js?v=1.5"></script>
+  <script src="js/modules/mis-reports.js?v=1.3"></script>
 
   <!-- Main Routing & Event Orchestration -->
-  <script src="js/app.js?v=4.1"></script>
+  <script src="js/app.js?v=5.5"></script>
 </body>
 </html>

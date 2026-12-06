@@ -52,7 +52,7 @@ window.HolidayMasterModule = {
       }));
     }
     return [
-      { id: 'PLANT-01', code: 'MSC1', name: 'Mauli Service Center 1' }
+      { id: 'PLANT-01', code: 'MSC-01', name: 'Mauli Service Center - I' }
     ];
   },
 
@@ -1277,8 +1277,7 @@ window.HolidayMasterModule = {
                 ${isOrg ? `
                   Applies to <strong>all active facilities</strong> under Mauli Service Center Pvt. Ltd.:
                   <ul style="margin: 4px 0 0 16px; padding: 0;">
-                    <li>Mauli Service Center 1 (PLANT-01 / MSC1)</li>
-                    <li>Mauli Service Center 2 (PLANT-02 / MSC2)</li>
+                    ${this.getFacilities().map(f => `<li>${f.name} (${f.code})</li>`).join('')}
                   </ul>
                 ` : `
                   Applies strictly to <strong>${item.facility_name}</strong>. Does not impact other facilities.

@@ -10,6 +10,16 @@ const fs = require('fs');
 const path = require('path');
 const url = require('url');
 const pg = require('./database/pg');
+const rtvApi = require('./api/rtv');
+const hrApi = require('./api/hr');
+const productivityApi = require('./api/productivity');
+const recoveryApi = require('./api/recovery');
+const feedbackApi = require('./api/feedback');
+const marketingApi = require('./api/marketing');
+const societyCampApi = require('./api/society-camp');
+const offerEngineApi = require('./api/offer-engine');
+const workflowsApi = require('./api/workflows');
+const purchaseRequisitionsApi = require('./api/purchase-requisitions');
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -37,6 +47,10 @@ try {
 } catch (e) {
   console.warn('Could not load mock-data for API fallback', e);
 }
+if (!Array.isArray(apiData.zones)) apiData.zones = [];
+if (!Array.isArray(apiData.racks)) apiData.racks = [];
+if (!Array.isArray(apiData.shelves)) apiData.shelves = [];
+if (!Array.isArray(apiData.bins)) apiData.bins = [];
 
 const deletedUserIds = new Set();
 
@@ -174,6 +188,256 @@ function removePlantFromMockDataFile(plantId) {
   return false;
 }
 
+let storageTablesEnsured = false;
+async function ensureStorageHierarchyTables() {
+  if (storageTablesEnsured || !pg.isAvailable()) return;
+  try {
+    await pg.query(`
+      CREATE TABLE IF NOT EXISTS warehouse_zones (
+        id VARCHAR(36) PRIMARY KEY,
+        warehouse_id VARCHAR(36) NOT NULL,
+        code VARCHAR(30) NOT NULL,
+        name VARCHAR(100) NOT NULL,
+        zone_type VARCHAR(50) DEFAULT 'STORAGE',
+        location_type VARCHAR(50) DEFAULT 'HIGH_DENSITY_RACK',
+        status VARCHAR(30) DEFAULT 'Active',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await pg.query(`ALTER TABLE warehouse_zones ADD COLUMN IF NOT EXISTS location_type VARCHAR(50) DEFAULT 'HIGH_DENSITY_RACK';`);
+    await pg.query(`ALTER TABLE warehouse_zones ADD COLUMN IF NOT EXISTS status VARCHAR(30) DEFAULT 'Active';`);
+    await pg.query(`ALTER TABLE warehouse_zones ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;`);
+    await pg.query(`ALTER TABLE warehouse_zones ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;`);
+    await pg.query(`ALTER TABLE warehouse_zones DROP CONSTRAINT IF EXISTS warehouse_zones_warehouse_id_fkey;`);
+
+    await pg.query(`
+      CREATE TABLE IF NOT EXISTS warehouse_racks (
+        id VARCHAR(36) PRIMARY KEY,
+        warehouse_id VARCHAR(36) NOT NULL,
+        storage_location_id VARCHAR(36),
+        code VARCHAR(30) NOT NULL,
+        name VARCHAR(150) NOT NULL,
+        rack_type VARCHAR(50) DEFAULT 'Selective Pallet',
+        max_weight_capacity_kg NUMERIC(12, 2) DEFAULT 3000.00,
+        total_shelves INT DEFAULT 2,
+        status VARCHAR(30) DEFAULT 'Active',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    await pg.query(`
+      CREATE TABLE IF NOT EXISTS warehouse_shelves (
+        id VARCHAR(36) PRIMARY KEY,
+        rack_id VARCHAR(36) NOT NULL,
+        warehouse_id VARCHAR(36) NOT NULL,
+        code VARCHAR(30) NOT NULL,
+        level_number INT DEFAULT 1,
+        weight_limit_kg NUMERIC(12, 2) DEFAULT 1500.00,
+        status VARCHAR(30) DEFAULT 'Active',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    storageTablesEnsured = true;
+  } catch (schemaErr) {
+    console.warn('[Storage Hierarchy Schema] Ensure warning:', schemaErr.message);
+  }
+}
+
+async function ensureFacilitySchema() {
+  if (!pg.isAvailable()) return;
+  try {
+    await pg.query(`ALTER TABLE facilities ADD COLUMN IF NOT EXISTS email VARCHAR(255) DEFAULT '';`);
+  } catch (err) {
+    console.warn('[Facility Schema] Ensure warning:', err.message);
+  }
+}
+
+const DEFAULT_TGP_SLABS = [
+  { id: 'TGP-SLAB-01', plant_id: 'ALL', slab_name: 'Protected Low Margin', min_tgp_pct: 0.0, max_tgp_pct: 25.0, max_discount_pct: 0.0, is_locked: true, is_active: true },
+  { id: 'TGP-SLAB-02', plant_id: 'ALL', slab_name: 'Basic Margin', min_tgp_pct: 25.1, max_tgp_pct: 31.0, max_discount_pct: 5.0, is_locked: false, is_active: true },
+  { id: 'TGP-SLAB-03', plant_id: 'ALL', slab_name: 'Controlled Margin', min_tgp_pct: 31.1, max_tgp_pct: 60.0, max_discount_pct: 10.0, is_locked: false, is_active: true },
+  { id: 'TGP-SLAB-04', plant_id: 'ALL', slab_name: 'Standard Margin', min_tgp_pct: 60.1, max_tgp_pct: 75.0, max_discount_pct: 15.0, is_locked: false, is_active: true },
+  { id: 'TGP-SLAB-05', plant_id: 'ALL', slab_name: 'High Margin', min_tgp_pct: 75.1, max_tgp_pct: 84.0, max_discount_pct: 20.0, is_locked: false, is_active: true },
+  { id: 'TGP-SLAB-06', plant_id: 'ALL', slab_name: 'Premium Margin', min_tgp_pct: 84.1, max_tgp_pct: 100.0, max_discount_pct: 25.0, is_locked: false, is_active: true }
+];
+
+let tgpSchemaEnsured = false;
+async function ensureTgpSchema() {
+  if (tgpSchemaEnsured || !pg.isAvailable()) return;
+  try {
+    await pg.query(`
+      CREATE TABLE IF NOT EXISTS tgp_slabs (
+        id VARCHAR(40) PRIMARY KEY,
+        plant_id VARCHAR(40) DEFAULT 'ALL',
+        slab_name VARCHAR(120) NOT NULL,
+        min_tgp_pct NUMERIC(6, 2) NOT NULL,
+        max_tgp_pct NUMERIC(6, 2) NOT NULL,
+        max_discount_pct NUMERIC(6, 2) NOT NULL DEFAULT 0,
+        is_locked BOOLEAN DEFAULT FALSE,
+        is_active BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    const cnt = await pg.query('SELECT COUNT(*) AS cnt FROM tgp_slabs');
+    if (Number(cnt.rows[0].cnt) === 0) {
+      for (const s of DEFAULT_TGP_SLABS) {
+        await pg.query(
+          `INSERT INTO tgp_slabs (id, plant_id, slab_name, min_tgp_pct, max_tgp_pct, max_discount_pct, is_locked, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+          [s.id, s.plant_id, s.slab_name, s.min_tgp_pct, s.max_tgp_pct, s.max_discount_pct, s.is_locked, s.is_active]
+        );
+      }
+    }
+    tgpSchemaEnsured = true;
+  } catch (err) {
+    console.warn('[TGP Schema] Ensure warning:', err.message);
+  }
+}
+
+function lookupTgpMaxDiscount(tgp, slabs = DEFAULT_TGP_SLABS) {
+  const active = (Array.isArray(slabs) && slabs.length > 0 ? slabs : DEFAULT_TGP_SLABS)
+    .filter(s => s && s.is_active !== false)
+    .sort((a, b) => Number(b.min_tgp_pct) - Number(a.min_tgp_pct));
+  const val = Number(tgp);
+  if (isNaN(val) || val <= 0) return 0;
+  for (const s of active) {
+    if (val >= Number(s.min_tgp_pct) && val <= Number(s.max_tgp_pct)) {
+      return Number(s.max_discount_pct) || 0;
+    }
+  }
+  if (val >= 84.1) return 25.0;
+  if (val >= 75.1) return 20.0;
+  if (val >= 60.1) return 15.0;
+  if (val >= 31.1) return 10.0;
+  if (val >= 25.1) return 5.0;
+  return 0.0;
+}
+
+function validateTgpDiscountItem(item, slabs = DEFAULT_TGP_SLABS) {
+  if (!item) return { valid: true };
+  const tp = String(item.item_type || item.type || '').toUpperCase();
+  if (tp === 'LABOR' || tp === 'LABOUR') {
+    return { valid: true, exempt: true };
+  }
+  const mrp = Number(item.mrp || item.rate || 0);
+  const cost = Number(item.purchase_cost !== undefined ? item.purchase_cost : (item.purchase_price || 0));
+  const discPct = Number(item.discount_percent || 0);
+  if (mrp <= 0 || cost <= 0) {
+    if (discPct > 0) {
+      return { valid: false, status: 400, error: 'Item TGP is 0.0% (missing MRP or Purchase Cost). Maximum allowed discount is 0%. You cannot give ' + discPct + '%.' };
+    }
+    return { valid: true, tgpPercent: 0, maxDiscount: 0 };
+  }
+  const tgpPercent = ((mrp - cost) / mrp) * 100;
+  const maxDiscount = lookupTgpMaxDiscount(tgpPercent, slabs);
+  if (discPct > maxDiscount + 0.01) {
+    return {
+      valid: false,
+      status: 400,
+      tgpPercent,
+      maxDiscount,
+      error: `Item TGP is ${tgpPercent.toFixed(1)}%. Maximum allowed discount is ${maxDiscount}%. You cannot give ${discPct.toFixed(1)}%.`
+    };
+  }
+  return { valid: true, tgpPercent, maxDiscount };
+}
+
+async function ensureUserMasterHrColumns() {
+  if (!pg.isAvailable()) return;
+  try {
+    await pg.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS gender VARCHAR(20) DEFAULT 'Male';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS employment_type VARCHAR(50) DEFAULT 'Full-Time';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS probation_end_date DATE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS reporting_manager_id VARCHAR(50);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS delegate_user_id VARCHAR(50);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS shift_id VARCHAR(50) DEFAULT 'SHIFT-GEN';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS weekly_off_mode VARCHAR(30) DEFAULT 'FIXED';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS weekly_off_days JSONB DEFAULT '["Sunday"]'::jsonb;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS kiosk_pin VARCHAR(10) DEFAULT '1234';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS driving_licence_no VARCHAR(50);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS licence_expiry DATE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS national_id_masked VARCHAR(50);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS ot_eligible BOOLEAN DEFAULT TRUE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS test_drive_authorized BOOLEAN DEFAULT FALSE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'::jsonb;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS photo TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+      ALTER TABLE users DROP CONSTRAINT IF EXISTS users_warehouse_id_fkey;
+    `);
+  } catch (err) {
+    console.warn('[User Master HR Columns] Ensure warning:', err.message);
+  }
+}
+
+let warehouseSchemaEnsured = false;
+async function ensureWarehouseSchema() {
+  if (warehouseSchemaEnsured || !pg.isAvailable()) return;
+  try {
+    await pg.query(`ALTER TABLE warehouses ADD COLUMN IF NOT EXISTS transaction_rules JSONB DEFAULT '{}'::jsonb;`);
+    warehouseSchemaEnsured = true;
+  } catch (err) {
+    console.warn('[Warehouse Schema] Ensure warning:', err.message);
+  }
+}
+
+async function resolveStorageWarehouseId(rawWhId) {
+  if (!rawWhId) return '';
+  if (pg.isAvailable()) {
+    try {
+      const resWh = await pg.query('SELECT id FROM warehouses WHERE id = $1 OR code = $1 LIMIT 1;', [rawWhId]);
+      if (resWh.rowCount > 0) return resWh.rows[0].id;
+    } catch (_) {}
+  }
+  const localWh = (apiData.warehouses || []).find(w => w.id === rawWhId || w.code === rawWhId);
+  return localWh ? localWh.id : rawWhId;
+}
+
+function formatZoneRow(r) {
+  return {
+    ...r,
+    location_type: r.location_type || r.zone_type || 'HIGH_DENSITY_RACK',
+    zone_type: r.zone_type || r.location_type || 'STORAGE',
+    status: r.status || 'Active'
+  };
+}
+
+function formatRackRow(r) {
+  return {
+    ...r,
+    max_weight_capacity_kg: Number(r.max_weight_capacity_kg) || 3000,
+    total_shelves: Number(r.total_shelves) || 2,
+    status: r.status || 'Active'
+  };
+}
+
+function formatShelfRow(r) {
+  return {
+    ...r,
+    level_number: Number(r.level_number) || 1,
+    weight_limit_kg: Number(r.weight_limit_kg) || 1500,
+    status: r.status || 'Active'
+  };
+}
+
+function formatBinRow(r) {
+  return {
+    ...r,
+    bin: r.bin || r.bin_number || 'B-01',
+    bin_number: r.bin_number || r.bin || 'B-01',
+    max_vol: Number(r.max_vol !== undefined ? r.max_vol : r.max_volume_cbm) || 5,
+    max_weight: Number(r.max_weight !== undefined ? r.max_weight : r.max_weight_kg) || 1000,
+    occupied_pct: Number(r.occupied_pct) || 0,
+    storage_location_id: r.storage_location_id || r.zone_id || '',
+    zone_id: r.zone_id || r.storage_location_id || null,
+    status: r.status || 'empty'
+  };
+}
+
 const server = http.createServer(async (req, res) => {
   const parsedUrl = url.parse(req.url, true);
   let pathname = parsedUrl.pathname;
@@ -215,6 +479,109 @@ const server = http.createServer(async (req, res) => {
         error: connInfo.error || null,
         mode: connInfo.connected ? 'POSTGRESQL_LIVE' : 'IN_MEMORY_FALLBACK'
       }
+    });
+  }
+
+  // 1.2 TGP Configuration Master & Validation Pipe APIs
+  if (pathname === '/api/tgp-slabs' || pathname.startsWith('/api/tgp-slabs/')) {
+    await ensureTgpSchema();
+    apiData.tgp_slabs = apiData.tgp_slabs || [...DEFAULT_TGP_SLABS];
+
+    if (req.method === 'GET' && pathname === '/api/tgp-slabs') {
+      let rows = [];
+      if (pg.isAvailable()) {
+        try {
+          const r = await pg.query('SELECT * FROM tgp_slabs ORDER BY min_tgp_pct ASC');
+          rows = r.rows;
+        } catch (e) {
+          rows = apiData.tgp_slabs;
+        }
+      } else {
+        rows = apiData.tgp_slabs;
+      }
+      return sendJson(res, 200, rows);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/tgp-slabs/reset') {
+      apiData.tgp_slabs = [...DEFAULT_TGP_SLABS];
+      if (pg.isAvailable()) {
+        try {
+          await pg.query('DELETE FROM tgp_slabs');
+          for (const s of DEFAULT_TGP_SLABS) {
+            await pg.query(
+              `INSERT INTO tgp_slabs (id, plant_id, slab_name, min_tgp_pct, max_tgp_pct, max_discount_pct, is_locked, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+              [s.id, s.plant_id, s.slab_name, s.min_tgp_pct, s.max_tgp_pct, s.max_discount_pct, s.is_locked, s.is_active]
+            );
+          }
+        } catch (e) {}
+      }
+      return sendJson(res, 200, DEFAULT_TGP_SLABS);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/tgp-slabs') {
+      return parseBody(req, async (err, body) => {
+        if (err) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+        const slab = {
+          id: body.id || `TGP-SLAB-${Date.now()}`,
+          plant_id: body.plant_id || 'ALL',
+          slab_name: (body.slab_name || 'Custom Margin Slab').trim(),
+          min_tgp_pct: Number(body.min_tgp_pct || 0),
+          max_tgp_pct: Number(body.max_tgp_pct || 100),
+          max_discount_pct: Math.max(0, Math.min(100, Number(body.max_discount_pct || 0))),
+          is_locked: Number(body.max_discount_pct || 0) === 0,
+          is_active: body.is_active !== false
+        };
+        if (slab.min_tgp_pct > slab.max_tgp_pct) {
+          return sendJson(res, 400, { error: 'Min TGP % cannot be greater than Max TGP %.' });
+        }
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(
+              `INSERT INTO tgp_slabs (id, plant_id, slab_name, min_tgp_pct, max_tgp_pct, max_discount_pct, is_locked, is_active, updated_at)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())
+               ON CONFLICT (id) DO UPDATE SET slab_name=$3, min_tgp_pct=$4, max_tgp_pct=$5, max_discount_pct=$6, is_locked=$7, is_active=$8, updated_at=NOW()`,
+              [slab.id, slab.plant_id, slab.slab_name, slab.min_tgp_pct, slab.max_tgp_pct, slab.max_discount_pct, slab.is_locked, slab.is_active]
+            );
+          } catch (e) {
+            return sendJson(res, 500, { error: e.message });
+          }
+        }
+        const idx = apiData.tgp_slabs.findIndex(x => x.id === slab.id);
+        if (idx >= 0) apiData.tgp_slabs[idx] = slab;
+        else apiData.tgp_slabs.push(slab);
+        return sendJson(res, 200, slab);
+      });
+    }
+
+    if (req.method === 'DELETE' && pathname.startsWith('/api/tgp-slabs/')) {
+      const id = decodeURIComponent(pathname.replace('/api/tgp-slabs/', '').trim());
+      if (pg.isAvailable()) {
+        try { await pg.query('DELETE FROM tgp_slabs WHERE id = $1', [id]); } catch (e) {}
+      }
+      apiData.tgp_slabs = apiData.tgp_slabs.filter(x => x.id !== id);
+      return sendJson(res, 200, { deleted: true, id });
+    }
+  }
+
+  if (pathname === '/api/tgp/validate' && req.method === 'POST') {
+    await ensureTgpSchema();
+    return parseBody(req, async (err, body) => {
+      if (err) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+      let slabs = apiData.tgp_slabs || DEFAULT_TGP_SLABS;
+      if (pg.isAvailable()) {
+        try {
+          const r = await pg.query('SELECT * FROM tgp_slabs WHERE is_active = TRUE ORDER BY min_tgp_pct ASC');
+          if (r.rows.length > 0) slabs = r.rows;
+        } catch (e) {}
+      }
+      const items = Array.isArray(body.items) ? body.items : [body];
+      for (const it of items) {
+        const resVal = validateTgpDiscountItem(it, slabs);
+        if (!resVal.valid) {
+          return sendJson(res, 400, { error: resVal.error, tgpPercent: resVal.tgpPercent, maxDiscount: resVal.maxDiscount });
+        }
+      }
+      return sendJson(res, 200, { valid: true });
     });
   }
 
@@ -429,8 +796,16 @@ const server = http.createServer(async (req, res) => {
             let validCompId = cleanCompanyId;
             if (validCompId) {
               const compCheck = await pg.query('SELECT id FROM companies WHERE id = $1;', [validCompId]);
-              if (compCheck.rowCount === 0) validCompId = 'COMP-01';
+              if (compCheck.rowCount === 0) validCompId = null;
             }
+
+            const historyJson = Array.isArray(newUser.password_history) ? JSON.stringify(newUser.password_history) : (newUser.password_history || '[]');
+            const assignedPlantsJson = newUser.assigned_plants
+              ? (typeof newUser.assigned_plants === 'string' ? newUser.assigned_plants : JSON.stringify(newUser.assigned_plants))
+              : null;
+            const weeklyOffDaysJson = newUser.weekly_off_days
+              ? (typeof newUser.weekly_off_days === 'string' ? newUser.weekly_off_days : JSON.stringify(newUser.weekly_off_days))
+              : JSON.stringify(['Sunday']);
 
             const sql = `
               INSERT INTO users (
@@ -439,15 +814,26 @@ const server = http.createServer(async (req, res) => {
                 designation, user_type, specialty, company_id, plant_id, warehouse_id,
                 reporting_manager, primary_role_id, status, effective_from, failed_logins,
                 two_factor_enabled, must_change_password, password_last_changed, employee_id,
-                assigned_plants
+                assigned_plants, gender, employment_type, probation_end_date, reporting_manager_id,
+                delegate_user_id, shift_id, weekly_off_mode, weekly_off_days, kiosk_pin,
+                driving_licence_no, licence_expiry, national_id_masked, ot_eligible, test_drive_authorized,
+                photo, avatar_url
               )
-              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
+              VALUES (
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+                $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38,
+                $39, $40, $41, $42, $43, $44, $45
+              )
               ON CONFLICT (id) DO UPDATE SET
                 username = EXCLUDED.username,
                 password_hash = COALESCE(EXCLUDED.password_hash, users.password_hash),
                 password_salt = COALESCE(EXCLUDED.password_salt, users.password_salt),
                 password_history = COALESCE(EXCLUDED.password_history, users.password_history),
                 full_name = EXCLUDED.full_name,
+                first_name = COALESCE(EXCLUDED.first_name, users.first_name),
+                middle_name = COALESCE(EXCLUDED.middle_name, users.middle_name),
+                last_name = COALESCE(EXCLUDED.last_name, users.last_name),
+                display_name = COALESCE(EXCLUDED.display_name, users.display_name),
                 email = EXCLUDED.email,
                 status = EXCLUDED.status,
                 primary_role_id = EXCLUDED.primary_role_id,
@@ -456,16 +842,29 @@ const server = http.createServer(async (req, res) => {
                 department = EXCLUDED.department,
                 designation = EXCLUDED.designation,
                 user_type = EXCLUDED.user_type,
+                specialty = COALESCE(EXCLUDED.specialty, users.specialty),
                 mobile_number = EXCLUDED.mobile_number,
                 employee_id = COALESCE(EXCLUDED.employee_id, users.employee_id),
                 assigned_plants = COALESCE(EXCLUDED.assigned_plants, users.assigned_plants),
+                gender = COALESCE(EXCLUDED.gender, users.gender),
+                employment_type = COALESCE(EXCLUDED.employment_type, users.employment_type),
+                probation_end_date = COALESCE(EXCLUDED.probation_end_date, users.probation_end_date),
+                reporting_manager_id = COALESCE(EXCLUDED.reporting_manager_id, users.reporting_manager_id),
+                delegate_user_id = COALESCE(EXCLUDED.delegate_user_id, users.delegate_user_id),
+                shift_id = COALESCE(EXCLUDED.shift_id, users.shift_id),
+                weekly_off_mode = COALESCE(EXCLUDED.weekly_off_mode, users.weekly_off_mode),
+                weekly_off_days = COALESCE(EXCLUDED.weekly_off_days, users.weekly_off_days),
+                kiosk_pin = COALESCE(EXCLUDED.kiosk_pin, users.kiosk_pin),
+                driving_licence_no = COALESCE(EXCLUDED.driving_licence_no, users.driving_licence_no),
+                licence_expiry = COALESCE(EXCLUDED.licence_expiry, users.licence_expiry),
+                national_id_masked = COALESCE(EXCLUDED.national_id_masked, users.national_id_masked),
+                ot_eligible = COALESCE(EXCLUDED.ot_eligible, users.ot_eligible),
+                test_drive_authorized = COALESCE(EXCLUDED.test_drive_authorized, users.test_drive_authorized),
+                photo = COALESCE(EXCLUDED.photo, users.photo),
+                avatar_url = COALESCE(EXCLUDED.avatar_url, users.avatar_url),
                 updated_at = NOW()
               RETURNING *;
             `;
-            const historyJson = Array.isArray(newUser.password_history) ? JSON.stringify(newUser.password_history) : (newUser.password_history || '[]');
-            const assignedPlantsJson = newUser.assigned_plants
-              ? (typeof newUser.assigned_plants === 'string' ? newUser.assigned_plants : JSON.stringify(newUser.assigned_plants))
-              : null;
 
             const values = [
               newUser.id, newUser.username, newUser.password_hash || null, newUser.password_salt || null,
@@ -473,11 +872,17 @@ const server = http.createServer(async (req, res) => {
               newUser.first_name || null, newUser.middle_name || null, newUser.last_name || null, newUser.display_name || null,
               newUser.mobile_number || newUser.phone || null, newUser.department || null, newUser.designation || null,
               newUser.user_type || 'Employee', newUser.specialty || null, validCompId,
-              cleanPlantId, validWhId, newUser.reporting_manager || null,
+              cleanPlantId, validWhId, newUser.reporting_manager || newUser.reporting_manager_id || null,
               newUser.primary_role || newUser.primary_role_id || 'ROLE-OPERATOR', newUser.status,
               new Date().toISOString().split('T')[0], newUser.failed_logins || 0, !!newUser.two_factor_enabled,
               !!newUser.must_change_password, newUser.password_last_changed || null, newUser.employee_id || null,
-              assignedPlantsJson
+              assignedPlantsJson,
+              newUser.gender || 'Male', newUser.employment_type || 'Full-Time', newUser.probation_end_date || null,
+              newUser.reporting_manager_id || newUser.reporting_manager || null, newUser.delegate_user_id || null,
+              newUser.shift_id || 'SHIFT-GEN', newUser.weekly_off_mode || 'FIXED', weeklyOffDaysJson,
+              newUser.kiosk_pin || '1234', newUser.driving_licence_no || null, newUser.licence_expiry || null,
+              newUser.national_id_masked || null, newUser.ot_eligible !== false, !!newUser.test_drive_authorized,
+              newUser.photo || newUser.avatar_url || null, newUser.avatar_url || newUser.photo || null
             ];
             const result = await pg.query(sql, values);
             apiData.users = apiData.users || [];
@@ -552,6 +957,22 @@ const server = http.createServer(async (req, res) => {
                 assigned_plants = COALESCE($25, assigned_plants),
                 warehouse_id = COALESCE($26, warehouse_id),
                 assigned_stores = COALESCE($27, assigned_stores),
+                gender = COALESCE($28, gender),
+                employment_type = COALESCE($29, employment_type),
+                probation_end_date = COALESCE($30, probation_end_date),
+                reporting_manager_id = COALESCE($31, reporting_manager_id),
+                delegate_user_id = COALESCE($32, delegate_user_id),
+                shift_id = COALESCE($33, shift_id),
+                weekly_off_mode = COALESCE($34, weekly_off_mode),
+                weekly_off_days = COALESCE($35, weekly_off_days),
+                kiosk_pin = COALESCE($36, kiosk_pin),
+                driving_licence_no = COALESCE($37, driving_licence_no),
+                licence_expiry = COALESCE($38, licence_expiry),
+                national_id_masked = COALESCE($39, national_id_masked),
+                ot_eligible = COALESCE($40, ot_eligible),
+                test_drive_authorized = COALESCE($41, test_drive_authorized),
+                photo = CASE WHEN $44::boolean THEN $42 ELSE photo END,
+                avatar_url = CASE WHEN $44::boolean THEN $43 ELSE avatar_url END,
                 updated_at = NOW() 
               WHERE id = $1 
               RETURNING *;
@@ -564,6 +985,9 @@ const server = http.createServer(async (req, res) => {
               : null;
             const assignedStoresVal = updates.assigned_stores !== undefined
               ? (typeof updates.assigned_stores === 'string' ? updates.assigned_stores : JSON.stringify(updates.assigned_stores))
+              : null;
+            const weeklyOffDaysVal = updates.weekly_off_days !== undefined
+              ? (typeof updates.weekly_off_days === 'string' ? updates.weekly_off_days : JSON.stringify(updates.weekly_off_days))
               : null;
             const values = [
               userId,
@@ -592,7 +1016,24 @@ const server = http.createServer(async (req, res) => {
               updates.two_factor_enabled !== undefined ? !!updates.two_factor_enabled : null,
               assignedPlantsVal,
               updates.warehouse_id || null,
-              assignedStoresVal
+              assignedStoresVal,
+              updates.gender || null,
+              updates.employment_type || null,
+              updates.probation_end_date || null,
+              updates.reporting_manager_id || updates.reporting_manager || null,
+              updates.delegate_user_id || null,
+              updates.shift_id || null,
+              updates.weekly_off_mode || null,
+              weeklyOffDaysVal,
+              updates.kiosk_pin || null,
+              updates.driving_licence_no || null,
+              updates.licence_expiry || null,
+              updates.national_id_masked || null,
+              updates.ot_eligible !== undefined ? !!updates.ot_eligible : null,
+              updates.test_drive_authorized !== undefined ? !!updates.test_drive_authorized : null,
+              updates.photo || updates.avatar_url || null,
+              updates.avatar_url || updates.photo || null,
+              (updates.photo !== undefined || updates.avatar_url !== undefined)
             ];
             const result = await pg.query(sql, values);
             if (result.rowCount > 0) {
@@ -634,8 +1075,6 @@ const server = http.createServer(async (req, res) => {
       if (pg.isAvailable()) {
         try {
           // Comprehensive cascade cleanup across all tables referencing users(id)
-          await pg.query('DELETE FROM approval_delegations WHERE delegator_user_id = $1 OR delegatee_user_id = $1 OR delegating_user_id = $1 OR delegate_user_id = $1 OR approved_by = $1;', [userId]).catch(() => {});
-          await pg.query('DELETE FROM access_requests WHERE user_id = $1 OR manager_reviewer_id = $1 OR dept_head_reviewer_id = $1 OR it_admin_id = $1;', [userId]).catch(() => {});
           await pg.query('DELETE FROM user_roles WHERE user_id = $1;', [userId]).catch(() => {});
           await pg.query('DELETE FROM user_facilities WHERE user_id = $1;', [userId]).catch(() => {});
           await pg.query('DELETE FROM user_plants WHERE user_id = $1;', [userId]).catch(() => {});
@@ -663,7 +1102,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET') {
       if (pg.isAvailable()) {
         try {
-          const result = await pg.query('SELECT * FROM roles ORDER BY name;');
+          const result = await pg.query(`
+            SELECT r.*, 
+              (SELECT COUNT(*)::int FROM users u WHERE u.primary_role_id = r.id OR u.primary_role_id = r.code) AS user_count 
+            FROM roles r 
+            ORDER BY r.name;
+          `);
           return sendJson(res, 200, result.rows);
         } catch (_) {}
       }
@@ -733,20 +1177,35 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'Role ID query parameter is required' });
       }
 
-      if (roleId === 'ROLE-ADMIN') {
+      if (roleId === 'ROLE-ADMIN' || roleId === 'SYSTEM_ADMIN') {
         return sendJson(res, 403, { error: 'System Administrator (ROLE-ADMIN) cannot be deleted' });
       }
 
       // Check if role is assigned to any user
       if (pg.isAvailable()) {
         try {
-          const userCheck = await pg.query('SELECT COUNT(*) FROM users WHERE primary_role = $1 OR primary_role_id = $1;', [roleId]);
+          const roleRes = await pg.query('SELECT id, code FROM roles WHERE id = $1;', [roleId]);
+          const roleCode = roleRes.rows[0]?.code;
+          const userCheck = await pg.query(`
+            SELECT COUNT(*) FROM users 
+            WHERE primary_role_id = $1 
+               OR (primary_role_id = $2 AND $2 IS NOT NULL);
+          `, [roleId, roleCode]);
           if (parseInt(userCheck.rows[0].count) > 0) {
             return sendJson(res, 400, { error: 'This role is assigned to one or more users. Please deactivate the role instead.' });
           }
-        } catch (_) {}
+        } catch (err) {
+          console.warn('Postgres role check error:', err.message);
+        }
       } else {
-        const isAssigned = (apiData.users || []).some(u => u.primary_role === roleId || u.primary_role_id === roleId);
+        const roleObj = (apiData.roles || []).find(r => r.id === roleId) || {};
+        const isAssigned = (apiData.users || []).some(u => 
+          u.primary_role === roleId || 
+          u.primary_role_id === roleId ||
+          (roleObj.code && (u.primary_role === roleObj.code || u.primary_role_id === roleObj.code)) ||
+          (Array.isArray(u.secondary_roles) && (u.secondary_roles.includes(roleId) || u.secondary_roles.includes(roleObj.code))) ||
+          (Array.isArray(u.roles) && (u.roles.includes(roleId) || u.roles.includes(roleObj.code)))
+        );
         if (isAssigned) {
           return sendJson(res, 400, { error: 'This role is assigned to one or more users. Please deactivate the role instead.' });
         }
@@ -886,17 +1345,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 5. Segregation of Duties (SoD) Rules
-  if (pathname === '/api/sod-rules') {
-    if (pg.isAvailable()) {
-      try {
-        const result = await pg.query('SELECT * FROM sod_rules ORDER BY code;');
-        return sendJson(res, 200, result.rows);
-      } catch (_) {}
-    }
-    return sendJson(res, 200, apiData.sod_rules || []);
-  }
-
   // 6. Approval Authorities
   if (pathname === '/api/approval-authorities') {
     if (pg.isAvailable()) {
@@ -906,28 +1354,6 @@ const server = http.createServer(async (req, res) => {
       } catch (_) {}
     }
     return sendJson(res, 200, apiData.approval_authorities || []);
-  }
-
-  // 7. Delegations
-  if (pathname === '/api/delegations') {
-    if (pg.isAvailable()) {
-      try {
-        const result = await pg.query('SELECT * FROM approval_delegations ORDER BY start_date DESC;');
-        return sendJson(res, 200, result.rows);
-      } catch (_) {}
-    }
-    return sendJson(res, 200, apiData.approval_delegations || []);
-  }
-
-  // 8. Access Requests Workflow
-  if (pathname === '/api/access-requests') {
-    if (pg.isAvailable()) {
-      try {
-        const result = await pg.query('SELECT * FROM access_requests ORDER BY created_at DESC;');
-        return sendJson(res, 200, result.rows);
-      } catch (_) {}
-    }
-    return sendJson(res, 200, apiData.access_requests || []);
   }
 
   // 9. Items Master
@@ -960,17 +1386,19 @@ const server = http.createServer(async (req, res) => {
   // 10a. Deduct Inventory Balance API
   if (pathname === '/api/inventory/deduct' && req.method === 'POST') {
     return parseBody(req, async (err, body) => {
-      const { item_id, item_code, qty, warehouse_id } = body || {};
+      const { item_id, item_code, qty, warehouse_id, cleared_from_transit, is_from_transit } = body || {};
       const qtyNum = Number(qty) || 0;
+      const transitCleared = Number(cleared_from_transit) || 0;
+      const directAvailDeduct = is_from_transit ? Math.max(0, qtyNum - transitCleared) : qtyNum;
       if (pg.isAvailable() && qtyNum > 0) {
         try {
           await pg.query(`
             UPDATE inventory_balances 
             SET quantity_on_hand = GREATEST(0, COALESCE(quantity_on_hand, 0) - $1),
-                quantity_available = GREATEST(0, COALESCE(quantity_available, 0) - $1)
+                quantity_available = GREATEST(0, COALESCE(quantity_available, 0) - $5)
             WHERE (item_id = $2 OR item_id = $3)
               AND ($4::varchar IS NULL OR warehouse_id = $4);
-          `, [qtyNum, item_id || '', item_code || '', warehouse_id || null]);
+          `, [qtyNum, item_id || '', item_code || '', warehouse_id || null, directAvailDeduct]);
 
           try {
             await pg.query(`
@@ -986,11 +1414,16 @@ const server = http.createServer(async (req, res) => {
       if (apiData.inventoryBalances && Array.isArray(apiData.inventoryBalances)) {
         const bal = apiData.inventoryBalances.find(b => (b.item_id === item_id || b.item_id === item_code) && (!warehouse_id || b.warehouse_id === warehouse_id));
         if (bal) {
+          const prevTransit = Number(bal.in_transit ?? bal.quantity_in_transit ?? 0) || 0;
+          const actualCleared = transitCleared > 0 ? Math.min(prevTransit, transitCleared) : Math.min(prevTransit, qtyNum);
+          const availDrop = Math.max(0, qtyNum - actualCleared);
           bal.on_hand = Math.max(0, (Number(bal.on_hand) || 0) - qtyNum);
-          bal.available = Math.max(0, (Number(bal.available) || 0) - qtyNum);
+          bal.available = Math.max(0, (Number(bal.available) || 0) - availDrop);
+          bal.in_transit = Math.max(0, prevTransit - qtyNum);
+          if (bal.quantity_in_transit !== undefined) bal.quantity_in_transit = bal.in_transit;
         }
       }
-      return sendJson(res, 200, { success: true, deducted: qtyNum });
+      return sendJson(res, 200, { success: true, deducted: qtyNum, cleared_from_transit: transitCleared });
     });
   }
 
@@ -1001,13 +1434,31 @@ const server = http.createServer(async (req, res) => {
       const qtyNum = Number(qty) || 0;
       if (pg.isAvailable() && qtyNum > 0) {
         try {
-          await pg.query(`
+          const updateRes = await pg.query(`
             UPDATE inventory_balances 
             SET quantity_on_hand = COALESCE(quantity_on_hand, 0) + $1,
                 quantity_available = COALESCE(quantity_available, 0) + $1
             WHERE (item_id = $2 OR item_id = $3)
               AND ($4::varchar IS NULL OR warehouse_id = $4);
           `, [qtyNum, item_id || '', item_code || '', warehouse_id || null]);
+
+          if (updateRes && updateRes.rowCount === 0) {
+            await pg.query(`
+              INSERT INTO inventory_balances (id, plant_id, warehouse_id, item_id, batch_number, quantity_on_hand, quantity_available, stock_status, valuation_rate)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+              ON CONFLICT DO NOTHING;
+            `, [
+              `BAL-${Date.now().toString(36)}-${Math.floor(Math.random()*1000)}`,
+              'PLANT-01',
+              warehouse_id || 'WH-001',
+              item_id || item_code || 'ITEM-GEN',
+              'LOT-GEN',
+              qtyNum,
+              qtyNum,
+              'AVAILABLE',
+              100
+            ]);
+          }
 
           try {
             await pg.query(`
@@ -1021,10 +1472,23 @@ const server = http.createServer(async (req, res) => {
         }
       }
       if (apiData.inventoryBalances && Array.isArray(apiData.inventoryBalances)) {
-        const bal = apiData.inventoryBalances.find(b => (b.item_id === item_id || b.item_id === item_code) && (!warehouse_id || b.warehouse_id === warehouse_id));
+        const bal = apiData.inventoryBalances.find(b => (b.item_id === item_id || b.item_id === item_code || b.item_code === item_code) && (!warehouse_id || b.warehouse_id === warehouse_id || b.store_id === warehouse_id));
         if (bal) {
           bal.on_hand = (Number(bal.on_hand) || 0) + qtyNum;
           bal.available = (Number(bal.available) || 0) + qtyNum;
+        } else {
+          apiData.inventoryBalances.push({
+            id: `BAL-${Date.now().toString(36)}-${Math.floor(Math.random()*1000)}`,
+            plant_id: 'PLANT-01',
+            warehouse_id: warehouse_id || 'WH-001',
+            store_id: warehouse_id || 'WH-001',
+            item_id: item_id || item_code,
+            item_code: item_code || item_id,
+            on_hand: qtyNum,
+            available: qtyNum,
+            reserved: 0,
+            stock_status: 'AVAILABLE'
+          });
         }
       }
       return sendJson(res, 200, { success: true, restocked: qtyNum });
@@ -1042,37 +1506,78 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, apiData.purchaseOrders || []);
   }
 
-  // 10c. Purchase Requisitions API
-  if (pathname === '/api/purchase-requisitions') {
-    if (pg.isAvailable()) {
-      try {
-        const result = await pg.query('SELECT * FROM purchase_requisitions ORDER BY created_at DESC;');
-        return sendJson(res, 200, result.rows);
-      } catch (_) {}
-    }
-    return sendJson(res, 200, apiData.purchaseRequisitions || []);
-  }
-
-  // 10d. Quality Inspections API
-  if (pathname === '/api/quality-inspections') {
-    if (pg.isAvailable()) {
-      try {
-        const result = await pg.query('SELECT * FROM quality_inspections ORDER BY created_at DESC;');
-        return sendJson(res, 200, result.rows);
-      } catch (_) {}
-    }
-    return sendJson(res, 200, apiData.qualityInspections || []);
-  }
-
   // 10e. Suppliers Master API
-  if (pathname === '/api/suppliers') {
-    if (pg.isAvailable()) {
-      try {
-        const result = await pg.query('SELECT * FROM suppliers ORDER BY name ASC;');
-        return sendJson(res, 200, result.rows);
-      } catch (_) {}
+  if (pathname === '/api/suppliers' || pathname.startsWith('/api/suppliers/')) {
+    const query = parsedUrl.query || {};
+    const supplierIdFromPath = pathname.startsWith('/api/suppliers/') ? pathname.replace('/api/suppliers/', '') : (query.id || null);
+    if (req.method === 'GET') {
+      if (pg.isAvailable()) {
+        try {
+          const result = await pg.query('SELECT * FROM suppliers ORDER BY code ASC, name ASC;');
+          return sendJson(res, 200, result.rows);
+        } catch (_) {}
+      }
+      return sendJson(res, 200, apiData.suppliers || []);
     }
-    return sendJson(res, 200, apiData.suppliers || []);
+
+    if (req.method === 'POST') {
+      return parseBody(req, async (err, body) => {
+        if (err || !body) return sendJson(res, 400, { error: 'Invalid payload' });
+        const supId = body.id || `SUP-${Date.now().toString(36).toUpperCase()}`;
+        const supCode = body.code || supId;
+        const sup = { ...body, id: supId, code: supCode };
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              INSERT INTO suppliers (
+                id, code, name, category, contact_person, email, phone, address, city, rating, payment_terms_days, is_approved, is_active
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+              ON CONFLICT (id) DO UPDATE SET
+                code = EXCLUDED.code,
+                name = EXCLUDED.name,
+                category = EXCLUDED.category,
+                contact_person = EXCLUDED.contact_person,
+                email = EXCLUDED.email,
+                phone = EXCLUDED.phone,
+                address = EXCLUDED.address,
+                city = EXCLUDED.city,
+                rating = EXCLUDED.rating,
+                payment_terms_days = EXCLUDED.payment_terms_days,
+                is_approved = EXCLUDED.is_approved,
+                is_active = EXCLUDED.is_active;
+            `, [
+              supId, supCode, sup.name, sup.category || 'GENERAL', sup.contact || sup.contact_person || '',
+              sup.email || '', sup.phone || '', sup.address || '', sup.city || '',
+              Number(sup.rating) || 4.5, Number(sup.payment_terms || sup.payment_terms_days) || 1,
+              sup.is_approved !== false, sup.is_active !== false
+            ]);
+          } catch (e) {
+            console.warn('[API] PostgreSQL supplier insert error:', e.message);
+          }
+        }
+        apiData.suppliers = apiData.suppliers || [];
+        const idx = apiData.suppliers.findIndex(s => s.id === supId || s.code === supCode);
+        if (idx !== -1) apiData.suppliers[idx] = sup;
+        else apiData.suppliers.push(sup);
+        return sendJson(res, 201, sup);
+      });
+    }
+
+    if (req.method === 'DELETE') {
+      const idToDelete = supplierIdFromPath || query.id;
+      if (!idToDelete) return sendJson(res, 400, { error: 'Missing supplier id to delete' });
+      if (pg.isAvailable()) {
+        try {
+          await pg.query('DELETE FROM suppliers WHERE id = $1 OR code = $1;', [idToDelete]);
+        } catch (e) {
+          console.warn('[API] PostgreSQL supplier delete error:', e.message);
+        }
+      }
+      if (apiData.suppliers) {
+        apiData.suppliers = apiData.suppliers.filter(s => s.id !== idToDelete && s.code !== idToDelete);
+      }
+      return sendJson(res, 200, { success: true, deleted: idToDelete });
+    }
   }
 
   // 10fa. Organizations Master API
@@ -1223,6 +1728,14 @@ const server = http.createServer(async (req, res) => {
 
   // 10f. Warehouses & Stores Master API (Full PostgreSQL CRUD)
   if (pathname === '/api/warehouses' || pathname.startsWith('/api/warehouses/') || pathname === '/api/stores' || pathname.startsWith('/api/stores/')) {
+    await ensureWarehouseSchema();
+    const parseTxRules = (raw) => {
+      if (!raw) return {};
+      if (typeof raw === 'string') {
+        try { const parsed = JSON.parse(raw); return (parsed && typeof parsed === 'object') ? parsed : {}; } catch (_) { return {}; }
+      }
+      return (typeof raw === 'object') ? raw : {};
+    };
     const isStoresPath = pathname.startsWith('/api/stores');
     const whIdFromPath = isStoresPath
       ? (pathname.startsWith('/api/stores/') ? pathname.replace('/api/stores/', '') : null)
@@ -1238,7 +1751,11 @@ const server = http.createServer(async (req, res) => {
               let facIds = [];
               try { facIds = typeof row.facility_ids === 'string' ? JSON.parse(row.facility_ids) : (row.facility_ids || []); }
               catch (_) { facIds = row.plant_id ? [row.plant_id] : []; }
-              return sendJson(res, 200, { ...row, facility_ids: Array.isArray(facIds) ? facIds : [row.plant_id] });
+              return sendJson(res, 200, {
+                ...row,
+                facility_ids: Array.isArray(facIds) ? facIds : [row.plant_id],
+                transaction_rules: parseTxRules(row.transaction_rules)
+              });
             }
           } catch (_) {}
         }
@@ -1258,6 +1775,7 @@ const server = http.createServer(async (req, res) => {
               return {
                 ...w,
                 facility_ids: Array.isArray(facIds) ? facIds : (w.plant_id ? [w.plant_id] : []),
+                transaction_rules: parseTxRules(w.transaction_rules),
                 store_type: w.store_type || (w.warehouse_type === 'MAIN_STORE' ? 'Main Store' : 'Sub Store'),
                 status: w.status || (w.is_active !== false ? 'Active' : 'Inactive')
               };
@@ -1284,6 +1802,8 @@ const server = http.createServer(async (req, res) => {
         const storeType = newStore.store_type || (whType === 'MAIN_STORE' ? 'Main Store' : 'Sub Store');
         const parentId = whType === 'MAIN_STORE' ? null : (newStore.parent_store_id || null);
         const isActive = newStore.status !== 'Inactive' && newStore.is_active !== false;
+        const txRulesObj = parseTxRules(newStore.transaction_rules);
+        const txRulesJson = JSON.stringify(txRulesObj);
 
         const storeRecord = {
           id: id,
@@ -1302,14 +1822,15 @@ const server = http.createServer(async (req, res) => {
           status: newStore.status || 'Active',
           effective_from: newStore.effective_from || null,
           effective_to: newStore.effective_to || null,
-          is_active: isActive
+          is_active: isActive,
+          transaction_rules: txRulesObj
         };
 
         if (pg.isAvailable()) {
           try {
             const sql = `
-              INSERT INTO warehouses (id, plant_id, code, name, warehouse_type, store_type, parent_store_id, facility_ids, address, gstin, manager, contact_number, email, status, is_active, created_at, updated_at)
-              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())
+              INSERT INTO warehouses (id, plant_id, code, name, warehouse_type, store_type, parent_store_id, facility_ids, address, gstin, manager, contact_number, email, status, is_active, transaction_rules, created_at, updated_at)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, NOW(), NOW())
               ON CONFLICT (id) DO UPDATE SET
                 plant_id = EXCLUDED.plant_id,
                 code = EXCLUDED.code,
@@ -1325,6 +1846,7 @@ const server = http.createServer(async (req, res) => {
                 email = EXCLUDED.email,
                 status = EXCLUDED.status,
                 is_active = EXCLUDED.is_active,
+                transaction_rules = EXCLUDED.transaction_rules,
                 updated_at = NOW()
               RETURNING *;
             `;
@@ -1332,13 +1854,13 @@ const server = http.createServer(async (req, res) => {
               id, plantId, code, newStore.name, whType, storeType, parentId, facilityIds,
               storeRecord.address, storeRecord.gstin, storeRecord.manager,
               storeRecord.contact_number, storeRecord.email,
-              storeRecord.status, storeRecord.is_active
+              storeRecord.status, storeRecord.is_active, txRulesJson
             ]);
             apiData.warehouses = apiData.warehouses || [];
             const exIdx = apiData.warehouses.findIndex(w => w.id === id);
             if (exIdx !== -1) apiData.warehouses[exIdx] = storeRecord;
             else apiData.warehouses.push(storeRecord);
-            return sendJson(res, 201, { ...result.rows[0], facility_ids: facilityIdsArr });
+            return sendJson(res, 201, { ...result.rows[0], facility_ids: facilityIdsArr, transaction_rules: txRulesObj });
           } catch (dbErr) {
             console.warn('Postgres insert warehouse error:', dbErr.message);
           }
@@ -1360,6 +1882,7 @@ const server = http.createServer(async (req, res) => {
         if (pg.isAvailable()) {
           try {
             const facilityIds = updates.facility_ids ? JSON.stringify(updates.facility_ids) : null;
+            const txRulesJson = updates.transaction_rules !== undefined ? JSON.stringify(parseTxRules(updates.transaction_rules)) : null;
             const sql = `
               UPDATE warehouses SET
                 name = COALESCE($2, name),
@@ -1376,6 +1899,7 @@ const server = http.createServer(async (req, res) => {
                 email = COALESCE($13, email),
                 status = COALESCE($14, status),
                 is_active = COALESCE($15, is_active),
+                transaction_rules = COALESCE($16::jsonb, transaction_rules),
                 updated_at = NOW()
               WHERE id = $1 OR code = $1
               RETURNING *;
@@ -1388,13 +1912,14 @@ const server = http.createServer(async (req, res) => {
               updates.address || null, updates.gstin || null,
               updates.manager || updates.manager_name || null, updates.contact_number || null,
               updates.email || null, updates.status || null,
-              updates.is_active !== undefined ? updates.is_active : (updates.status ? updates.status !== 'Inactive' : null)
+              updates.is_active !== undefined ? updates.is_active : (updates.status ? updates.status !== 'Inactive' : null),
+              txRulesJson
             ]);
             if (result.rowCount > 0) {
-              const updatedRow = result.rows[0];
+              const updatedRow = { ...result.rows[0], transaction_rules: parseTxRules(result.rows[0].transaction_rules) };
               apiData.warehouses = apiData.warehouses || [];
               const idx = apiData.warehouses.findIndex(w => w.id === targetId || w.code === targetId);
-              if (idx !== -1) apiData.warehouses[idx] = { ...apiData.warehouses[idx], ...updates };
+              if (idx !== -1) apiData.warehouses[idx] = { ...apiData.warehouses[idx], ...updates, transaction_rules: updatedRow.transaction_rules };
               return sendJson(res, 200, updatedRow);
             }
           } catch (dbErr) {
@@ -1422,6 +1947,290 @@ const server = http.createServer(async (req, res) => {
       }
       apiData.warehouses = (apiData.warehouses || []).filter(w => w.id !== whIdFromPath && w.code !== whIdFromPath);
       return sendJson(res, 200, { success: true, deleted: whIdFromPath });
+    }
+  }
+
+  // 10g. Storage Location Master / Zones API (Full PostgreSQL CRUD)
+  if (pathname === '/api/zones' || pathname.startsWith('/api/zones/') || pathname === '/api/storage-locations' || pathname.startsWith('/api/storage-locations/')) {
+    await ensureStorageHierarchyTables();
+    const idFromPath = pathname.startsWith('/api/storage-locations/')
+      ? decodeURIComponent(pathname.replace('/api/storage-locations/', ''))
+      : (pathname.startsWith('/api/zones/') ? decodeURIComponent(pathname.replace('/api/zones/', '')) : null);
+
+    if (req.method === 'GET') {
+      if (pg.isAvailable()) {
+        try {
+          if (idFromPath) {
+            const resOne = await pg.query('SELECT * FROM warehouse_zones WHERE id = $1 LIMIT 1;', [idFromPath]);
+            if (resOne.rowCount > 0) return sendJson(res, 200, formatZoneRow(resOne.rows[0]));
+            return sendJson(res, 404, { error: 'Storage location not found' });
+          }
+          const resAll = await pg.query('SELECT * FROM warehouse_zones ORDER BY created_at DESC NULLS LAST, id ASC;');
+          const rows = resAll.rows.map(formatZoneRow);
+          apiData.zones = rows;
+          return sendJson(res, 200, rows);
+        } catch (dbErr) {
+          console.warn('Postgres get zones error:', dbErr.message);
+        }
+      }
+      if (idFromPath) {
+        const z = (apiData.zones || []).find(x => x.id === idFromPath);
+        return z ? sendJson(res, 200, z) : sendJson(res, 404, { error: 'Storage location not found' });
+      }
+      return sendJson(res, 200, (apiData.zones || []).map(formatZoneRow));
+    }
+
+    if (req.method === 'POST' || req.method === 'PUT') {
+      return parseBody(req, async (err, body) => {
+        if (err || !body) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+        const id = idFromPath || body.id || `ZONE-${Date.now().toString(36).toUpperCase()}`;
+        const warehouseId = await resolveStorageWarehouseId(body.warehouse_id || body.store_id || '');
+        const existing = (apiData.zones || []).find(z => z.id === id) || {};
+        const rec = formatZoneRow({
+          id,
+          warehouse_id: warehouseId || existing.warehouse_id || '',
+          code: (body.code || existing.code || id).toUpperCase(),
+          name: body.name || existing.name || 'Storage Location',
+          location_type: body.location_type || body.zone_type || existing.location_type || 'HIGH_DENSITY_RACK',
+          zone_type: body.zone_type || body.location_type || existing.zone_type || 'STORAGE',
+          status: body.status || existing.status || 'Active',
+          created_at: body.created_at || existing.created_at || new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        });
+
+        if (pg.isAvailable()) {
+          try {
+            const sql = `
+              INSERT INTO warehouse_zones (id, warehouse_id, code, name, zone_type, location_type, status, created_at, updated_at)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::timestamp, NOW()), NOW())
+              ON CONFLICT (id) DO UPDATE SET
+                warehouse_id = COALESCE(NULLIF(EXCLUDED.warehouse_id, ''), warehouse_zones.warehouse_id),
+                code = EXCLUDED.code,
+                name = EXCLUDED.name,
+                zone_type = EXCLUDED.zone_type,
+                location_type = EXCLUDED.location_type,
+                status = EXCLUDED.status,
+                updated_at = NOW()
+              RETURNING *;
+            `;
+            const resPg = await pg.query(sql, [
+              rec.id, rec.warehouse_id, rec.code, rec.name, rec.zone_type, rec.location_type, rec.status, rec.created_at
+            ]);
+            const saved = formatZoneRow(resPg.rows[0]);
+            apiData.zones = (apiData.zones || []).filter(z => z.id !== saved.id);
+            apiData.zones.unshift(saved);
+            return sendJson(res, req.method === 'POST' ? 201 : 200, saved);
+          } catch (dbErr) {
+            console.warn('Postgres save zone error:', dbErr.message);
+          }
+        }
+
+        apiData.zones = (apiData.zones || []).filter(z => z.id !== rec.id);
+        apiData.zones.unshift(rec);
+        return sendJson(res, req.method === 'POST' ? 201 : 200, rec);
+      });
+    }
+
+    if (req.method === 'DELETE' && idFromPath) {
+      if (pg.isAvailable()) {
+        try {
+          await pg.query('DELETE FROM warehouse_zones WHERE id = $1 OR code = $1;', [idFromPath]);
+        } catch (dbErr) {
+          console.warn('Postgres delete zone error:', dbErr.message);
+        }
+      }
+      apiData.zones = (apiData.zones || []).filter(z => z.id !== idFromPath && z.code !== idFromPath);
+      return sendJson(res, 200, { success: true, deleted: idFromPath });
+    }
+  }
+
+  // 10h. Rack Master API (Full PostgreSQL CRUD)
+  if (pathname === '/api/racks' || pathname.startsWith('/api/racks/')) {
+    await ensureStorageHierarchyTables();
+    const idFromPath = pathname.startsWith('/api/racks/') ? decodeURIComponent(pathname.replace('/api/racks/', '')) : null;
+
+    if (req.method === 'GET') {
+      if (pg.isAvailable()) {
+        try {
+          if (idFromPath) {
+            const resOne = await pg.query('SELECT * FROM warehouse_racks WHERE id = $1 LIMIT 1;', [idFromPath]);
+            if (resOne.rowCount > 0) return sendJson(res, 200, formatRackRow(resOne.rows[0]));
+            return sendJson(res, 404, { error: 'Rack not found' });
+          }
+          const resAll = await pg.query('SELECT * FROM warehouse_racks ORDER BY created_at DESC NULLS LAST, id ASC;');
+          const rows = resAll.rows.map(formatRackRow);
+          apiData.racks = rows;
+          return sendJson(res, 200, rows);
+        } catch (dbErr) {
+          console.warn('Postgres get racks error:', dbErr.message);
+        }
+      }
+      if (idFromPath) {
+        const r = (apiData.racks || []).find(x => x.id === idFromPath);
+        return r ? sendJson(res, 200, formatRackRow(r)) : sendJson(res, 404, { error: 'Rack not found' });
+      }
+      return sendJson(res, 200, (apiData.racks || []).map(formatRackRow));
+    }
+
+    if (req.method === 'POST' || req.method === 'PUT') {
+      return parseBody(req, async (err, body) => {
+        if (err || !body) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+        const id = idFromPath || body.id || `RCK-${Date.now().toString(36).toUpperCase()}`;
+        const existing = (apiData.racks || []).find(r => r.id === id) || {};
+        const warehouseId = await resolveStorageWarehouseId(body.warehouse_id || existing.warehouse_id || '');
+        const rec = formatRackRow({
+          id,
+          warehouse_id: warehouseId || existing.warehouse_id || '',
+          storage_location_id: body.storage_location_id !== undefined ? body.storage_location_id : (existing.storage_location_id || ''),
+          code: (body.code || existing.code || id).toUpperCase(),
+          name: body.name || existing.name || 'Rack',
+          rack_type: body.rack_type || existing.rack_type || 'Selective Pallet',
+          max_weight_capacity_kg: body.max_weight_capacity_kg !== undefined ? Number(body.max_weight_capacity_kg) : (existing.max_weight_capacity_kg || 3000),
+          total_shelves: body.total_shelves !== undefined ? parseInt(body.total_shelves, 10) : (existing.total_shelves || 2),
+          status: body.status || existing.status || 'Active',
+          created_at: body.created_at || existing.created_at || new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        });
+
+        if (pg.isAvailable()) {
+          try {
+            const sql = `
+              INSERT INTO warehouse_racks (id, warehouse_id, storage_location_id, code, name, rack_type, max_weight_capacity_kg, total_shelves, status, created_at, updated_at)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10::timestamp, NOW()), NOW())
+              ON CONFLICT (id) DO UPDATE SET
+                warehouse_id = COALESCE(NULLIF(EXCLUDED.warehouse_id, ''), warehouse_racks.warehouse_id),
+                storage_location_id = COALESCE(EXCLUDED.storage_location_id, warehouse_racks.storage_location_id),
+                code = EXCLUDED.code,
+                name = EXCLUDED.name,
+                rack_type = EXCLUDED.rack_type,
+                max_weight_capacity_kg = EXCLUDED.max_weight_capacity_kg,
+                total_shelves = EXCLUDED.total_shelves,
+                status = EXCLUDED.status,
+                updated_at = NOW()
+              RETURNING *;
+            `;
+            const resPg = await pg.query(sql, [
+              rec.id, rec.warehouse_id, rec.storage_location_id, rec.code, rec.name,
+              rec.rack_type, rec.max_weight_capacity_kg, rec.total_shelves, rec.status, rec.created_at
+            ]);
+            const saved = formatRackRow(resPg.rows[0]);
+            apiData.racks = (apiData.racks || []).filter(r => r.id !== saved.id);
+            apiData.racks.unshift(saved);
+            return sendJson(res, req.method === 'POST' ? 201 : 200, saved);
+          } catch (dbErr) {
+            console.warn('Postgres save rack error:', dbErr.message);
+          }
+        }
+
+        apiData.racks = (apiData.racks || []).filter(r => r.id !== rec.id);
+        apiData.racks.unshift(rec);
+        return sendJson(res, req.method === 'POST' ? 201 : 200, rec);
+      });
+    }
+
+    if (req.method === 'DELETE' && idFromPath) {
+      if (pg.isAvailable()) {
+        try {
+          await pg.query('DELETE FROM warehouse_racks WHERE id = $1 OR code = $1;', [idFromPath]);
+        } catch (dbErr) {
+          console.warn('Postgres delete rack error:', dbErr.message);
+        }
+      }
+      apiData.racks = (apiData.racks || []).filter(r => r.id !== idFromPath && r.code !== idFromPath);
+      return sendJson(res, 200, { success: true, deleted: idFromPath });
+    }
+  }
+
+  // 10i. Shelf Master API (Full PostgreSQL CRUD)
+  if (pathname === '/api/shelves' || pathname.startsWith('/api/shelves/')) {
+    await ensureStorageHierarchyTables();
+    const idFromPath = pathname.startsWith('/api/shelves/') ? decodeURIComponent(pathname.replace('/api/shelves/', '')) : null;
+
+    if (req.method === 'GET') {
+      if (pg.isAvailable()) {
+        try {
+          if (idFromPath) {
+            const resOne = await pg.query('SELECT * FROM warehouse_shelves WHERE id = $1 LIMIT 1;', [idFromPath]);
+            if (resOne.rowCount > 0) return sendJson(res, 200, formatShelfRow(resOne.rows[0]));
+            return sendJson(res, 404, { error: 'Shelf not found' });
+          }
+          const resAll = await pg.query('SELECT * FROM warehouse_shelves ORDER BY created_at DESC NULLS LAST, id ASC;');
+          const rows = resAll.rows.map(formatShelfRow);
+          apiData.shelves = rows;
+          return sendJson(res, 200, rows);
+        } catch (dbErr) {
+          console.warn('Postgres get shelves error:', dbErr.message);
+        }
+      }
+      if (idFromPath) {
+        const s = (apiData.shelves || []).find(x => x.id === idFromPath);
+        return s ? sendJson(res, 200, formatShelfRow(s)) : sendJson(res, 404, { error: 'Shelf not found' });
+      }
+      return sendJson(res, 200, (apiData.shelves || []).map(formatShelfRow));
+    }
+
+    if (req.method === 'POST' || req.method === 'PUT') {
+      return parseBody(req, async (err, body) => {
+        if (err || !body) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+        const id = idFromPath || body.id || `SHF-${Date.now().toString(36).toUpperCase()}`;
+        const existing = (apiData.shelves || []).find(s => s.id === id) || {};
+        const warehouseId = await resolveStorageWarehouseId(body.warehouse_id || existing.warehouse_id || '');
+        const rec = formatShelfRow({
+          id,
+          rack_id: body.rack_id !== undefined ? body.rack_id : (existing.rack_id || ''),
+          warehouse_id: warehouseId || existing.warehouse_id || '',
+          code: (body.code || existing.code || id).toUpperCase(),
+          level_number: body.level_number !== undefined ? parseInt(body.level_number, 10) : (existing.level_number || 1),
+          weight_limit_kg: body.weight_limit_kg !== undefined ? Number(body.weight_limit_kg) : (existing.weight_limit_kg || 1500),
+          status: body.status || existing.status || 'Active',
+          created_at: body.created_at || existing.created_at || new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        });
+
+        if (pg.isAvailable()) {
+          try {
+            const sql = `
+              INSERT INTO warehouse_shelves (id, rack_id, warehouse_id, code, level_number, weight_limit_kg, status, created_at, updated_at)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::timestamp, NOW()), NOW())
+              ON CONFLICT (id) DO UPDATE SET
+                rack_id = COALESCE(NULLIF(EXCLUDED.rack_id, ''), warehouse_shelves.rack_id),
+                warehouse_id = COALESCE(NULLIF(EXCLUDED.warehouse_id, ''), warehouse_shelves.warehouse_id),
+                code = EXCLUDED.code,
+                level_number = EXCLUDED.level_number,
+                weight_limit_kg = EXCLUDED.weight_limit_kg,
+                status = EXCLUDED.status,
+                updated_at = NOW()
+              RETURNING *;
+            `;
+            const resPg = await pg.query(sql, [
+              rec.id, rec.rack_id, rec.warehouse_id, rec.code,
+              rec.level_number, rec.weight_limit_kg, rec.status, rec.created_at
+            ]);
+            const saved = formatShelfRow(resPg.rows[0]);
+            apiData.shelves = (apiData.shelves || []).filter(s => s.id !== saved.id);
+            apiData.shelves.unshift(saved);
+            return sendJson(res, req.method === 'POST' ? 201 : 200, saved);
+          } catch (dbErr) {
+            console.warn('Postgres save shelf error:', dbErr.message);
+          }
+        }
+
+        apiData.shelves = (apiData.shelves || []).filter(s => s.id !== rec.id);
+        apiData.shelves.unshift(rec);
+        return sendJson(res, req.method === 'POST' ? 201 : 200, rec);
+      });
+    }
+
+    if (req.method === 'DELETE' && idFromPath) {
+      if (pg.isAvailable()) {
+        try {
+          await pg.query('DELETE FROM warehouse_shelves WHERE id = $1 OR code = $1;', [idFromPath]);
+        } catch (dbErr) {
+          console.warn('Postgres delete shelf error:', dbErr.message);
+        }
+      }
+      apiData.shelves = (apiData.shelves || []).filter(s => s.id !== idFromPath && s.code !== idFromPath);
+      return sendJson(res, 200, { success: true, deleted: idFromPath });
     }
   }
 
@@ -1498,6 +2307,7 @@ const server = http.createServer(async (req, res) => {
           gstin: newPlant.gstin || '',
           contact_person: newPlant.contact_person || '',
           mobile_number: newPlant.mobile_number || '',
+          email: (newPlant.email || newPlant.contact_email || '').trim(),
           is_gst_applicable: isGstApp,
           gst_applicable: isGstApp,
           is_active: newPlant.is_active !== undefined ? !!newPlant.is_active : true,
@@ -1530,6 +2340,7 @@ const server = http.createServer(async (req, res) => {
                   is_gst_applicable = COALESCE($17, is_gst_applicable),
                   gst_applicable = COALESCE($18, gst_applicable),
                   is_active = COALESCE($19, is_active),
+                  email = COALESCE($20, email),
                   updated_at = NOW()
                 WHERE id = $1
                 RETURNING *;
@@ -1541,12 +2352,13 @@ const server = http.createServer(async (req, res) => {
                 plantRecord.address, plantRecord.city, plantRecord.state,
                 plantRecord.country, plantRecord.pincode, plantRecord.gstin,
                 plantRecord.contact_person, plantRecord.mobile_number,
-                plantRecord.is_gst_applicable, plantRecord.gst_applicable, plantRecord.is_active
+                plantRecord.is_gst_applicable, plantRecord.gst_applicable, plantRecord.is_active,
+                plantRecord.email
               ]);
             } else {
               const insertSql = `
-                INSERT INTO facilities (id, company_id, organization_id, code, facility_code, branch_code, name, facility_type, plant_type, address, city, state, country, pincode, gstin, contact_person, mobile_number, is_gst_applicable, gst_applicable, is_active, created_at, updated_at)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW(), NOW())
+                INSERT INTO facilities (id, company_id, organization_id, code, facility_code, branch_code, name, facility_type, plant_type, address, city, state, country, pincode, gstin, contact_person, mobile_number, is_gst_applicable, gst_applicable, is_active, email, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, NOW(), NOW())
                 RETURNING *;
               `;
               result = await pg.query(insertSql, [
@@ -1556,7 +2368,8 @@ const server = http.createServer(async (req, res) => {
                 plantRecord.address, plantRecord.city, plantRecord.state,
                 plantRecord.country, plantRecord.pincode, plantRecord.gstin,
                 plantRecord.contact_person, plantRecord.mobile_number,
-                plantRecord.is_gst_applicable, plantRecord.gst_applicable, plantRecord.is_active
+                plantRecord.is_gst_applicable, plantRecord.gst_applicable, plantRecord.is_active,
+                plantRecord.email
               ]);
             }
             apiData.plants = apiData.plants || [];
@@ -1616,10 +2429,12 @@ const server = http.createServer(async (req, res) => {
                 gstin = COALESCE($15, gstin),
                 is_gst_applicable = COALESCE($16, is_gst_applicable),
                 gst_applicable = COALESCE($17, gst_applicable),
+                email = COALESCE($18, email),
                 updated_at = NOW()
               WHERE id = $1
               RETURNING *;
             `;
+            const rawEmailUpdate = updates.email !== undefined ? updates.email : updates.contact_email;
             const result = await pg.query(sql, [
               targetId,
               updates.code || null,
@@ -1637,7 +2452,8 @@ const server = http.createServer(async (req, res) => {
               updates.pincode || null,
               updates.gstin || null,
               isGstVal !== null ? isGstVal : null,
-              isGstVal !== null ? isGstVal : null
+              isGstVal !== null ? isGstVal : null,
+              rawEmailUpdate !== undefined ? String(rawEmailUpdate || '').trim() : null
             ]);
             if (result.rowCount > 0) {
               const updatedRow = result.rows[0];
@@ -1761,10 +2577,7 @@ const server = http.createServer(async (req, res) => {
             FROM users;
           `),
           pg.query('SELECT count(*) as count FROM roles;'),
-          pg.query("SELECT count(*) as count FROM user_sessions WHERE status = 'ACTIVE';"),
-          pg.query("SELECT count(*) as count FROM approval_delegations WHERE status = 'ACTIVE';"),
-          pg.query("SELECT count(*) as count FROM access_requests WHERE status LIKE 'PENDING%';"),
-          pg.query('SELECT count(*) as count FROM sod_rules;')
+          pg.query("SELECT count(*) as count FROM user_sessions WHERE status = 'ACTIVE';")
         ]);
 
         const u = uRes.rows[0];
@@ -1780,9 +2593,6 @@ const server = http.createServer(async (req, res) => {
           },
           rolesCount: parseInt(rRes.rows[0].count, 10),
           activeSessions: parseInt(sRes.rows[0].count, 10),
-          activeDelegations: parseInt(dRes.rows[0].count, 10),
-          pendingRequests: parseInt(reqRes.rows[0].count, 10),
-          sodRulesCount: parseInt(sodRes.rows[0].count, 10),
           dataSource: 'POSTGRESQL'
         });
       } catch (e) {
@@ -1794,9 +2604,6 @@ const server = http.createServer(async (req, res) => {
     const users = apiData.users || [];
     const roles = apiData.roles || [];
     const sessions = (apiData.user_sessions || []).filter(s => s.status === 'ACTIVE');
-    const delegations = (apiData.approval_delegations || []).filter(d => d.status === 'ACTIVE');
-    const pendingRequests = (apiData.access_requests || []).filter(r => r.status.startsWith('PENDING'));
-    const sodRules = apiData.sod_rules || [];
 
     return sendJson(res, 200, {
       userSummary: {
@@ -1810,9 +2617,6 @@ const server = http.createServer(async (req, res) => {
       },
       rolesCount: roles.length,
       activeSessions: sessions.length,
-      activeDelegations: delegations.length,
-      pendingRequests: pendingRequests.length,
-      sodRulesCount: sodRules.length,
       dataSource: 'IN_MEMORY_FALLBACK'
     });
   }
@@ -2240,8 +3044,2342 @@ const server = http.createServer(async (req, res) => {
     // DELETE /api/document-print-configurations/:id
     if (req.method === 'DELETE') {
       apiData.document_print_configurations = apiData.document_print_configurations.filter(c => c.id !== configId);
+      if (pg.isAvailable()) {
+        try {
+          await pg.query('DELETE FROM document_print_template_versions WHERE configuration_id = $1;', [configId]);
+          await pg.query('DELETE FROM document_print_configurations WHERE id = $1;', [configId]);
+        } catch (err) {
+          console.warn('[DocPrintConfig] PostgreSQL delete warning:', err.message);
+        }
+      }
       return sendJson(res, 200, { success: true, deletedId: configId });
     }
+  }
+
+  // ============================================================================
+  // VEHICLE HANDOVER APPROVALS & RECOVERY APIS (BRD Compliant)
+  // ============================================================================
+  apiData.vehicle_handover_approvals = apiData.vehicle_handover_approvals || [];
+  apiData.vehicle_handover_recoveries = apiData.vehicle_handover_recoveries || [];
+
+  if (pathname === '/api/handover-approvals' || pathname.startsWith('/api/handover-approvals/')) {
+    const approvalId = pathname.startsWith('/api/handover-approvals/')
+      ? pathname.replace('/api/handover-approvals/', '').split('/')[0]
+      : null;
+    const subAction = pathname.includes('/approve') ? 'approve' : (pathname.includes('/reject') ? 'reject' : (pathname.includes('/cancel') ? 'cancel' : null));
+
+    // GET /api/handover-approvals
+    if (req.method === 'GET') {
+      if (pg.isAvailable()) {
+        try {
+          const resDb = await pg.query('SELECT * FROM vehicle_handover_approvals ORDER BY created_at DESC');
+          return sendJson(res, 200, resDb.rows || []);
+        } catch (e) {
+          console.warn('[API] Handover approvals DB query fallback:', e.message);
+        }
+      }
+      return sendJson(res, 200, apiData.vehicle_handover_approvals);
+    }
+
+    // POST /api/handover-approvals
+    if (req.method === 'POST' && !subAction) {
+      return parseBody(req, async (err, body) => {
+        if (!body || !body.job_card_no || !body.outstanding_amount || !body.promised_payment_date) {
+          return sendJson(res, 400, { error: 'Job Card, Outstanding Amount and Promised Payment Date are mandatory.' });
+        }
+
+        const id = body.id || `HA-${Date.now().toString(36).toUpperCase()}`;
+        const count = apiData.vehicle_handover_approvals.length + 1;
+        const approvalNo = body.approval_no || `HA/${new Date().getFullYear()}/${String(count).padStart(5, '0')}`;
+        const validUntil = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+
+        const record = {
+          id,
+          approval_no: approvalNo,
+          plant_id: body.plant_id || 'PLANT-01',
+          job_card_id: body.job_card_id || body.job_card_no,
+          job_card_no: body.job_card_no,
+          invoice_no: body.invoice_no || '--',
+          bill_revision_no: body.bill_revision_no || '0',
+          vehicle_reg_no: (body.vehicle_reg_no || '').toUpperCase(),
+          customer_id: body.customer_id || '',
+          customer_name: body.customer_name || 'Customer',
+          customer_mobile: body.customer_mobile || '',
+          total_amount: Number(body.total_amount) || 0,
+          paid_amount: Number(body.paid_amount) || 0,
+          outstanding_amount: Number(body.outstanding_amount) || 0,
+          parts_amount: Number(body.parts_amount) || 0,
+          labor_amount: Number(body.labor_amount) || 0,
+          stock_reconciled: body.stock_reconciled !== false,
+          stock_reconciliation_note: body.stock_reconciliation_note || 'Issued parts match invoiced quantities',
+          old_parts_action: body.old_parts_action || 'RETURNED_TO_CUSTOMER',
+          warranty_claim_portion: Number(body.warranty_claim_portion) || 0,
+          promised_payment_date: body.promised_payment_date,
+          customer_commitment: body.customer_commitment || '',
+          reason: body.reason || 'Pending Balance Authorized',
+          reason_notes: body.reason_notes || '',
+          requested_by: body.requested_by || 'Service Staff',
+          requested_at: new Date().toISOString(),
+          status: 'PENDING_APPROVAL',
+          valid_until: validUntil,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        };
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              INSERT INTO vehicle_handover_approvals (
+                id, approval_no, plant_id, job_card_id, job_card_no, invoice_no, bill_revision_no,
+                vehicle_reg_no, customer_id, customer_name, customer_mobile, total_amount, paid_amount,
+                outstanding_amount, parts_amount, labor_amount, stock_reconciled, stock_reconciliation_note,
+                old_parts_action, warranty_claim_portion, promised_payment_date, customer_commitment,
+                reason, reason_notes, requested_by, status, valid_until
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
+            `, [
+              record.id, record.approval_no, record.plant_id, record.job_card_id, record.job_card_no, record.invoice_no, record.bill_revision_no,
+              record.vehicle_reg_no, record.customer_id, record.customer_name, record.customer_mobile, record.total_amount, record.paid_amount,
+              record.outstanding_amount, record.parts_amount, record.labor_amount, record.stock_reconciled, record.stock_reconciliation_note,
+              record.old_parts_action, record.warranty_claim_portion, record.promised_payment_date, record.customer_commitment,
+              record.reason, record.reason_notes, record.requested_by, record.status, record.valid_until
+            ]);
+          } catch (e) {
+            console.warn('[API] Handover approval DB insert error:', e.message);
+          }
+        }
+
+        apiData.vehicle_handover_approvals.unshift(record);
+        return sendJson(res, 201, record);
+      });
+    }
+
+    // POST/PUT /api/handover-approvals/:id/approve
+    if (subAction === 'approve') {
+      return parseBody(req, async (err, body) => {
+        const approver = body.approved_by || 'Workshop Manager';
+        const remarks = body.approval_remarks || 'Handover approved per authorized exception';
+        const allowSelfApprove = !!body.allow_self_approve;
+
+        let rec = apiData.vehicle_handover_approvals.find(a => a.id === approvalId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM vehicle_handover_approvals WHERE id = $1', [approvalId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+
+        if (!rec) return sendJson(res, 404, { error: 'Handover approval request not found.' });
+
+        // Segregation of Duties validation
+        if (rec.requested_by && rec.requested_by.toLowerCase().trim() === approver.toLowerCase().trim() && !allowSelfApprove) {
+          return sendJson(res, 403, { error: 'Segregation of duties: The requester cannot approve their own handover request.' });
+        }
+
+        rec.status = 'APPROVED';
+        rec.approved_by = approver;
+        rec.approved_at = new Date().toISOString();
+        rec.approval_remarks = remarks;
+        rec.updated_at = new Date().toISOString();
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE vehicle_handover_approvals 
+              SET status = 'APPROVED', approved_by = $1, approved_at = NOW(), approval_remarks = $2, updated_at = NOW()
+              WHERE id = $3
+            `, [approver, remarks, approvalId]);
+          } catch (e) {
+            console.warn('[API] Error updating approval in PG:', e.message);
+          }
+        }
+
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST /api/handover-recoveries/:id/write-off
+    if (req.method === 'POST' && isWriteOff) {
+      return parseBody(req, async (err, body) => {
+        let rec = apiData.vehicle_handover_recoveries.find(r => r.id === recoveryId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM vehicle_handover_recoveries WHERE id = $1', [recoveryId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) return sendJson(res, 404, { error: 'Recovery record not found.' });
+
+        const woAmount = Math.min(Number(rec.current_balance) || 0, Math.max(0, Number(body && body.amount) || 0));
+        const reason = (body && body.reason ? String(body.reason) : 'Bad Debt / Write-Off').trim();
+        const approvedBy = (body && body.approved_by) || 'Owner';
+        const nowIso = new Date().toISOString();
+
+        rec.write_off_amount = (Number(rec.write_off_amount) || 0) + woAmount;
+        rec.current_balance = Math.max(0, Math.round(((Number(rec.current_balance) || 0) - woAmount) * 100) / 100);
+        rec.recovery_status = rec.current_balance <= 0.01 ? 'WRITTEN_OFF' : 'PARTIALLY_RECOVERED';
+        if (rec.recovery_status === 'WRITTEN_OFF') rec.aging_bucket = 'Written Off';
+        rec.write_off_reason = reason;
+        rec.written_off_by = approvedBy;
+        rec.written_off_at = nowIso;
+        rec.followup_notes = (rec.followup_notes ? rec.followup_notes + '\n' : '') + `[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`;
+        rec.updated_at = nowIso;
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE vehicle_handover_recoveries
+              SET current_balance = GREATEST(0, current_balance - $1),
+                  recovery_status = CASE WHEN current_balance - $1 <= 0.01 THEN 'WRITTEN_OFF' ELSE recovery_status END,
+                  aging_bucket = CASE WHEN current_balance - $1 <= 0.01 THEN 'Written Off' ELSE aging_bucket END,
+                  followup_notes = COALESCE(followup_notes, '') || $2,
+                  updated_at = NOW()
+              WHERE id = $3
+            `, [woAmount, `\n[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`, recoveryId]);
+          } catch (_) {}
+        }
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST/PUT /api/handover-approvals/:id/reject
+    if (subAction === 'reject') {
+      return parseBody(req, async (err, body) => {
+        const rejector = body.rejected_by || 'Workshop Manager';
+        const remarks = body.rejection_remarks || 'Handover rejected due to unsettled balance policy';
+
+        let rec = apiData.vehicle_handover_approvals.find(a => a.id === approvalId);
+        if (rec) {
+          rec.status = 'REJECTED';
+          rec.approved_by = rejector;
+          rec.approved_at = new Date().toISOString();
+          rec.rejection_remarks = remarks;
+          rec.updated_at = new Date().toISOString();
+        }
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE vehicle_handover_approvals 
+              SET status = 'REJECTED', approved_by = $1, approved_at = NOW(), rejection_remarks = $2, updated_at = NOW()
+              WHERE id = $3
+            `, [rejector, remarks, approvalId]);
+          } catch (_) {}
+        }
+
+        return sendJson(res, 200, rec || { success: true, status: 'REJECTED' });
+      });
+    }
+  }
+
+  // GET /api/handover-recoveries
+  if (pathname === '/api/handover-recoveries' || pathname.startsWith('/api/handover-recoveries/')) {
+    const recoveryId = pathname.startsWith('/api/handover-recoveries/')
+      ? pathname.replace('/api/handover-recoveries/', '').split('/')[0]
+      : null;
+    const isSettle = pathname.includes('/settle');
+    const isFollowup = pathname.includes('/followup');
+    const isWriteOff = pathname.includes('/write-off');
+
+    if (req.method === 'GET') {
+      if (pg.isAvailable()) {
+        try {
+          const resDb = await pg.query('SELECT * FROM vehicle_handover_recoveries ORDER BY delivery_date DESC');
+          return sendJson(res, 200, resDb.rows || []);
+        } catch (_) {}
+      }
+      return sendJson(res, 200, apiData.vehicle_handover_recoveries);
+    }
+
+    // POST /api/handover-recoveries (Create post-delivery recovery record)
+    if (req.method === 'POST' && !isSettle && !isFollowup && !isWriteOff) {
+      return parseBody(req, async (err, body) => {
+        if (!body || !body.gate_pass_no || !body.customer_name) {
+          return sendJson(res, 400, { error: 'Gate Pass No and Customer Name are required.' });
+        }
+
+        const id = body.id || `REC-${Date.now().toString(36).toUpperCase()}`;
+        const record = {
+          id,
+          approval_id: body.approval_id || null,
+          approval_no: body.approval_no || '--',
+          gate_pass_no: body.gate_pass_no,
+          plant_id: body.plant_id || 'PLANT-01',
+          job_card_id: body.job_card_id || '',
+          job_card_no: body.job_card_no || '',
+          invoice_no: body.invoice_no || '',
+          customer_name: body.customer_name,
+          customer_mobile: body.customer_mobile || '',
+          vehicle_reg_no: body.vehicle_reg_no || '',
+          total_invoice_amount: Number(body.total_invoice_amount) || 0,
+          initial_outstanding: Number(body.initial_outstanding) || 0,
+          current_balance: Number(body.current_balance !== undefined ? body.current_balance : body.initial_outstanding) || 0,
+          amount_recovered: Number(body.amount_recovered) || 0,
+          parts_amount: Number(body.parts_amount) || 0,
+          labor_amount: Number(body.labor_amount) || 0,
+          promised_payment_date: body.promised_payment_date,
+          aging_bucket: body.aging_bucket || '0-7 Days',
+          days_overdue: Number(body.days_overdue) || 0,
+          recovery_status: body.recovery_status || 'PENDING',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        };
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              INSERT INTO vehicle_handover_recoveries (
+                id, approval_id, approval_no, gate_pass_no, plant_id, job_card_id, job_card_no,
+                invoice_no, customer_name, customer_mobile, vehicle_reg_no, total_invoice_amount,
+                initial_outstanding, current_balance, amount_recovered, parts_amount, labor_amount,
+                promised_payment_date, aging_bucket, days_overdue, recovery_status
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+              ON CONFLICT (id) DO UPDATE SET
+                current_balance = EXCLUDED.current_balance,
+                amount_recovered = EXCLUDED.amount_recovered,
+                recovery_status = EXCLUDED.recovery_status,
+                updated_at = NOW()
+            `, [
+              record.id, record.approval_id, record.approval_no, record.gate_pass_no, record.plant_id,
+              record.job_card_id, record.job_card_no, record.invoice_no, record.customer_name,
+              record.customer_mobile, record.vehicle_reg_no, record.total_invoice_amount,
+              record.initial_outstanding, record.current_balance, record.amount_recovered,
+              record.parts_amount, record.labor_amount, record.promised_payment_date,
+              record.aging_bucket, record.days_overdue, record.recovery_status
+            ]);
+          } catch (e) {
+            console.warn('[API] Handover recovery DB insert error:', e.message);
+          }
+        }
+
+        apiData.vehicle_handover_recoveries.unshift(record);
+        return sendJson(res, 201, record);
+      });
+    }
+
+    // POST /api/handover-recoveries/:id/settle
+    if (req.method === 'POST' && isSettle) {
+      return parseBody(req, async (err, body) => {
+        const paymentAmount = Number(body.amount) || 0;
+        const paymentMode = body.payment_mode || 'Cash';
+        const paymentRef = body.payment_ref || `REC-${Date.now()}`;
+
+        let rec = apiData.vehicle_handover_recoveries.find(r => r.id === recoveryId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM vehicle_handover_recoveries WHERE id = $1', [recoveryId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+
+        if (!rec) return sendJson(res, 404, { error: 'Recovery record not found.' });
+
+        rec.amount_recovered = (Number(rec.amount_recovered) || 0) + paymentAmount;
+        rec.current_balance = Math.max(0, (Number(rec.current_balance) || 0) - paymentAmount);
+        rec.recovery_status = rec.current_balance <= 0.01 ? 'SETTLED' : 'PARTIALLY_RECOVERED';
+        rec.last_payment_date = new Date().toISOString();
+        rec.last_payment_ref = `${paymentMode}: ${paymentRef}`;
+        rec.updated_at = new Date().toISOString();
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE vehicle_handover_recoveries 
+              SET amount_recovered = amount_recovered + $1,
+                  current_balance = GREATEST(0, current_balance - $1),
+                  recovery_status = CASE WHEN current_balance - $1 <= 0.01 THEN 'SETTLED' ELSE 'PARTIALLY_RECOVERED' END,
+                  last_payment_date = NOW(),
+                  last_payment_ref = $2,
+                  updated_at = NOW()
+              WHERE id = $3
+            `, [paymentAmount, rec.last_payment_ref, recoveryId]);
+          } catch (_) {}
+        }
+
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST /api/handover-recoveries/:id/followup
+    if (req.method === 'POST' && isFollowup) {
+      return parseBody(req, async (err, body) => {
+        let rec = apiData.vehicle_handover_recoveries.find(r => r.id === recoveryId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM vehicle_handover_recoveries WHERE id = $1', [recoveryId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) return sendJson(res, 404, { error: 'Recovery record not found.' });
+
+        const mode = (body && body.mode) || 'Phone Call';
+        const remarks = (body && body.remarks ? String(body.remarks) : '').trim();
+        const promisedDate = (body && body.promised_payment_date) || rec.promised_payment_date;
+        const by = (body && body.by) || 'Staff';
+        const nowIso = new Date().toISOString();
+        const noteEntry = `[${nowIso.split('T')[0]} | ${mode} | ${by}] ${remarks}${promisedDate ? ` (Promised: ${promisedDate})` : ''}`;
+
+        rec.followup_logs = Array.isArray(rec.followup_logs) ? rec.followup_logs : [];
+        rec.followup_logs.unshift({ date: nowIso, mode, promised_date: promisedDate, remarks, by });
+        rec.followup_notes = rec.followup_notes ? `${noteEntry}\n${rec.followup_notes}` : noteEntry;
+        rec.last_followup_date = nowIso;
+        if (promisedDate) rec.promised_payment_date = promisedDate;
+        rec.updated_at = nowIso;
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE vehicle_handover_recoveries
+              SET followup_notes = $1,
+                  promised_payment_date = COALESCE($2, promised_payment_date),
+                  updated_at = NOW()
+              WHERE id = $3
+            `, [rec.followup_notes, promisedDate || null, recoveryId]);
+          } catch (_) {}
+        }
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST /api/handover-recoveries/:id/write-off
+    if (req.method === 'POST' && isWriteOff) {
+      return parseBody(req, async (err, body) => {
+        let rec = apiData.vehicle_handover_recoveries.find(r => r.id === recoveryId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM vehicle_handover_recoveries WHERE id = $1', [recoveryId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) return sendJson(res, 404, { error: 'Recovery record not found.' });
+
+        const woAmount = Math.min(Number(rec.current_balance) || 0, Math.max(0, Number(body && body.amount) || 0));
+        const reason = (body && body.reason ? String(body.reason) : 'Bad Debt / Write-Off').trim();
+        const approvedBy = (body && body.approved_by) || 'Owner';
+        const nowIso = new Date().toISOString();
+
+        rec.write_off_amount = (Number(rec.write_off_amount) || 0) + woAmount;
+        rec.current_balance = Math.max(0, Math.round(((Number(rec.current_balance) || 0) - woAmount) * 100) / 100);
+        rec.recovery_status = rec.current_balance <= 0.01 ? 'WRITTEN_OFF' : 'PARTIALLY_RECOVERED';
+        if (rec.recovery_status === 'WRITTEN_OFF') rec.aging_bucket = 'Written Off';
+        rec.write_off_reason = reason;
+        rec.written_off_by = approvedBy;
+        rec.written_off_at = nowIso;
+        rec.followup_notes = (rec.followup_notes ? rec.followup_notes + '\n' : '') + `[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`;
+        rec.updated_at = nowIso;
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE vehicle_handover_recoveries
+              SET current_balance = GREATEST(0, current_balance - $1),
+                  recovery_status = CASE WHEN current_balance - $1 <= 0.01 THEN 'WRITTEN_OFF' ELSE recovery_status END,
+                  aging_bucket = CASE WHEN current_balance - $1 <= 0.01 THEN 'Written Off' ELSE aging_bucket END,
+                  followup_notes = COALESCE(followup_notes, '') || $2,
+                  updated_at = NOW()
+              WHERE id = $3
+            `, [woAmount, `\n[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`, recoveryId]);
+          } catch (_) {}
+        }
+        return sendJson(res, 200, rec);
+      });
+    }
+  }
+
+
+  // -----------------------------------------------------------------------------
+  // CUSTOMER OUTSTANDING WRITE-OFF MANAGEMENT APIS
+  // -----------------------------------------------------------------------------
+  apiData.write_off_reasons = apiData.write_off_reasons || [];
+  apiData.customer_write_off_requests = apiData.customer_write_off_requests || [];
+  apiData.customer_write_off_reversals = apiData.customer_write_off_reversals || [];
+  apiData.write_off_approval_limits = apiData.write_off_approval_limits || [];
+
+  // Helper: Financial Year String for voucher numbering (e.g. 2026-27)
+  const getFYString = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const startYr = month >= 4 ? year : year - 1;
+    const endYr = String(startYr + 1).slice(-2);
+    return `${startYr}-${endYr}`;
+  };
+
+  // 1. GET /api/write-off-reasons & POST /api/write-off-reasons
+  if (pathname === '/api/write-off-reasons') {
+    if (req.method === 'GET') {
+      if (pg.isAvailable()) {
+        try {
+          const resDb = await pg.query('SELECT * FROM write_off_reasons ORDER BY category ASC, reason_name ASC');
+          if (resDb.rows && resDb.rows.length > 0) {
+            apiData.write_off_reasons = resDb.rows;
+            return sendJson(res, 200, resDb.rows);
+          }
+        } catch (e) {
+          console.warn('[API] PG write_off_reasons query error:', e.message);
+        }
+      }
+      return sendJson(res, 200, apiData.write_off_reasons);
+    }
+
+    if (req.method === 'POST') {
+      return parseBody(req, async (err, body) => {
+        if (!body.reason_code || !body.reason_name) {
+          return sendJson(res, 400, { error: 'Reason code and reason name are required.' });
+        }
+        const record = {
+          reason_code: String(body.reason_code).trim().toUpperCase(),
+          reason_name: String(body.reason_name).trim(),
+          category: body.category || 'BAD_DEBT',
+          ledger_account_code: body.ledger_account_code || '5010',
+          ledger_account_name: body.ledger_account_name || '5010 - Bad Debt Expense',
+          requires_credit_note_review: Boolean(body.requires_credit_note_review),
+          is_active: body.is_active !== false,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        };
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              INSERT INTO write_off_reasons (reason_code, reason_name, category, ledger_account_code, ledger_account_name, requires_credit_note_review, is_active)
+              VALUES ($1, $2, $3, $4, $5, $6, $7)
+              ON CONFLICT (reason_code) DO UPDATE SET
+                reason_name = EXCLUDED.reason_name,
+                category = EXCLUDED.category,
+                ledger_account_code = EXCLUDED.ledger_account_code,
+                ledger_account_name = EXCLUDED.ledger_account_name,
+                requires_credit_note_review = EXCLUDED.requires_credit_note_review,
+                is_active = EXCLUDED.is_active,
+                updated_at = NOW();
+            `, [record.reason_code, record.reason_name, record.category, record.ledger_account_code, record.ledger_account_name, record.requires_credit_note_review, record.is_active]);
+          } catch (e) {
+            console.warn('[API] write_off_reasons insert error:', e.message);
+          }
+        }
+
+        const idx = apiData.write_off_reasons.findIndex(r => r.reason_code === record.reason_code);
+        if (idx !== -1) apiData.write_off_reasons[idx] = record;
+        else apiData.write_off_reasons.push(record);
+        return sendJson(res, 201, record);
+      });
+    }
+  }
+
+  // 2. GET /api/write-off-limits
+  if (pathname === '/api/write-off-limits' && req.method === 'GET') {
+    if (pg.isAvailable()) {
+      try {
+        const resDb = await pg.query('SELECT * FROM write_off_approval_limits WHERE is_active = true');
+        if (resDb.rows && resDb.rows.length > 0) {
+          apiData.write_off_approval_limits = resDb.rows;
+          return sendJson(res, 200, resDb.rows);
+        }
+      } catch (e) {
+        console.warn('[API] PG write_off_approval_limits error:', e.message);
+      }
+    }
+    return sendJson(res, 200, apiData.write_off_approval_limits);
+  }
+
+  // 3. /api/write-offs
+  if (pathname === '/api/write-offs' || pathname.startsWith('/api/write-offs/')) {
+    const parts = pathname.split('/');
+    const writeOffId = parts[3];
+    const action = parts[4]; // 'approve', 'reject', 'cancel', 'reverse'
+
+    // GET /api/write-offs
+    if (req.method === 'GET' && !writeOffId) {
+      const statusFilter = parsedUrl.searchParams.get('status');
+      const invoiceFilter = parsedUrl.searchParams.get('invoice_no');
+      const plantFilter = parsedUrl.searchParams.get('plant_id');
+
+      if (pg.isAvailable()) {
+        try {
+          let query = 'SELECT * FROM customer_write_off_requests';
+          const conds = [];
+          const params = [];
+          if (statusFilter && statusFilter !== 'ALL') {
+            params.push(statusFilter);
+            conds.push(`status = ${params.length}`);
+          }
+          if (invoiceFilter) {
+            params.push(invoiceFilter);
+            conds.push(`invoice_no = ${params.length}`);
+          }
+          if (plantFilter && plantFilter !== 'ALL') {
+            params.push(plantFilter);
+            conds.push(`plant_id = ${params.length}`);
+          }
+          if (conds.length > 0) {
+            query += ' WHERE ' + conds.join(' AND ');
+          }
+          query += ' ORDER BY requested_at DESC';
+
+          const resDb = await pg.query(query, params);
+          if (resDb.rows) {
+            apiData.customer_write_off_requests = resDb.rows;
+            return sendJson(res, 200, resDb.rows);
+          }
+        } catch (e) {
+          console.warn('[API] PG customer_write_off_requests error:', e.message);
+        }
+      }
+
+      let list = [...apiData.customer_write_off_requests];
+      if (statusFilter && statusFilter !== 'ALL') list = list.filter(r => r.status === statusFilter);
+      if (invoiceFilter) list = list.filter(r => r.invoice_no === invoiceFilter);
+      if (plantFilter && plantFilter !== 'ALL') list = list.filter(r => r.plant_id === plantFilter);
+      return sendJson(res, 200, list);
+    }
+
+    // GET /api/write-offs/:id
+    if (req.method === 'GET' && writeOffId && !action) {
+      let rec = apiData.customer_write_off_requests.find(r => r.id === writeOffId || r.voucher_no === writeOffId);
+      if (!rec && pg.isAvailable()) {
+        try {
+          const resDb = await pg.query('SELECT * FROM customer_write_off_requests WHERE id = $1 OR voucher_no = $1', [writeOffId]);
+          if (resDb.rows && resDb.rows[0]) rec = resDb.rows[0];
+        } catch (_) {}
+      }
+      if (!rec) return sendJson(res, 404, { error: 'Write-off request not found.' });
+      return sendJson(res, 200, rec);
+    }
+
+    // POST /api/write-offs (Create Request)
+    if (req.method === 'POST' && !writeOffId) {
+      return parseBody(req, async (err, body) => {
+        const reqAmount = Number(body.requested_amount) || 0;
+        if (!body.invoice_no || reqAmount <= 0) {
+          return sendJson(res, 400, { error: 'Valid invoice number and requested amount (> 0) are mandatory.' });
+        }
+        if (!body.reason_code) {
+          return sendJson(res, 400, { error: 'Write-off reason code is mandatory.' });
+        }
+        if (!body.requested_by) {
+          return sendJson(res, 400, { error: 'Requester name is mandatory.' });
+        }
+
+        // Fraud & Segregation of Duties Check 1: Payment Collector cannot request write-off
+        const paymentCollector = (body.payment_collector_user || '').trim().toLowerCase();
+        const requester = (body.requested_by || '').trim().toLowerCase();
+        if (paymentCollector && requester && paymentCollector === requester) {
+          return sendJson(res, 403, {
+            error: 'Segregation of duties: The user who collected payment on this invoice cannot request its write-off.'
+          });
+        }
+
+        const outBefore = Number(body.outstanding_before) || reqAmount;
+        if (reqAmount > outBefore + 0.01) {
+          return sendJson(res, 400, { error: `Requested write-off amount (₹${reqAmount.toFixed(2)}) exceeds eligible outstanding balance (₹${outBefore.toFixed(2)}).` });
+        }
+
+        // Tax split computation (Standard 18% GST default unless specified)
+        const taxRate = Number(body.tax_rate !== undefined ? body.tax_rate : 18);
+        const taxablePortion = Number((reqAmount / (1 + (taxRate / 100))).toFixed(2));
+        const taxPortion = Number((reqAmount - taxablePortion).toFixed(2));
+
+        const recordId = `WOREQ-${Date.now()}`;
+        const expiresAt = new Date(Date.now() + 7 * 86400000).toISOString(); // 7-day reserve expiry
+
+        const record = {
+          id: recordId,
+          voucher_no: null,
+          plant_id: body.plant_id || 'PLANT-01',
+          invoice_id: body.invoice_id || body.invoice_no,
+          invoice_no: body.invoice_no,
+          job_card_id: body.job_card_id || '',
+          job_card_no: body.job_card_no || '',
+          customer_id: body.customer_id || '',
+          customer_name: body.customer_name || 'Customer',
+          customer_mobile: body.customer_mobile || '',
+          vehicle_reg_no: body.vehicle_reg_no || '',
+
+          total_invoice_amount: Number(body.total_invoice_amount) || outBefore,
+          total_paid_amount: Number(body.total_paid_amount) || 0,
+          outstanding_before: outBefore,
+          requested_amount: reqAmount,
+          approved_amount: 0.00,
+          outstanding_after: outBefore,
+
+          parts_total: Number(body.parts_total) || 0,
+          labor_total: Number(body.labor_total) || 0,
+          estimated_parts_cost: Number(body.estimated_parts_cost) || 0,
+          gross_margin_amount: Number(body.gross_margin_amount) || 0,
+          gross_margin_percentage: Number(body.gross_margin_percentage) || 0,
+
+          taxable_portion: taxablePortion,
+          tax_portion: taxPortion,
+
+          reason_code: body.reason_code,
+          reason_name: body.reason_name || body.reason_code,
+          ledger_account_code: body.ledger_account_code || '5010',
+          remarks: body.remarks || '',
+
+          is_handover_linked: Boolean(body.is_handover_linked),
+          handover_approval_id: body.handover_approval_id || null,
+          handover_approval_no: body.handover_approval_no || null,
+          handover_recovery_id: body.handover_recovery_id || null,
+
+          status: 'PENDING_APPROVAL',
+          payment_collector_user: body.payment_collector_user || null,
+          requested_by: body.requested_by,
+          requested_at: new Date().toISOString(),
+          approved_by: null,
+          approved_at: null,
+          approval_remarks: null,
+          rejection_remarks: null,
+          posted_at: null,
+          posting_error: null,
+          expires_at: expiresAt,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        };
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              INSERT INTO customer_write_off_requests (
+                id, voucher_no, plant_id, invoice_id, invoice_no, job_card_id, job_card_no,
+                customer_id, customer_name, customer_mobile, vehicle_reg_no,
+                total_invoice_amount, total_paid_amount, outstanding_before, requested_amount,
+                approved_amount, outstanding_after, parts_total, labor_total, estimated_parts_cost,
+                gross_margin_amount, gross_margin_percentage, taxable_portion, tax_portion,
+                reason_code, reason_name, ledger_account_code, remarks,
+                is_handover_linked, handover_approval_id, handover_approval_no, handover_recovery_id,
+                status, payment_collector_user, requested_by, requested_at, expires_at
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37)
+            `, [
+              record.id, record.voucher_no, record.plant_id, record.invoice_id, record.invoice_no,
+              record.job_card_id, record.job_card_no, record.customer_id, record.customer_name,
+              record.customer_mobile, record.vehicle_reg_no, record.total_invoice_amount,
+              record.total_paid_amount, record.outstanding_before, record.requested_amount,
+              record.approved_amount, record.outstanding_after, record.parts_total, record.labor_total,
+              record.estimated_parts_cost, record.gross_margin_amount, record.gross_margin_percentage,
+              record.taxable_portion, record.tax_portion, record.reason_code, record.reason_name,
+              record.ledger_account_code, record.remarks, record.is_handover_linked,
+              record.handover_approval_id, record.handover_approval_no, record.handover_recovery_id,
+              record.status, record.payment_collector_user, record.requested_by, record.requested_at,
+              record.expires_at
+            ]);
+          } catch (e) {
+            console.warn('[API] Insert write_off_request error:', e.message);
+          }
+        }
+
+        apiData.customer_write_off_requests.unshift(record);
+        return sendJson(res, 201, record);
+      });
+    }
+
+    // POST /api/write-offs/:id/approve
+    if (req.method === 'POST' && writeOffId && action === 'approve') {
+      return parseBody(req, async (err, body) => {
+        let rec = apiData.customer_write_off_requests.find(r => r.id === writeOffId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM customer_write_off_requests WHERE id = $1', [writeOffId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) return sendJson(res, 404, { error: 'Write-off request not found.' });
+
+        if (rec.status !== 'PENDING_APPROVAL') {
+          return sendJson(res, 400, { error: `Cannot approve request in '${rec.status}' status.` });
+        }
+
+        const approverName = body.approved_by || 'Workshop Manager';
+        const requester = (rec.requested_by || '').trim().toLowerCase();
+        const approver = (approverName || '').trim().toLowerCase();
+        const canSelfApprove = Boolean(body.can_self_approve);
+
+        // Segregation of Duties Check 2: Requester cannot self-approve
+        if (!canSelfApprove && requester && approver && requester === approver) {
+          return sendJson(res, 403, {
+            error: 'Segregation of duties: The requester cannot approve their own write-off request.'
+          });
+        }
+
+        // Approved amount logic (approver can reduce amount, cannot increase)
+        const approvedAmount = Number(body.approved_amount !== undefined ? body.approved_amount : rec.requested_amount);
+        if (approvedAmount <= 0) {
+          return sendJson(res, 400, { error: 'Approved amount must be greater than zero.' });
+        }
+        if (approvedAmount > Number(rec.requested_amount) + 0.01) {
+          return sendJson(res, 400, { error: `Approved amount (₹${approvedAmount}) cannot exceed requested amount (₹${rec.requested_amount}).` });
+        }
+
+        // Generate official voucher number: WO/YYYY-YY/XXXXX
+        const fy = getFYString();
+        const voucherCount = (apiData.customer_write_off_requests.filter(w => w.voucher_no).length) + 1;
+        const voucherNo = `WO/${fy}/${String(voucherCount).padStart(5, '0')}`;
+
+        const nowIso = new Date().toISOString();
+        const outAfter = Math.max(0, (Number(rec.outstanding_before) || 0) - approvedAmount);
+
+        rec.voucher_no = voucherNo;
+        rec.approved_amount = approvedAmount;
+        rec.outstanding_after = outAfter;
+        rec.status = 'APPROVED_POSTED';
+        rec.approved_by = approverName;
+        rec.approved_at = nowIso;
+        rec.posted_at = nowIso;
+        rec.approval_remarks = body.approval_remarks || 'Approved and posted.';
+        rec.updated_at = nowIso;
+
+        // Atomic DB Update
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE customer_write_off_requests
+              SET voucher_no = $1, approved_amount = $2, outstanding_after = $3,
+                  status = 'APPROVED_POSTED', approved_by = $4, approved_at = NOW(),
+                  posted_at = NOW(), approval_remarks = $5, updated_at = NOW()
+              WHERE id = $6
+            `, [voucherNo, approvedAmount, outAfter, approverName, rec.approval_remarks, writeOffId]);
+
+            // Handover Recovery Closure Rule:
+            // If linked to vehicle handover recovery, decrement recovery balance and close if settled
+            if (rec.is_handover_linked || rec.handover_recovery_id || rec.handover_approval_id) {
+              await pg.query(`
+                UPDATE vehicle_handover_recoveries
+                SET current_balance = GREATEST(0, current_balance - $1),
+                    recovery_status = CASE WHEN current_balance - $1 <= 0.01 THEN 'WRITTEN_OFF' ELSE recovery_status END,
+                    followup_notes = COALESCE(followup_notes, '') || ' [Written off ₹' || $1 || ' via voucher ' || $2 || ' on ' || TO_CHAR(NOW(), 'DD-MM-YYYY') || ']',
+                    updated_at = NOW()
+                WHERE (id = $3 OR approval_id = $4 OR invoice_no = $5) AND recovery_status NOT IN ('SETTLED', 'WRITTEN_OFF');
+              `, [approvedAmount, voucherNo, rec.handover_recovery_id, rec.handover_approval_id, rec.invoice_no]);
+            }
+          } catch (e) {
+            console.warn('[API] Approve write-off DB error:', e.message);
+          }
+        }
+
+        // Also update in-memory handover recovery if present
+        if (apiData.vehicle_handover_recoveries) {
+          const recMatch = apiData.vehicle_handover_recoveries.find(r => 
+            (rec.handover_recovery_id && r.id === rec.handover_recovery_id) ||
+            (rec.handover_approval_id && r.approval_id === rec.handover_approval_id) ||
+            (rec.invoice_no && r.invoice_no === rec.invoice_no)
+          );
+          if (recMatch) {
+            recMatch.current_balance = Math.max(0, (Number(recMatch.current_balance) || 0) - approvedAmount);
+            if (recMatch.current_balance <= 0.01) {
+              recMatch.recovery_status = 'WRITTEN_OFF';
+            }
+            recMatch.followup_notes = (recMatch.followup_notes ? recMatch.followup_notes + ' ' : '') + `[Written off ₹${approvedAmount} via voucher ${voucherNo}]`;
+            recMatch.updated_at = nowIso;
+          }
+        }
+
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST /api/handover-recoveries/:id/write-off
+    if (req.method === 'POST' && isWriteOff) {
+      return parseBody(req, async (err, body) => {
+        let rec = apiData.vehicle_handover_recoveries.find(r => r.id === recoveryId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM vehicle_handover_recoveries WHERE id = $1', [recoveryId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) return sendJson(res, 404, { error: 'Recovery record not found.' });
+
+        const woAmount = Math.min(Number(rec.current_balance) || 0, Math.max(0, Number(body && body.amount) || 0));
+        const reason = (body && body.reason ? String(body.reason) : 'Bad Debt / Write-Off').trim();
+        const approvedBy = (body && body.approved_by) || 'Owner';
+        const nowIso = new Date().toISOString();
+
+        rec.write_off_amount = (Number(rec.write_off_amount) || 0) + woAmount;
+        rec.current_balance = Math.max(0, Math.round(((Number(rec.current_balance) || 0) - woAmount) * 100) / 100);
+        rec.recovery_status = rec.current_balance <= 0.01 ? 'WRITTEN_OFF' : 'PARTIALLY_RECOVERED';
+        if (rec.recovery_status === 'WRITTEN_OFF') rec.aging_bucket = 'Written Off';
+        rec.write_off_reason = reason;
+        rec.written_off_by = approvedBy;
+        rec.written_off_at = nowIso;
+        rec.followup_notes = (rec.followup_notes ? rec.followup_notes + '\n' : '') + `[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`;
+        rec.updated_at = nowIso;
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE vehicle_handover_recoveries
+              SET current_balance = GREATEST(0, current_balance - $1),
+                  recovery_status = CASE WHEN current_balance - $1 <= 0.01 THEN 'WRITTEN_OFF' ELSE recovery_status END,
+                  aging_bucket = CASE WHEN current_balance - $1 <= 0.01 THEN 'Written Off' ELSE aging_bucket END,
+                  followup_notes = COALESCE(followup_notes, '') || $2,
+                  updated_at = NOW()
+              WHERE id = $3
+            `, [woAmount, `\n[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`, recoveryId]);
+          } catch (_) {}
+        }
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST /api/write-offs/:id/reject
+    if (req.method === 'POST' && writeOffId && action === 'reject') {
+      return parseBody(req, async (err, body) => {
+        if (!body.rejection_remarks || !String(body.rejection_remarks).trim()) {
+          return sendJson(res, 400, { error: 'Rejection remarks are mandatory.' });
+        }
+        let rec = apiData.customer_write_off_requests.find(r => r.id === writeOffId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM customer_write_off_requests WHERE id = $1', [writeOffId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) return sendJson(res, 404, { error: 'Write-off request not found.' });
+
+        rec.status = 'REJECTED';
+        rec.approved_by = body.approved_by || 'Manager';
+        rec.rejection_remarks = body.rejection_remarks.trim();
+        rec.updated_at = new Date().toISOString();
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE customer_write_off_requests
+              SET status = 'REJECTED', approved_by = $1, rejection_remarks = $2, updated_at = NOW()
+              WHERE id = $3
+            `, [rec.approved_by, rec.rejection_remarks, writeOffId]);
+          } catch (_) {}
+        }
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST /api/handover-recoveries/:id/write-off
+    if (req.method === 'POST' && isWriteOff) {
+      return parseBody(req, async (err, body) => {
+        let rec = apiData.vehicle_handover_recoveries.find(r => r.id === recoveryId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM vehicle_handover_recoveries WHERE id = $1', [recoveryId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) return sendJson(res, 404, { error: 'Recovery record not found.' });
+
+        const woAmount = Math.min(Number(rec.current_balance) || 0, Math.max(0, Number(body && body.amount) || 0));
+        const reason = (body && body.reason ? String(body.reason) : 'Bad Debt / Write-Off').trim();
+        const approvedBy = (body && body.approved_by) || 'Owner';
+        const nowIso = new Date().toISOString();
+
+        rec.write_off_amount = (Number(rec.write_off_amount) || 0) + woAmount;
+        rec.current_balance = Math.max(0, Math.round(((Number(rec.current_balance) || 0) - woAmount) * 100) / 100);
+        rec.recovery_status = rec.current_balance <= 0.01 ? 'WRITTEN_OFF' : 'PARTIALLY_RECOVERED';
+        if (rec.recovery_status === 'WRITTEN_OFF') rec.aging_bucket = 'Written Off';
+        rec.write_off_reason = reason;
+        rec.written_off_by = approvedBy;
+        rec.written_off_at = nowIso;
+        rec.followup_notes = (rec.followup_notes ? rec.followup_notes + '\n' : '') + `[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`;
+        rec.updated_at = nowIso;
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE vehicle_handover_recoveries
+              SET current_balance = GREATEST(0, current_balance - $1),
+                  recovery_status = CASE WHEN current_balance - $1 <= 0.01 THEN 'WRITTEN_OFF' ELSE recovery_status END,
+                  aging_bucket = CASE WHEN current_balance - $1 <= 0.01 THEN 'Written Off' ELSE aging_bucket END,
+                  followup_notes = COALESCE(followup_notes, '') || $2,
+                  updated_at = NOW()
+              WHERE id = $3
+            `, [woAmount, `\n[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`, recoveryId]);
+          } catch (_) {}
+        }
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST /api/write-offs/:id/cancel
+    if (req.method === 'POST' && writeOffId && action === 'cancel') {
+      let rec = apiData.customer_write_off_requests.find(r => r.id === writeOffId);
+      if (!rec && pg.isAvailable()) {
+        try {
+          const dbR = await pg.query('SELECT * FROM customer_write_off_requests WHERE id = $1', [writeOffId]);
+          if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+        } catch (_) {}
+      }
+      if (!rec) return sendJson(res, 404, { error: 'Write-off request not found.' });
+
+      if (rec.status !== 'PENDING_APPROVAL' && rec.status !== 'DRAFT') {
+        return sendJson(res, 400, { error: `Cannot cancel request in '${rec.status}' status.` });
+      }
+
+      rec.status = 'CANCELLED';
+      rec.updated_at = new Date().toISOString();
+
+      if (pg.isAvailable()) {
+        try {
+          await pg.query("UPDATE customer_write_off_requests SET status = 'CANCELLED', updated_at = NOW() WHERE id = $1", [writeOffId]);
+        } catch (_) {}
+      }
+      return sendJson(res, 200, rec);
+    }
+
+    // POST /api/write-offs/:id/reverse (Maker requests reversal)
+    if (req.method === 'POST' && writeOffId && action === 'reverse') {
+      return parseBody(req, async (err, body) => {
+        let rec = apiData.customer_write_off_requests.find(r => r.id === writeOffId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM customer_write_off_requests WHERE id = $1', [writeOffId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) return sendJson(res, 404, { error: 'Write-off record not found.' });
+        if (rec.status !== 'APPROVED_POSTED') {
+          return sendJson(res, 400, { error: 'Only posted write-off vouchers can be reversed.' });
+        }
+
+        const revAmount = Number(body.reversal_amount) || Number(rec.approved_amount);
+        if (revAmount <= 0 || revAmount > Number(rec.approved_amount)) {
+          return sendJson(res, 400, { error: `Reversal amount must be between ₹1 and ₹${rec.approved_amount}.` });
+        }
+        if (!body.reason || !String(body.reason).trim()) {
+          return sendJson(res, 400, { error: 'Reversal reason is mandatory.' });
+        }
+
+        const fy = getFYString();
+        const revCount = (apiData.customer_write_off_reversals.length) + 1;
+        const revVoucherNo = `REV-WO/${fy}/${String(revCount).padStart(5, '0')}`;
+
+        const reversalRecord = {
+          id: `REV-${Date.now()}`,
+          reversal_voucher_no: revVoucherNo,
+          write_off_id: rec.id,
+          voucher_no: rec.voucher_no,
+          invoice_no: rec.invoice_no,
+          reversal_type: revAmount >= Number(rec.approved_amount) ? 'FULL_REVERSAL' : 'PARTIAL_REVERSAL',
+          reversal_amount: revAmount,
+          recovery_handling: body.recovery_handling || 'REINSTATE_RECEIVABLE',
+          reason: body.reason.trim(),
+          status: 'PENDING_APPROVAL',
+          requested_by: body.requested_by || 'User',
+          requested_at: new Date().toISOString(),
+          approved_by: null,
+          approved_at: null,
+          rejection_remarks: null,
+          posted_at: null,
+          created_at: new Date().toISOString()
+        };
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              INSERT INTO customer_write_off_reversals (
+                id, reversal_voucher_no, write_off_id, voucher_no, invoice_no, reversal_type,
+                reversal_amount, recovery_handling, reason, status, requested_by, requested_at
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            `, [
+              reversalRecord.id, reversalRecord.reversal_voucher_no, reversalRecord.write_off_id,
+              reversalRecord.voucher_no, reversalRecord.invoice_no, reversalRecord.reversal_type,
+              reversalRecord.reversal_amount, reversalRecord.recovery_handling, reversalRecord.reason,
+              reversalRecord.status, reversalRecord.requested_by, reversalRecord.requested_at
+            ]);
+          } catch (e) {
+            console.warn('[API] Insert reversal record error:', e.message);
+          }
+        }
+
+        apiData.customer_write_off_reversals.unshift(reversalRecord);
+        return sendJson(res, 201, reversalRecord);
+      });
+    }
+  }
+
+  // 4. POST /api/write-off-reversals/:id/approve (Checker approves reversal)
+  if (pathname.startsWith('/api/write-off-reversals/')) {
+    const parts = pathname.split('/');
+    const revId = parts[3];
+    const action = parts[4];
+
+    if (req.method === 'POST' && revId && action === 'approve') {
+      return parseBody(req, async (err, body) => {
+        let rev = apiData.customer_write_off_reversals.find(r => r.id === revId);
+        if (!rev && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM customer_write_off_reversals WHERE id = $1', [revId]);
+            if (dbR.rows && dbR.rows[0]) rev = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rev) return sendJson(res, 404, { error: 'Reversal record not found.' });
+
+        const checker = (body.approved_by || 'Manager').trim().toLowerCase();
+        const maker = (rev.requested_by || '').trim().toLowerCase();
+
+        // Segregation of Duties: Maker cannot approve their own reversal
+        if (checker && maker && checker === maker) {
+          return sendJson(res, 403, {
+            error: 'Segregation of duties: The user who requested the reversal cannot approve it.'
+          });
+        }
+
+        const nowIso = new Date().toISOString();
+        rev.status = 'APPROVED_POSTED';
+        rev.approved_by = body.approved_by || 'Manager';
+        rev.approved_at = nowIso;
+        rev.posted_at = nowIso;
+
+        // Update original write-off record
+        const wo = apiData.customer_write_off_requests.find(w => w.id === rev.write_off_id);
+        if (wo) {
+          wo.status = rev.reversal_type === 'FULL_REVERSAL' ? 'REVERSED' : 'PARTIALLY_REVERSED';
+          wo.updated_at = nowIso;
+        }
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE customer_write_off_reversals
+              SET status = 'APPROVED_POSTED', approved_by = $1, approved_at = NOW(), posted_at = NOW()
+              WHERE id = $2
+            `, [rev.approved_by, revId]);
+
+            await pg.query(`
+              UPDATE customer_write_off_requests
+              SET status = $1, updated_at = NOW()
+              WHERE id = $2
+            `, [wo ? wo.status : 'REVERSED', rev.write_off_id]);
+          } catch (e) {
+            console.warn('[API] Approve reversal DB error:', e.message);
+          }
+        }
+
+        return sendJson(res, 200, rev);
+      });
+    }
+
+    if (req.method === 'GET' && !revId) {
+      if (pg.isAvailable()) {
+        try {
+          const resDb = await pg.query('SELECT * FROM customer_write_off_reversals ORDER BY requested_at DESC');
+          if (resDb.rows) {
+            apiData.customer_write_off_reversals = resDb.rows;
+            return sendJson(res, 200, resDb.rows);
+          }
+        } catch (_) {}
+      }
+      return sendJson(res, 200, apiData.customer_write_off_reversals);
+    }
+  }
+
+  // =========================================================================
+  // CUSTOMER VEHICLE ADVANCE PAYMENT & SETTLEMENT MANAGEMENT (BRD v1.0)
+  // =========================================================================
+
+  apiData.customer_advance_receipts = apiData.customer_advance_receipts || [];
+  apiData.customer_advance_adjustments = apiData.customer_advance_adjustments || [];
+  apiData.customer_advance_refunds = apiData.customer_advance_refunds || [];
+
+  // Helper to get next sequence for advances
+  async function getNextAdvanceSequence(prefix, offset = 0) {
+    const fy = typeof getFYString === 'function' ? getFYString() : '2026-27';
+    let count = 1 + offset;
+    if (prefix === 'ADV') {
+      if (pg.isAvailable()) {
+        try {
+          const r = await pg.query("SELECT COUNT(*) as cnt FROM customer_advance_receipts WHERE receipt_no LIKE $1", [`ADV/${fy}/%`]);
+          count = parseInt(r.rows[0].cnt, 10) + 1 + offset;
+        } catch (_) {}
+      } else {
+        count = apiData.customer_advance_receipts.filter(a => a.receipt_no && a.receipt_no.startsWith(`ADV/${fy}/`)).length + 1 + offset;
+      }
+      return `ADV/${fy}/${String(count).padStart(5, '0')}`;
+    } else if (prefix === 'ADV-ADJ') {
+      if (pg.isAvailable()) {
+        try {
+          const r = await pg.query("SELECT COUNT(*) as cnt FROM customer_advance_adjustments WHERE adjustment_voucher_no LIKE $1", [`ADV-ADJ/${fy}/%`]);
+          count = parseInt(r.rows[0].cnt, 10) + 1 + offset;
+        } catch (_) {}
+      } else {
+        count = apiData.customer_advance_adjustments.filter(a => a.adjustment_voucher_no && a.adjustment_voucher_no.startsWith(`ADV-ADJ/${fy}/`)).length + 1 + offset;
+      }
+      return `ADV-ADJ/${fy}/${String(count).padStart(5, '0')}`;
+    } else if (prefix === 'REF') {
+      if (pg.isAvailable()) {
+        try {
+          const r = await pg.query("SELECT COUNT(*) as cnt FROM customer_advance_refunds WHERE refund_voucher_no LIKE $1", [`REF/${fy}/%`]);
+          count = parseInt(r.rows[0].cnt, 10) + 1 + offset;
+        } catch (_) {}
+      } else {
+        count = apiData.customer_advance_refunds.filter(a => a.refund_voucher_no && a.refund_voucher_no.startsWith(`REF/${fy}/`)).length + 1 + offset;
+      }
+      return `REF/${fy}/${String(count).padStart(5, '0')}`;
+    }
+    return `DOC/${fy}/${Date.now()}`;
+  }
+
+  // 1. GET /api/advances/customer/:cin
+  if (pathname.startsWith('/api/advances/customer/') && req.method === 'GET') {
+    const cin = decodeURIComponent(pathname.replace('/api/advances/customer/', '').trim());
+    if (!cin) return sendJson(res, 400, { error: 'Customer CIN is required.' });
+
+    let rows = [];
+    if (pg.isAvailable()) {
+      try {
+        const r = await pg.query(`
+          SELECT * FROM customer_advance_receipts
+          WHERE customer_cin = $1
+          ORDER BY collected_at ASC
+        `, [cin]);
+        rows = r.rows || [];
+      } catch (e) {
+        console.warn('[API] Customer advances DB error:', e.message);
+      }
+    }
+    if (rows.length === 0) {
+      rows = apiData.customer_advance_receipts.filter(a => a.customer_cin === cin);
+    }
+
+    const availableSum = rows
+      .filter(a => ['ACTIVE', 'PARTIALLY_ADJUSTED', 'PARTIALLY_REFUNDED'].includes(a.status))
+      .reduce((sum, a) => sum + Number(a.available_balance || 0), 0);
+
+    return sendJson(res, 200, {
+      customer_cin: cin,
+      total_available_balance: Number(availableSum.toFixed(2)),
+      advances: rows
+    });
+  }
+
+  // 1b. GET /api/advances/vehicle/:regNo (All receipts, adjustments & refunds for a Vehicle Number)
+  if (pathname.startsWith('/api/advances/vehicle/') && req.method === 'GET') {
+    const regNo = decodeURIComponent(pathname.replace('/api/advances/vehicle/', '').trim()).toUpperCase();
+    if (!regNo) return sendJson(res, 400, { error: 'Vehicle registration number is required.' });
+
+    let receipts = [];
+    let adjustments = [];
+    let refunds = [];
+
+    if (pg.isAvailable()) {
+      try {
+        const r = await pg.query(`
+          SELECT * FROM customer_advance_receipts
+          WHERE UPPER(REPLACE(vehicle_reg_no, ' ', '')) = REPLACE($1, ' ', '')
+          ORDER BY collected_at ASC
+        `, [regNo]);
+        receipts = r.rows || [];
+        if (receipts.length > 0) {
+          const ids = receipts.map(x => x.id);
+          const adjR = await pg.query(`SELECT * FROM customer_advance_adjustments WHERE advance_receipt_id = ANY($1) ORDER BY adjusted_at DESC`, [ids]);
+          adjustments = adjR.rows || [];
+          const refR = await pg.query(`SELECT * FROM customer_advance_refunds WHERE advance_receipt_id = ANY($1) ORDER BY requested_at DESC`, [ids]);
+          refunds = refR.rows || [];
+        }
+      } catch (e) {
+        console.warn('[API] Vehicle advances DB error:', e.message);
+      }
+    }
+
+    if (receipts.length === 0) {
+      const norm = regNo.replace(/\s+/g, '');
+      receipts = apiData.customer_advance_receipts.filter(
+        a => (a.vehicle_reg_no || '').toUpperCase().replace(/\s+/g, '') === norm
+      );
+      const ids = new Set(receipts.map(x => x.id));
+      adjustments = apiData.customer_advance_adjustments.filter(a => ids.has(a.advance_receipt_id));
+      refunds = apiData.customer_advance_refunds.filter(r => ids.has(r.advance_receipt_id));
+    }
+
+    const totalAvailable = receipts
+      .filter(a => ['ACTIVE', 'PARTIALLY_ADJUSTED', 'PARTIALLY_REFUNDED'].includes(a.status) && Number(a.available_balance || 0) > 0)
+      .reduce((sum, a) => sum + Number(a.available_balance || 0), 0);
+
+    return sendJson(res, 200, {
+      vehicle_reg_no: regNo,
+      total_available: Number(totalAvailable.toFixed(2)),
+      receipts,
+      adjustments,
+      refunds
+    });
+  }
+
+  // 2. GET /api/advances/jobcard/:jcNo
+  if (pathname.startsWith('/api/advances/jobcard/') && req.method === 'GET') {
+    const jcNo = decodeURIComponent(pathname.replace('/api/advances/jobcard/', '').trim());
+    if (!jcNo) return sendJson(res, 400, { error: 'Job Card No is required.' });
+
+    let rows = [];
+    if (pg.isAvailable()) {
+      try {
+        const r = await pg.query(`
+          SELECT * FROM customer_advance_receipts
+          WHERE job_card_no = $1 OR job_card_id = $1
+          ORDER BY collected_at ASC
+        `, [jcNo]);
+        rows = r.rows || [];
+      } catch (e) {
+        console.warn('[API] JobCard advances DB error:', e.message);
+      }
+    }
+    if (rows.length === 0) {
+      rows = apiData.customer_advance_receipts.filter(a => a.job_card_no === jcNo || a.job_card_id === jcNo);
+    }
+
+    const availableSum = rows
+      .filter(a => ['ACTIVE', 'PARTIALLY_ADJUSTED', 'PARTIALLY_REFUNDED'].includes(a.status))
+      .reduce((sum, a) => sum + Number(a.available_balance || 0), 0);
+
+    return sendJson(res, 200, {
+      job_card_no: jcNo,
+      total_available_balance: Number(availableSum.toFixed(2)),
+      advances: rows
+    });
+  }
+
+  // 3. GET /api/advances/outstanding-check
+  if (pathname === '/api/advances/outstanding-check' && req.method === 'GET') {
+    const query = parsedUrl.query || {};
+    const invNo = query.invoice_no || '';
+    const custCin = query.customer_cin || '';
+    const netAmount = Number(query.net_amount || 0);
+
+    let advanceAdjusted = 0;
+    let writeOffTotal = 0;
+    let paymentsReceived = 0;
+    let availableAdvance = 0;
+
+    if (pg.isAvailable()) {
+      try {
+        if (invNo) {
+          const adjR = await pg.query(`SELECT COALESCE(SUM(adjusted_amount), 0) as total FROM customer_advance_adjustments WHERE invoice_no = $1`, [invNo]);
+          advanceAdjusted = Number(adjR.rows[0].total || 0);
+
+          const woR = await pg.query(`SELECT COALESCE(SUM(approved_amount), 0) as total FROM customer_write_off_requests WHERE invoice_no = $1 AND status IN ('APPROVED_POSTED', 'POSTED')`, [invNo]);
+          writeOffTotal = Number(woR.rows[0].total || 0);
+        }
+        if (custCin) {
+          const advR = await pg.query(`SELECT COALESCE(SUM(available_balance), 0) as total FROM customer_advance_receipts WHERE customer_cin = $1 AND status IN ('ACTIVE', 'PARTIALLY_ADJUSTED')`, [custCin]);
+          availableAdvance = Number(advR.rows[0].total || 0);
+        }
+      } catch (e) {
+        console.warn('[API] Outstanding check DB error:', e.message);
+      }
+    } else {
+      if (invNo) {
+        advanceAdjusted = apiData.customer_advance_adjustments
+          .filter(a => a.invoice_no === invNo)
+          .reduce((sum, a) => sum + Number(a.adjusted_amount || 0), 0);
+        writeOffTotal = (apiData.customer_write_off_requests || [])
+          .filter(w => w.invoice_no === invNo && (w.status === 'APPROVED_POSTED' || w.status === 'POSTED'))
+          .reduce((sum, w) => sum + Number(w.approved_amount || 0), 0);
+      }
+      if (custCin) {
+        availableAdvance = apiData.customer_advance_receipts
+          .filter(a => a.customer_cin === custCin && (a.status === 'ACTIVE' || a.status === 'PARTIALLY_ADJUSTED'))
+          .reduce((sum, a) => sum + Number(a.available_balance || 0), 0);
+      }
+    }
+
+    const effectiveOutstanding = Math.max(0, netAmount - paymentsReceived - advanceAdjusted - writeOffTotal);
+    const canAutoSettle = availableAdvance >= effectiveOutstanding;
+
+    return sendJson(res, 200, {
+      invoice_no: invNo,
+      customer_cin: custCin,
+      net_amount: netAmount,
+      payments_received: paymentsReceived,
+      advance_adjusted: Number(advanceAdjusted.toFixed(2)),
+      write_off_total: Number(writeOffTotal.toFixed(2)),
+      effective_outstanding: Number(effectiveOutstanding.toFixed(2)),
+      available_advance: Number(availableAdvance.toFixed(2)),
+      can_auto_settle: canAutoSettle
+    });
+  }
+
+  // 4. POST /api/advances/adjust (Atomic FIFO Adjustment)
+  if (pathname === '/api/advances/adjust' && req.method === 'POST') {
+    return parseBody(req, async (err, body) => {
+      if (err) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+
+      const custCin = (body.customer_cin || '').trim();
+      const invId = body.invoice_id || body.invoice_no;
+      const invNo = (body.invoice_no || body.invoice_id || '').trim();
+      const jcNo = body.job_card_no || '';
+      const vehicleRegNo = (body.vehicle_reg_no || '').trim().toUpperCase();
+      const selectedReceiptIds = Array.isArray(body.selected_receipt_ids) ? body.selected_receipt_ids : null;
+      const amountToAdjust = Number(body.amount_to_adjust || 0);
+      const adjustedBy = body.adjusted_by || 'Cashier';
+
+      if ((!custCin && !vehicleRegNo && !selectedReceiptIds) || !invNo || amountToAdjust <= 0) {
+        return sendJson(res, 400, { error: 'Customer CIN / Vehicle Reg No, Invoice No, and positive amount_to_adjust are mandatory.' });
+      }
+
+      if (pg.isAvailable()) {
+        const client = await pg.pool.connect();
+        try {
+          await client.query('BEGIN');
+
+          // Row-level lock on active advance receipts (filtered by selected IDs, vehicle, or customer)
+          let selSql = `
+            SELECT * FROM customer_advance_receipts
+            WHERE available_balance > 0 AND status IN ('ACTIVE', 'PARTIALLY_ADJUSTED', 'PARTIALLY_REFUNDED')
+          `;
+          const selParams = [];
+          if (selectedReceiptIds && selectedReceiptIds.length > 0) {
+            selParams.push(selectedReceiptIds);
+            selSql += ` AND id = ANY($${selParams.length})`;
+          } else if (vehicleRegNo) {
+            selParams.push(vehicleRegNo);
+            selSql += ` AND UPPER(REPLACE(vehicle_reg_no, ' ', '')) = REPLACE($${selParams.length}, ' ', '')`;
+          } else {
+            selParams.push(custCin);
+            selSql += ` AND customer_cin = $${selParams.length}`;
+          }
+          selSql += ` ORDER BY collected_at ASC FOR UPDATE`;
+
+          const selRes = await client.query(selSql, selParams);
+
+          const availableReceipts = selRes.rows || [];
+          const totalAvail = availableReceipts.reduce((sum, r) => sum + Number(r.available_balance || 0), 0);
+
+          if (totalAvail + 0.01 < amountToAdjust) {
+            await client.query('ROLLBACK');
+            return sendJson(res, 400, {
+              error: `Requested adjustment (₹${amountToAdjust.toFixed(2)}) exceeds available advance balance (₹${totalAvail.toFixed(2)}).`
+            });
+          }
+
+          let remaining = amountToAdjust;
+          const adjustmentsMade = [];
+          let loopIndex = 0;
+
+          for (const rec of availableReceipts) {
+            if (remaining <= 0.001) break;
+
+            const avail = Number(rec.available_balance);
+            const deduct = Math.min(avail, remaining);
+            const balAfter = Math.max(0, avail - deduct);
+            const adjAfter = Number(rec.adjusted_amount) + deduct;
+            const newStatus = balAfter <= 0.01 ? 'FULLY_ADJUSTED' : 'PARTIALLY_ADJUSTED';
+
+            const voucherNo = await getNextAdvanceSequence('ADV-ADJ', loopIndex);
+            loopIndex++;
+            const adjId = `ADJ-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+            // 1. Update advance receipt
+            await client.query(`
+              UPDATE customer_advance_receipts
+              SET available_balance = $1, adjusted_amount = $2, status = $3, updated_at = NOW()
+              WHERE id = $4
+            `, [balAfter, adjAfter, newStatus, rec.id]);
+
+            // 2. Insert into customer_advance_adjustments
+            await client.query(`
+              INSERT INTO customer_advance_adjustments (
+                id, adjustment_voucher_no, advance_receipt_id, receipt_no,
+                invoice_id, invoice_no, job_card_no, customer_cin,
+                adjusted_amount, balance_before, balance_after,
+                adjusted_by, adjusted_at
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
+            `, [
+              adjId, voucherNo, rec.id, rec.receipt_no,
+              invId, invNo, jcNo, custCin,
+              deduct, avail, balAfter,
+              adjustedBy
+            ]);
+
+            adjustmentsMade.push({
+              voucher_no: voucherNo,
+              receipt_no: rec.receipt_no,
+              deducted: deduct,
+              remaining_on_receipt: balAfter
+            });
+
+            remaining -= deduct;
+          }
+
+          await client.query('COMMIT');
+          return sendJson(res, 200, {
+            invoice_no: invNo,
+            customer_cin: custCin,
+            total_adjusted: Number(amountToAdjust.toFixed(2)),
+            adjustments: adjustmentsMade
+          });
+        } catch (e) {
+          await client.query('ROLLBACK');
+          console.error('[API] Advance adjust transaction error:', e.message);
+          return sendJson(res, 500, { error: 'Failed to process advance adjustment transaction: ' + e.message });
+        } finally {
+          client.release();
+        }
+      } else {
+        // In-memory fallback
+        const normVeh = vehicleRegNo ? vehicleRegNo.replace(/\s+/g, '') : '';
+        const matching = apiData.customer_advance_receipts
+          .filter(a => {
+            if (Number(a.available_balance || 0) <= 0) return false;
+            if (!['ACTIVE', 'PARTIALLY_ADJUSTED', 'PARTIALLY_REFUNDED'].includes(a.status)) return false;
+            if (selectedReceiptIds && selectedReceiptIds.length > 0) return selectedReceiptIds.includes(a.id);
+            if (normVeh) return (a.vehicle_reg_no || '').toUpperCase().replace(/\s+/g, '') === normVeh;
+            return a.customer_cin === custCin;
+          })
+          .sort((a, b) => new Date(a.collected_at) - new Date(b.collected_at));
+
+        const totalAvail = matching.reduce((sum, r) => sum + Number(r.available_balance || 0), 0);
+        if (totalAvail + 0.01 < amountToAdjust) {
+          return sendJson(res, 400, {
+            error: `Requested adjustment (₹${amountToAdjust.toFixed(2)}) exceeds available advance balance (₹${totalAvail.toFixed(2)}).`
+          });
+        }
+
+        let remaining = amountToAdjust;
+        const adjustmentsMade = [];
+
+        for (const rec of matching) {
+          if (remaining <= 0.001) break;
+
+          const avail = Number(rec.available_balance);
+          const deduct = Math.min(avail, remaining);
+          const balAfter = Math.max(0, avail - deduct);
+          const adjAfter = Number(rec.adjusted_amount || 0) + deduct;
+          const newStatus = balAfter <= 0.01 ? 'FULLY_ADJUSTED' : 'PARTIALLY_ADJUSTED';
+
+          const voucherNo = await getNextAdvanceSequence('ADV-ADJ');
+          const adjId = `ADJ-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+          rec.available_balance = balAfter;
+          rec.adjusted_amount = adjAfter;
+          rec.status = newStatus;
+          rec.updated_at = new Date().toISOString();
+
+          const adjRec = {
+            id: adjId,
+            adjustment_voucher_no: voucherNo,
+            advance_receipt_id: rec.id,
+            receipt_no: rec.receipt_no,
+            invoice_id: invId,
+            invoice_no: invNo,
+            job_card_no: jcNo,
+            customer_cin: custCin,
+            adjusted_amount: deduct,
+            balance_before: avail,
+            balance_after: balAfter,
+            adjusted_by: adjustedBy,
+            adjusted_at: new Date().toISOString()
+          };
+          apiData.customer_advance_adjustments.push(adjRec);
+
+          adjustmentsMade.push({
+            voucher_no: voucherNo,
+            receipt_no: rec.receipt_no,
+            deducted: deduct,
+            remaining_on_receipt: balAfter
+          });
+
+          remaining -= deduct;
+        }
+
+        return sendJson(res, 200, {
+          invoice_no: invNo,
+          customer_cin: custCin,
+          total_adjusted: Number(amountToAdjust.toFixed(2)),
+          adjustments: adjustmentsMade
+        });
+      }
+    });
+  }
+
+  // 5. /api/advances (GET list, POST create)
+  if (pathname === '/api/advances' || pathname.startsWith('/api/advances/')) {
+    // POST /api/advances/:id/cancel
+    if (req.method === 'POST' && pathname.endsWith('/cancel')) {
+      const advId = pathname.replace('/api/advances/', '').replace('/cancel', '');
+      return parseBody(req, async (err, body) => {
+        if (err) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+
+        let rec = null;
+        if (pg.isAvailable()) {
+          try {
+            const r = await pg.query('SELECT * FROM customer_advance_receipts WHERE id = $1', [advId]);
+            rec = r.rows[0];
+          } catch (_) {}
+        } else {
+          rec = apiData.customer_advance_receipts.find(a => a.id === advId);
+        }
+
+        if (!rec) return sendJson(res, 404, { error: 'Advance receipt not found.' });
+
+        if (Number(rec.adjusted_amount || 0) > 0.01) {
+          return sendJson(res, 400, { error: 'Cannot cancel an advance receipt that has already been partially or fully adjusted.' });
+        }
+        if (rec.status === 'CANCELLED') {
+          return sendJson(res, 400, { error: 'Receipt is already cancelled.' });
+        }
+
+        const reason = (body.cancellation_reason || '').trim();
+        const cancelledBy = (body.cancelled_by || 'Manager').trim();
+        if (!reason || reason.length < 5) {
+          return sendJson(res, 400, { error: 'A valid cancellation reason (minimum 5 characters) is mandatory.' });
+        }
+
+        const nowIso = new Date().toISOString();
+        rec.status = 'CANCELLED';
+        rec.available_balance = 0.00;
+        rec.cancellation_reason = reason;
+        rec.cancelled_by = cancelledBy;
+        rec.cancelled_at = nowIso;
+        rec.updated_at = nowIso;
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE customer_advance_receipts
+              SET status = 'CANCELLED', available_balance = 0.00, cancellation_reason = $1, cancelled_by = $2, cancelled_at = NOW(), updated_at = NOW()
+              WHERE id = $3
+            `, [reason, cancelledBy, advId]);
+          } catch (e) {
+            console.warn('[API] Cancel advance DB error:', e.message);
+          }
+        }
+
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST /api/handover-recoveries/:id/write-off
+    if (req.method === 'POST' && isWriteOff) {
+      return parseBody(req, async (err, body) => {
+        let rec = apiData.vehicle_handover_recoveries.find(r => r.id === recoveryId);
+        if (!rec && pg.isAvailable()) {
+          try {
+            const dbR = await pg.query('SELECT * FROM vehicle_handover_recoveries WHERE id = $1', [recoveryId]);
+            if (dbR.rows && dbR.rows[0]) rec = dbR.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) return sendJson(res, 404, { error: 'Recovery record not found.' });
+
+        const woAmount = Math.min(Number(rec.current_balance) || 0, Math.max(0, Number(body && body.amount) || 0));
+        const reason = (body && body.reason ? String(body.reason) : 'Bad Debt / Write-Off').trim();
+        const approvedBy = (body && body.approved_by) || 'Owner';
+        const nowIso = new Date().toISOString();
+
+        rec.write_off_amount = (Number(rec.write_off_amount) || 0) + woAmount;
+        rec.current_balance = Math.max(0, Math.round(((Number(rec.current_balance) || 0) - woAmount) * 100) / 100);
+        rec.recovery_status = rec.current_balance <= 0.01 ? 'WRITTEN_OFF' : 'PARTIALLY_RECOVERED';
+        if (rec.recovery_status === 'WRITTEN_OFF') rec.aging_bucket = 'Written Off';
+        rec.write_off_reason = reason;
+        rec.written_off_by = approvedBy;
+        rec.written_off_at = nowIso;
+        rec.followup_notes = (rec.followup_notes ? rec.followup_notes + '\n' : '') + `[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`;
+        rec.updated_at = nowIso;
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE vehicle_handover_recoveries
+              SET current_balance = GREATEST(0, current_balance - $1),
+                  recovery_status = CASE WHEN current_balance - $1 <= 0.01 THEN 'WRITTEN_OFF' ELSE recovery_status END,
+                  aging_bucket = CASE WHEN current_balance - $1 <= 0.01 THEN 'Written Off' ELSE aging_bucket END,
+                  followup_notes = COALESCE(followup_notes, '') || $2,
+                  updated_at = NOW()
+              WHERE id = $3
+            `, [woAmount, `\n[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${reason}]`, recoveryId]);
+          } catch (_) {}
+        }
+        return sendJson(res, 200, rec);
+      });
+    }
+
+    // POST /api/advances/:id/refund (Immediate Refund Processing by Billing User/Cashier)
+    if (req.method === 'POST' && pathname.endsWith('/refund')) {
+      const advId = pathname.replace('/api/advances/', '').replace('/refund', '');
+      return parseBody(req, async (err, body) => {
+        if (err) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+
+        let rec = null;
+        if (pg.isAvailable()) {
+          try {
+            const r = await pg.query('SELECT * FROM customer_advance_receipts WHERE id = $1', [advId]);
+            rec = r.rows[0];
+          } catch (_) {}
+        }
+        if (!rec) {
+          rec = apiData.customer_advance_receipts.find(a => a.id === advId);
+        }
+
+        if (!rec) return sendJson(res, 404, { error: 'Advance receipt not found.' });
+
+        const avail = Number(rec.available_balance || 0);
+        const refundAmt = Number(body.refund_amount !== undefined ? body.refund_amount : avail);
+        const fee = Number(body.cancellation_fee || 0);
+        const netRefund = Math.max(0, Number((refundAmt - fee).toFixed(2)));
+
+        if (refundAmt <= 0) return sendJson(res, 400, { error: 'Refund amount must be greater than zero.' });
+        if (refundAmt > avail + 0.01) {
+          return sendJson(res, 400, { error: `Refund amount (₹${refundAmt.toFixed(2)}) exceeds available balance (₹${avail.toFixed(2)}).` });
+        }
+
+        const reason = (body.reason || 'Excess advance refund').trim();
+        const refundMode = body.refund_mode || rec.payment_mode || 'Cash';
+        const processedBy = body.processed_by || body.requested_by || 'Cashier';
+        const refundVoucherNo = await getNextAdvanceSequence('REF');
+        const refundId = `REF-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        const balAfter = Math.max(0, Number((avail - refundAmt).toFixed(2)));
+        const totalRefunded = Number((Number(rec.refunded_amount || 0) + refundAmt).toFixed(2));
+        const newStatus = balAfter <= 0.01 ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
+        const nowIso = new Date().toISOString();
+
+        const refundObj = {
+          id: refundId,
+          refund_voucher_no: refundVoucherNo,
+          advance_receipt_id: rec.id,
+          receipt_no: rec.receipt_no,
+          vehicle_reg_no: rec.vehicle_reg_no || '',
+          job_card_no: rec.job_card_no || '',
+          customer_cin: rec.customer_cin,
+          customer_name: rec.customer_name,
+          refund_amount: refundAmt,
+          cancellation_fee: fee,
+          net_refund_paid: netRefund,
+          refund_mode: refundMode,
+          original_payment_mode: rec.payment_mode,
+          refund_ref: body.refund_ref || '',
+          reason: reason,
+          status: 'PROCESSED',
+          requested_by: processedBy,
+          requested_at: nowIso,
+          approved_by: processedBy,
+          approved_at: nowIso
+        };
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              INSERT INTO customer_advance_refunds (
+                id, refund_voucher_no, advance_receipt_id, receipt_no,
+                customer_cin, customer_name, refund_amount, cancellation_fee, net_refund_paid,
+                refund_mode, original_payment_mode, refund_ref, reason,
+                status, requested_by, requested_at, approved_by, approved_at
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'PROCESSED', $14, NOW(), $14, NOW())
+            `, [
+              refundId, refundVoucherNo, rec.id, rec.receipt_no,
+              rec.customer_cin, rec.customer_name, refundAmt, fee, netRefund,
+              refundMode, rec.payment_mode, body.refund_ref || '', reason,
+              processedBy
+            ]);
+
+            await pg.query(`
+              UPDATE customer_advance_receipts
+              SET available_balance = $1, refunded_amount = $2, status = $3, updated_at = NOW()
+              WHERE id = $4
+            `, [balAfter, totalRefunded, newStatus, rec.id]);
+          } catch (e) {
+            console.error('[API] Immediate refund DB error:', e.message);
+          }
+        }
+
+        rec.available_balance = balAfter;
+        rec.refunded_amount = totalRefunded;
+        rec.status = newStatus;
+        rec.updated_at = nowIso;
+        apiData.customer_advance_refunds.push(refundObj);
+
+        return sendJson(res, 201, {
+          ...refundObj,
+          receipt_available_balance: balAfter,
+          receipt_status: newStatus
+        });
+      });
+    }
+
+    // POST /api/advances/:id/refund-request
+    if (req.method === 'POST' && pathname.endsWith('/refund-request')) {
+      const advId = pathname.replace('/api/advances/', '').replace('/refund-request', '');
+      return parseBody(req, async (err, body) => {
+        if (err) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+
+        let rec = null;
+        if (pg.isAvailable()) {
+          try {
+            const r = await pg.query('SELECT * FROM customer_advance_receipts WHERE id = $1', [advId]);
+            rec = r.rows[0];
+          } catch (_) {}
+        } else {
+          rec = apiData.customer_advance_receipts.find(a => a.id === advId);
+        }
+
+        if (!rec) return sendJson(res, 404, { error: 'Advance receipt not found.' });
+
+        const avail = Number(rec.available_balance || 0);
+        const refundAmt = Number(body.refund_amount || avail);
+        const fee = Number(body.cancellation_fee || 0);
+        const netRefund = Math.max(0, refundAmt - fee);
+
+        if (refundAmt <= 0) return sendJson(res, 400, { error: 'Refund amount must be greater than zero.' });
+        if (refundAmt > avail + 0.01) {
+          return sendJson(res, 400, { error: `Refund amount (₹${refundAmt.toFixed(2)}) exceeds available balance (₹${avail.toFixed(2)}).` });
+        }
+
+        const reason = (body.reason || '').trim();
+        if (!reason || reason.length < 5) {
+          return sendJson(res, 400, { error: 'A detailed refund reason is mandatory (minimum 5 characters).' });
+        }
+
+        const refundMode = body.refund_mode || rec.payment_mode;
+        const requestedBy = body.requested_by || 'Cashier';
+        const refundVoucherNo = await getNextAdvanceSequence('REF');
+        const refundId = `REF-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+        const refundObj = {
+          id: refundId,
+          refund_voucher_no: refundVoucherNo,
+          advance_receipt_id: rec.id,
+          receipt_no: rec.receipt_no,
+          customer_cin: rec.customer_cin,
+          customer_name: rec.customer_name,
+          refund_amount: refundAmt,
+          cancellation_fee: fee,
+          net_refund_paid: netRefund,
+          refund_mode: refundMode,
+          original_payment_mode: rec.payment_mode,
+          refund_ref: body.refund_ref || '',
+          reason: reason,
+          status: 'PENDING_APPROVAL',
+          requested_by: requestedBy,
+          requested_at: new Date().toISOString()
+        };
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              INSERT INTO customer_advance_refunds (
+                id, refund_voucher_no, advance_receipt_id, receipt_no,
+                customer_cin, customer_name, refund_amount, cancellation_fee, net_refund_paid,
+                refund_mode, original_payment_mode, refund_ref, reason,
+                status, requested_by, requested_at
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW())
+            `, [
+              refundId, refundVoucherNo, rec.id, rec.receipt_no,
+              rec.customer_cin, rec.customer_name, refundAmt, fee, netRefund,
+              refundMode, rec.payment_mode, body.refund_ref || '', reason,
+              'PENDING_APPROVAL', requestedBy
+            ]);
+
+            await pg.query(`
+              UPDATE customer_advance_receipts
+              SET status = 'REFUND_REQUESTED', updated_at = NOW()
+              WHERE id = $1
+            `, [rec.id]);
+          } catch (e) {
+            console.error('[API] Refund request DB error:', e.message);
+          }
+        }
+
+        rec.status = 'REFUND_REQUESTED';
+        apiData.customer_advance_refunds.push(refundObj);
+
+        return sendJson(res, 201, refundObj);
+      });
+    }
+
+    // GET /api/advances/:id
+    if (req.method === 'GET' && pathname !== '/api/advances') {
+      const advId = pathname.replace('/api/advances/', '').trim();
+      let rec = null;
+      let adjustments = [];
+      let refunds = [];
+
+      if (pg.isAvailable()) {
+        try {
+          const r = await pg.query('SELECT * FROM customer_advance_receipts WHERE id = $1 OR receipt_no = $1', [advId]);
+          rec = r.rows[0];
+          if (rec) {
+            const adjR = await pg.query('SELECT * FROM customer_advance_adjustments WHERE advance_receipt_id = $1 ORDER BY adjusted_at DESC', [rec.id]);
+            adjustments = adjR.rows || [];
+            const refR = await pg.query('SELECT * FROM customer_advance_refunds WHERE advance_receipt_id = $1 ORDER BY requested_at DESC', [rec.id]);
+            refunds = refR.rows || [];
+          }
+        } catch (_) {}
+      } else {
+        rec = apiData.customer_advance_receipts.find(a => a.id === advId || a.receipt_no === advId);
+        if (rec) {
+          adjustments = apiData.customer_advance_adjustments.filter(a => a.advance_receipt_id === rec.id);
+          refunds = apiData.customer_advance_refunds.filter(r => r.advance_receipt_id === rec.id);
+        }
+      }
+
+      if (!rec) return sendJson(res, 404, { error: 'Advance record not found.' });
+      return sendJson(res, 200, { ...rec, adjustments, refunds });
+    }
+
+    // GET /api/advances (list)
+    if (req.method === 'GET' && pathname === '/api/advances') {
+      const query = parsedUrl.query || {};
+      let rows = [];
+      if (pg.isAvailable()) {
+        try {
+          let sql = 'SELECT * FROM customer_advance_receipts';
+          const params = [];
+          const whereParts = [];
+
+          if (query.customer_cin) {
+            params.push(query.customer_cin);
+            whereParts.push(`customer_cin = ${params.length}`);
+          }
+          if (query.status && query.status !== 'ALL') {
+            params.push(query.status);
+            whereParts.push(`status = ${params.length}`);
+          }
+          if (query.vehicle_reg_no) {
+            params.push(query.vehicle_reg_no);
+            whereParts.push(`vehicle_reg_no = ${params.length}`);
+          }
+
+          if (whereParts.length > 0) {
+            sql += ' WHERE ' + whereParts.join(' AND ');
+          }
+          sql += ' ORDER BY collected_at DESC';
+
+          const r = await pg.query(sql, params);
+          rows = r.rows || [];
+        } catch (e) {
+          console.warn('[API] Advance list DB error:', e.message);
+        }
+      }
+      if (rows.length === 0) {
+        rows = apiData.customer_advance_receipts;
+        if (query.customer_cin) rows = rows.filter(a => a.customer_cin === query.customer_cin);
+        if (query.status && query.status !== 'ALL') rows = rows.filter(a => a.status === query.status);
+        if (query.vehicle_reg_no) {
+          const norm = query.vehicle_reg_no.toUpperCase().replace(/\s+/g, '');
+          rows = rows.filter(a => (a.vehicle_reg_no || '').toUpperCase().replace(/\s+/g, '') === norm);
+        }
+      }
+      return sendJson(res, 200, rows);
+    }
+
+    // POST /api/advances (Create new Advance Receipt)
+    if (req.method === 'POST' && pathname === '/api/advances') {
+      return parseBody(req, async (err, body) => {
+        if (err) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+
+        const custName = (body.customer_name || '').trim();
+        const custMobile = (body.customer_mobile || '').trim();
+        const custCin = (body.customer_cin || `CIN/ADV/${Date.now()}`).trim();
+        const vehReg = (body.vehicle_reg_no || '').trim();
+        const amount = Number(body.total_amount || 0);
+        const mode = (body.payment_mode || 'UPI').trim();
+        const collectedBy = (body.collected_by || '').trim();
+
+        if (!custName || !vehReg || amount <= 0 || !collectedBy) {
+          return sendJson(res, 400, { error: 'Customer Name, Vehicle Reg No, Amount (> 0), and Collected By are mandatory.' });
+        }
+
+        if (amount > 100000) {
+          return sendJson(res, 400, { error: 'Advance amount must be less than or equal to ₹1,00,000.' });
+        }
+
+        const receiptNo = await getNextAdvanceSequence('ADV');
+        const advId = `ADV-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        const nowIso = new Date().toISOString();
+
+        const newAdvance = {
+          id: advId,
+          receipt_no: receiptNo,
+          plant_id: body.plant_id || 'PLANT-01',
+          customer_id: body.customer_id || null,
+          customer_cin: custCin,
+          customer_name: custName,
+          customer_mobile: custMobile,
+          vehicle_reg_no: vehReg,
+          vehicle_model: body.vehicle_model || '',
+          job_card_id: body.job_card_id || null,
+          job_card_no: body.job_card_no || '',
+          estimate_id: body.estimate_id || null,
+          estimate_no: body.estimate_no || '',
+          total_amount: amount,
+          available_balance: amount,
+          adjusted_amount: 0.00,
+          refunded_amount: 0.00,
+          payment_mode: mode,
+          payment_ref: body.payment_ref || '',
+          clearing_status: 'CLEARED',
+          purpose_tag: body.purpose_tag || 'GENERAL_SERVICE',
+          is_special_order_parts: Boolean(body.is_special_order_parts),
+          linked_po_id: body.linked_po_id || '',
+          special_part_description: body.special_part_description || '',
+          status: 'ACTIVE',
+          collected_by: collectedBy,
+          collected_at: nowIso,
+          version: 1,
+          created_at: nowIso,
+          updated_at: nowIso
+        };
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              INSERT INTO customer_advance_receipts (
+                id, receipt_no, plant_id, customer_id, customer_cin, customer_name, customer_mobile,
+                vehicle_reg_no, vehicle_model, job_card_id, job_card_no, estimate_id, estimate_no,
+                total_amount, available_balance, adjusted_amount, refunded_amount,
+                payment_mode, payment_ref, clearing_status,
+                purpose_tag, is_special_order_parts, linked_po_id, special_part_description,
+                status, collected_by, collected_at, version, created_at, updated_at
+              ) VALUES (
+                $1, $2, $3, $4, $5, $6, $7,
+                $8, $9, $10, $11, $12, $13,
+                $14, $15, $16, $17,
+                $18, $19, $20,
+                $21, $22, $23, $24,
+                $25, $26, NOW(), $27, NOW(), NOW()
+              )
+            `, [
+              newAdvance.id, newAdvance.receipt_no, newAdvance.plant_id, newAdvance.customer_id, newAdvance.customer_cin, newAdvance.customer_name, newAdvance.customer_mobile,
+              newAdvance.vehicle_reg_no, newAdvance.vehicle_model, newAdvance.job_card_id, newAdvance.job_card_no, newAdvance.estimate_id, newAdvance.estimate_no,
+              newAdvance.total_amount, newAdvance.available_balance, newAdvance.adjusted_amount, newAdvance.refunded_amount,
+              newAdvance.payment_mode, newAdvance.payment_ref, newAdvance.clearing_status,
+              newAdvance.purpose_tag, newAdvance.is_special_order_parts, newAdvance.linked_po_id, newAdvance.special_part_description,
+              newAdvance.status, newAdvance.collected_by, newAdvance.version
+            ]);
+          } catch (e) {
+            console.error('[API] Insert advance receipt DB error:', e.message);
+          }
+        }
+
+        apiData.customer_advance_receipts.push(newAdvance);
+        return sendJson(res, 201, newAdvance);
+      });
+    }
+  }
+
+  // 6. /api/advance-refunds (GET list, POST approve, POST reject)
+  if (pathname === '/api/advance-refunds' || pathname.startsWith('/api/advance-refunds/')) {
+    // GET /api/advance-refunds (list)
+    if (req.method === 'GET' && pathname === '/api/advance-refunds') {
+      let rows = [];
+      if (pg.isAvailable()) {
+        try {
+          const r = await pg.query('SELECT * FROM customer_advance_refunds ORDER BY requested_at DESC');
+          rows = r.rows || [];
+        } catch (_) {}
+      }
+      if (rows.length === 0) rows = apiData.customer_advance_refunds;
+      return sendJson(res, 200, rows);
+    }
+
+    // POST /api/advance-refunds/:id/approve
+    if (req.method === 'POST' && pathname.endsWith('/approve')) {
+      const refId = pathname.replace('/api/advance-refunds/', '').replace('/approve', '');
+      return parseBody(req, async (err, body) => {
+        if (err) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+
+        let refundRec = null;
+        if (pg.isAvailable()) {
+          try {
+            const r = await pg.query('SELECT * FROM customer_advance_refunds WHERE id = $1', [refId]);
+            refundRec = r.rows[0];
+          } catch (_) {}
+        } else {
+          refundRec = apiData.customer_advance_refunds.find(r => r.id === refId);
+        }
+
+        if (!refundRec) return sendJson(res, 404, { error: 'Refund record not found.' });
+        if (refundRec.status !== 'PENDING_APPROVAL') {
+          return sendJson(res, 400, { error: `Cannot approve refund in '${refundRec.status}' status.` });
+        }
+
+        const approver = (body.approved_by || 'Manager').trim();
+        const requester = (refundRec.requested_by || '').trim();
+
+        // Segregation of Duties Check: Requester cannot self-approve refund
+        if (requester && approver && requester.toLowerCase() === approver.toLowerCase()) {
+          return sendJson(res, 403, {
+            error: 'Segregation of duties: The requester cannot approve their own advance refund request.'
+          });
+        }
+
+        let advRec = null;
+        if (pg.isAvailable()) {
+          try {
+            const rAdv = await pg.query('SELECT * FROM customer_advance_receipts WHERE id = $1', [refundRec.advance_receipt_id]);
+            advRec = rAdv.rows[0];
+          } catch (_) {}
+        } else {
+          advRec = apiData.customer_advance_receipts.find(a => a.id === refundRec.advance_receipt_id);
+        }
+
+        if (!advRec) return sendJson(res, 404, { error: 'Linked advance receipt not found.' });
+
+        const nowIso = new Date().toISOString();
+        const refundAmt = Number(refundRec.refund_amount);
+        const newAvail = Math.max(0, Number(advRec.available_balance) - refundAmt);
+        const newRefunded = Number(advRec.refunded_amount || 0) + refundAmt;
+        const newStatus = newAvail <= 0.01 ? 'REFUNDED' : 'PARTIALLY_ADJUSTED';
+
+        refundRec.status = 'APPROVED_PAID';
+        refundRec.approved_by = approver;
+        refundRec.approved_at = nowIso;
+
+        advRec.available_balance = newAvail;
+        advRec.refunded_amount = newRefunded;
+        advRec.status = newStatus;
+        advRec.updated_at = nowIso;
+
+        if (pg.isAvailable()) {
+          try {
+            await pg.query(`
+              UPDATE customer_advance_refunds
+              SET status = 'APPROVED_PAID', approved_by = $1, approved_at = NOW()
+              WHERE id = $2
+            `, [approver, refId]);
+
+            await pg.query(`
+              UPDATE customer_advance_receipts
+              SET available_balance = $1, refunded_amount = $2, status = $3, updated_at = NOW()
+              WHERE id = $4
+            `, [newAvail, newRefunded, newStatus, advRec.id]);
+          } catch (e) {
+            console.error('[API] Refund approval DB error:', e.message);
+          }
+        }
+
+        return sendJson(res, 200, refundRec);
+      });
+    }
+
+    // POST /api/advance-refunds/:id/reject
+    if (req.method === 'POST' && pathname.endsWith('/reject')) {
+      const refId = pathname.replace('/api/advance-refunds/', '').replace('/reject', '');
+      return parseBody(req, async (err, body) => {
+        if (err) return sendJson(res, 400, { error: 'Invalid JSON payload' });
+
+        let refundRec = null;
+        if (pg.isAvailable()) {
+          try {
+            const r = await pg.query('SELECT * FROM customer_advance_refunds WHERE id = $1', [refId]);
+            refundRec = r.rows[0];
+          } catch (_) {}
+        } else {
+          refundRec = apiData.customer_advance_refunds.find(r => r.id === refId);
+        }
+
+        if (!refundRec) return sendJson(res, 404, { error: 'Refund record not found.' });
+
+        const rejectionRemarks = (body.rejection_remarks || '').trim();
+        if (!rejectionRemarks) return sendJson(res, 400, { error: 'Rejection remarks are mandatory.' });
+
+        const nowIso = new Date().toISOString();
+        refundRec.status = 'REJECTED';
+        refundRec.rejection_remarks = rejectionRemarks;
+        refundRec.approved_by = body.approved_by || 'Manager';
+        refundRec.approved_at = nowIso;
+
+        let advRec = null;
+        if (pg.isAvailable()) {
+          try {
+            const rAdv = await pg.query('SELECT * FROM customer_advance_receipts WHERE id = $1', [refundRec.advance_receipt_id]);
+            advRec = rAdv.rows[0];
+          } catch (_) {}
+        } else {
+          advRec = apiData.customer_advance_receipts.find(a => a.id === refundRec.advance_receipt_id);
+        }
+
+        if (advRec) {
+          const restoredStatus = Number(advRec.adjusted_amount || 0) > 0.01 ? 'PARTIALLY_ADJUSTED' : 'ACTIVE';
+          advRec.status = restoredStatus;
+          advRec.updated_at = nowIso;
+
+          if (pg.isAvailable()) {
+            try {
+              await pg.query(`
+                UPDATE customer_advance_refunds
+                SET status = 'REJECTED', rejection_remarks = $1, approved_by = $2, approved_at = NOW()
+                WHERE id = $3
+              `, [rejectionRemarks, refundRec.approved_by, refId]);
+
+              await pg.query(`
+                UPDATE customer_advance_receipts
+                SET status = $1, updated_at = NOW()
+                WHERE id = $2
+              `, [restoredStatus, advRec.id]);
+            } catch (e) {
+              console.error('[API] Refund reject DB error:', e.message);
+            }
+          }
+        }
+
+        return sendJson(res, 200, refundRec);
+      });
+    }
+  }
+
+  // =========================================================================
+  // RETURN TO VENDOR (RTV) & PURCHASE RETURNS (BRD v1.0)
+  // =========================================================================
+  if (pathname.startsWith('/api/rtv')) {
+    const handled = await rtvApi.handleRequest(req, res, pathname, parsedUrl);
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // HUMAN RESOURCE MANAGEMENT (HR) MODULE APIs (BRD v1.0)
+  // =========================================================================
+  if (pathname.startsWith('/api/hr')) {
+    const handled = await hrApi.handleRequest(req, res, pathname, parsedUrl);
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // GARAGE STAFF PRODUCTIVITY & INCENTIVE ENGINE APIs
+  // =========================================================================
+  if (pathname.startsWith('/api/productivity')) {
+    const handled = await productivityApi.handleRequest(req, res, pathname, parsedUrl);
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // OUTSTANDING BILLS & PAYMENT RECOVERY APIs
+  // =========================================================================
+  if (pathname.startsWith('/api/recovery')) {
+    const handled = await recoveryApi.handleRequest(req, res, pathname, parsedUrl);
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // CUSTOMER FEEDBACK & REPUTATION MANAGEMENT APIs
+  // =========================================================================
+  if (pathname.startsWith('/api/feedback')) {
+    const handled = await feedbackApi.handleRequest(req, res, pathname, parsedUrl);
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // GARAGE MARKETING, CAMPAIGNS, LEADS & BRANCH LAUNCH APIs
+  // =========================================================================
+  if (pathname.startsWith('/api/marketing')) {
+    const handled = await marketingApi.handleRequest(req, res, pathname, parsedUrl);
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // SOCIETY CAMP, COUPON & REFERRAL MANAGEMENT APIs
+  // =========================================================================
+  if (pathname.startsWith('/api/society-camps')) {
+    const handled = await societyCampApi.handleRequest(req, res, pathname, parsedUrl);
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // OFFER & COUPON VALIDATION RULES ENGINE APIs
+  // =========================================================================
+  if (pathname.startsWith('/api/offer-engine')) {
+    const handled = await offerEngineApi.handleRequest(req, res, pathname, parsedUrl);
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // WORKFLOW MANAGEMENT ENGINE APIs
+  // =========================================================================
+  if (pathname.startsWith('/api/workflows')) {
+    const handled = await workflowsApi.handleRequest(req, res, pathname, parsedUrl, {
+      pg,
+      apiData,
+      sendJson,
+      parseBody
+    });
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // PURCHASE REQUISITIONS (PR) APIs
+  // =========================================================================
+  if (pathname.startsWith('/api/purchase-requisitions')) {
+    const handled = await purchaseRequisitionsApi.handleRequest(req, res, pathname, parsedUrl, {
+      pg,
+      apiData,
+      sendJson,
+      parseBody
+    });
+    if (handled !== false) return;
+  }
+
+  // =========================================================================
+  // INVENTORY & PROCUREMENT DATA PURGE API
+  // =========================================================================
+  if (pathname === '/api/inventory/purge-procurement-stock' && req.method === 'POST') {
+    const emptyKeys = [
+      'inventoryBalances', 'inventoryTransactions', 'itemBatches',
+      'stockAdjustments', 'openingInventoryBatches',
+      'stockTransfers', 'stockTransferReceipts', 'stockTransferDiscrepancies',
+      'purchaseRequisitions', 'purchase_requisitions', 'purchase_requisition_items',
+      'purchaseOrders', 'purchase_orders', 'purchase_order_items'
+    ];
+    emptyKeys.forEach(k => { apiData[k] = []; });
+
+    if (pg.isAvailable()) {
+      const pgTables = [
+        'inventory_transactions',
+        'inventory_balances',
+        'item_batches',
+        'stock_adjustments',
+        'stock_transfer_items',
+        'stock_transfers',
+        'purchase_requisition_items',
+        'purchase_requisitions',
+        'purchase_order_items',
+        'purchase_orders'
+      ];
+      for (const tbl of pgTables) {
+        try {
+          await pg.query(`DELETE FROM ${tbl};`);
+        } catch (pgErr) {
+          console.warn(`[Purge Inventory/Procurement] Skip table ${tbl}:`, pgErr.message);
+        }
+      }
+    }
+    return sendJson(res, 200, { success: true, message: 'All Stock Balance, Adjustment, Opening Balance, Transfer, PR, and PO records removed.' });
+  }
+
+  // =========================================================================
+  // WORKSHOP CUSTOMER DATA PURGE API (Job Cards, Estimates, Bills, Delivery)
+  // =========================================================================
+  if (pathname === '/api/workshop/purge-customers' && req.method === 'POST') {
+    const emptyKeys = [
+      'customers', 'vehicles', 'jobCards', 'billingEstimates', 'estimates',
+      'draftBills', 'finalBills', 'vehicleDeliveries', 'deliveryPasses',
+      'paymentReceipts', 'payments', 'jobCardParts', 'warrantyClaims',
+      'customerAdvances', 'customerAdvanceAdjustments', 'customerAdvanceRefunds',
+      'customerWriteOffs', 'writeOffReversals', 'vehicleHandoverApprovals',
+      'vehicleHandoverRecoveries', 'customer_advances', 'customer_advance_receipts',
+      'customer_advance_adjustments', 'customer_advance_refunds', 'write_offs',
+      'customer_write_off_requests', 'write_off_reversals',
+      'vehicle_handover_approvals', 'vehicle_handover_recoveries'
+    ];
+    emptyKeys.forEach(k => { apiData[k] = []; });
+
+    if (pg.isAvailable()) {
+      const pgTables = [
+        'customer_advance_adjustments',
+        'customer_advance_refunds',
+        'customer_advance_receipts',
+        'customer_write_off_reversals',
+        'customer_write_off_requests',
+        'vehicle_handover_recoveries',
+        'vehicle_handover_approvals',
+        'customers'
+      ];
+      for (const tbl of pgTables) {
+        try {
+          await pg.query(`DELETE FROM ${tbl};`);
+        } catch (pgErr) {
+          console.warn(`[Purge Customers] Skip table ${tbl}:`, pgErr.message);
+        }
+      }
+    }
+    return sendJson(res, 200, { success: true, message: 'All customer and workshop transaction records removed from database.' });
+  }
+
+  // Unhandled API Route 404
+  if (pathname.startsWith('/api/')) {
+    return sendJson(res, 404, { error: 'API route not found', path: pathname });
   }
 
   // Static File Serving
@@ -2294,6 +5432,10 @@ server.listen(PORT, HOST, async () => {
   if (pgStatus.connected) {
     console.log(` 🐘 PostgreSQL:  CONNECTED to [${pgStatus.database}] on ${pg.poolConfig.host}:${pg.poolConfig.port}`);
     console.log(`                 Version: ${pgStatus.version.split(' ')[0]} ${pgStatus.version.split(' ')[1]}`);
+    await ensureStorageHierarchyTables();
+    await ensureFacilitySchema();
+    await ensureUserMasterHrColumns();
+    await hrApi.ensureHrTables();
   } else {
     console.log(` 💡 PostgreSQL:  OFFLINE (Using in-memory & browser storage fallback)`);
     console.log(`                 To connect live PostgreSQL:`);

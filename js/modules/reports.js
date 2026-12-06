@@ -19,14 +19,10 @@ window.ReportsModule = {
     { id: 'GRN_REGISTER', name: '10. Goods Receipt Note (GRN) Inward Register', category: 'Warehouse' },
     { id: 'QA_DEFECT_ANALYSIS', name: '11. Quality Inspection & Defect Analysis', category: 'Quality' },
     { id: 'BIN_UTILIZATION', name: '12. Warehouse & Bin Capacity Utilization', category: 'Warehouse' },
-    { id: 'PROD_CONSUMPTION_VARIANCE', name: '13. Actual Consumption vs Standard BOM', category: 'Production' },
-    { id: 'SCRAP_WASTAGE', name: '14. Scrap & Wastage Report by Work Center', category: 'Production' },
-    { id: 'FG_YIELD', name: '15. Finished Goods Production Yield', category: 'Production' },
-    { id: 'STOCK_TRANSFERS_INTRANSIT', name: '16. Inter-Facility In-Transit Transfer Report', category: 'Logistics' },
-    { id: 'SALES_DISPATCH', name: '17. Sales Dispatch & Gate Pass Register', category: 'Logistics' },
-    { id: 'REVERSE_LOGISTICS', name: '18. Reverse Logistics & Returns Summary', category: 'Quality' },
-    { id: 'CYCLE_COUNT_VARIANCE', name: '19. Physical Inventory Count Variance', category: 'Inventory' },
-    { id: 'SECURITY_AUDIT', name: '20. User Activity & Material Audit Trail', category: 'Audit' }
+    { id: 'STOCK_TRANSFERS_INTRANSIT', name: '13. Inter-Facility In-Transit Transfer Report', category: 'Logistics' },
+    { id: 'REVERSE_LOGISTICS', name: '14. Reverse Logistics & Returns Summary', category: 'Quality' },
+    { id: 'CYCLE_COUNT_VARIANCE', name: '15. Physical Inventory Count Variance', category: 'Inventory' },
+    { id: 'SECURITY_AUDIT', name: '16. User Activity & Material Audit Trail', category: 'Audit' }
   ],
 
   render(container) {
@@ -106,14 +102,8 @@ window.ReportsModule = {
         return this.renderGRNReport();
       case 'QA_DEFECT_ANALYSIS':
         return this.renderQAReport();
-      case 'PROD_CONSUMPTION_VARIANCE':
-      case 'SCRAP_WASTAGE':
-      case 'FG_YIELD':
-        return this.renderProdVarianceReport();
       case 'STOCK_TRANSFERS_INTRANSIT':
         return this.renderTransferReport();
-      case 'SALES_DISPATCH':
-        return this.renderDispatchReport();
       case 'REVERSE_LOGISTICS':
         return this.renderReturnsReport();
       case 'CYCLE_COUNT_VARIANCE':
@@ -137,7 +127,7 @@ window.ReportsModule = {
               <th>Item Name</th>
               <th>Batch #</th>
               <th class="text-right">On-Hand</th>
-              <th class="text-right">Reserved</th>
+              <th class="text-right">Transit</th>
               <th class="text-right">Available</th>
               <th class="text-right">Unit Rate</th>
               <th class="text-right">Valuation (₹)</th>
@@ -148,18 +138,24 @@ window.ReportsModule = {
             ${balances.map(b => {
               const item = window.DB.getById('items', b.item_id);
               const wh = window.DB.getById('warehouses', b.warehouse_id);
-              const bin = window.DB.getById('bins', b.bin_id);
+              const mappedRepBin = (typeof window.DB.resolveItemMappedBin === 'function')
+                ? window.DB.resolveItemMappedBin(item || b.item_id || b.item_code, b.bin_id || b.bin_code)
+                : { bin_code: (window.DB.getById('bins', b.bin_id)?.code || b.bin_id || '') };
+              const plant = window.DB.getById('plants', b.plant_id);
+              const facDisplay = plant ? (plant.code || plant.name) : (b.plant_id === 'PLANT-02' ? 'MSC-02' : 'MSC-01');
+              const batchNo = (window.DB && typeof window.DB.getBalanceBatchNumber === 'function') ? window.DB.getBalanceBatchNumber(b) : (b.batch_number || b.batch_no || 'LOT-GEN');
+              const transitQty = (window.DB && typeof window.DB.getBalanceTransitQty === 'function') ? window.DB.getBalanceTransitQty(b) : (b.in_transit ?? b.reserved ?? 0);
               const val = (b.on_hand || 0) * (b.valuation_rate || 0);
               return `
                 <tr>
-                  <td>${b.plant_id}</td>
+                  <td>${facDisplay}</td>
                   <td>${wh ? wh.code : b.warehouse_id}</td>
-                  <td class="cell-mono">${bin ? bin.code : b.bin_id}</td>
+                  <td class="cell-mono">${mappedRepBin.bin_code || 'Unassigned'}</td>
                   <td class="cell-mono cell-strong">${item?.code}</td>
                   <td class="cell-strong">${item?.name}</td>
-                  <td class="cell-mono">${b.batch_number}</td>
+                  <td class="cell-mono">${batchNo}</td>
                   <td class="cell-num">${b.on_hand} ${item?.base_uom}</td>
-                  <td class="cell-num">${b.reserved}</td>
+                  <td class="cell-num">${transitQty}</td>
                   <td class="cell-num" style="color:var(--color-success);">${b.available}</td>
                   <td class="cell-num">₹${Number(b.valuation_rate).toLocaleString('en-IN')}</td>
                   <td class="cell-num" style="font-weight:800; color:var(--primary-300);">₹${Math.round(val).toLocaleString('en-IN')}</td>
@@ -288,7 +284,30 @@ window.ReportsModule = {
   },
 
   renderAuditLedgerReport() {
-    const logs = window.DB.getAll('auditLogs');
+    const logs = window.DB.getAll('auditLogs') || [];
+    const users = window.DB.getAll('users') || [];
+    const roles = window.DB.getAll('roles') || [];
+
+    const resolveRole = (l) => {
+      const uName = String(l.user || '').trim();
+      const matchedUser = users.find(u => u && (u.full_name === uName || u.name === uName || u.username === uName || u.id === uName));
+      if (matchedUser) {
+        const r = roles.find(rx => rx && (rx.id === matchedUser.primary_role || rx.code === matchedUser.primary_role || rx.name === matchedUser.primary_role));
+        return (r && r.name) || matchedUser.role_name || matchedUser.role || matchedUser.primary_role || l.role || '—';
+      }
+      if (window.State && window.State.currentUser) {
+        const cu = window.State.currentUser;
+        if (cu.full_name === uName || cu.name === uName || cu.username === uName) {
+          return cu.role_name || cu.role || cu.primary_role || l.role || '—';
+        }
+      }
+      return l.role || l.user_role || '—';
+    };
+
+    const resolveClientIp = (l) => {
+      return l.ip || l.client_ip || l.ip_address || '127.0.0.1';
+    };
+
     return `
       <div class="table-responsive">
         <table class="data-table" id="active-report-table">
@@ -296,9 +315,11 @@ window.ReportsModule = {
             <tr>
               <th>Timestamp</th>
               <th>Operator</th>
+              <th>Role</th>
               <th>Action</th>
               <th>Module</th>
               <th>Record ID</th>
+              <th>Client IP</th>
               <th>Audit Log Details</th>
             </tr>
           </thead>
@@ -307,9 +328,11 @@ window.ReportsModule = {
               <tr>
                 <td class="cell-mono">${new Date(l.timestamp).toLocaleString('en-IN')}</td>
                 <td class="cell-strong">${l.user}</td>
+                <td><span class="badge badge-subtle" style="font-size: 10.5px;">${resolveRole(l)}</span></td>
                 <td><span class="status-pill status-in-transit">${l.action}</span></td>
                 <td><span class="status-pill status-draft">${l.module}</span></td>
                 <td class="cell-mono">${l.record_id}</td>
+                <td class="cell-mono" style="color: var(--primary-300); font-weight: 600;">${resolveClientIp(l)}</td>
                 <td>${l.details}</td>
               </tr>
             `).join('')}
@@ -495,43 +518,6 @@ window.ReportsModule = {
     `;
   },
 
-  renderProdVarianceReport() {
-    const prd = window.DB.getAll('productionOrders');
-    return `
-      <div class="table-responsive">
-        <table class="data-table" id="active-report-table">
-          <thead>
-            <tr>
-              <th>Order #</th>
-              <th>Finished Good</th>
-              <th class="text-right">Target Qty</th>
-              <th class="text-right">Completed</th>
-              <th class="text-right">Scrap</th>
-              <th>BOM Ref</th>
-              <th>Yield Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${prd.map(p => {
-              const item = window.DB.getById('items', p.item_id);
-              return `
-                <tr>
-                  <td class="cell-mono cell-strong">${p.order_number}</td>
-                  <td class="cell-strong">${item?.name}</td>
-                  <td class="cell-num">${p.target_qty}</td>
-                  <td class="cell-num" style="color:var(--color-success); font-weight:800;">${p.completed_qty}</td>
-                  <td class="cell-num" style="color:var(--color-danger);">${p.scrapped_qty || 0}</td>
-                  <td class="cell-mono">${p.bom_id}</td>
-                  <td><span class="status-pill status-approved">NORMAL YIELD</span></td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-    `;
-  },
-
   renderTransferReport() {
     const trfs = window.DB.getAll('stockTransfers');
     return `
@@ -548,48 +534,19 @@ window.ReportsModule = {
             </tr>
           </thead>
           <tbody>
-            ${trfs.map(t => `
-              <tr>
-                <td class="cell-mono cell-strong">${t.transfer_number}</td>
-                <td>${t.source_plant_id}</td>
-                <td>${t.dest_plant_id}</td>
-                <td>${t.transporter}</td>
-                <td class="cell-mono">${t.vehicle_no}</td>
-                <td><span class="status-pill status-in-transit">${t.status}</span></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    `;
-  },
-
-  renderDispatchReport() {
-    const shps = window.DB.getAll('shipments');
-    return `
-      <div class="table-responsive">
-        <table class="data-table" id="active-report-table">
-          <thead>
-            <tr>
-              <th>Gate Pass #</th>
-              <th>Shipment Ref</th>
-              <th>Customer</th>
-              <th>Vehicle #</th>
-              <th>Transporter</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${shps.map(s => {
-              const c = window.DB.getById('customers', s.customer_id);
+            ${trfs.map(t => {
+              const sPlant = window.DB.getById('plants', t.source_plant_id);
+              const dPlant = window.DB.getById('plants', t.dest_plant_id);
+              const sDisplay = sPlant ? (sPlant.code || sPlant.name) : (t.source_plant_id === 'PLANT-02' ? 'MSC-02' : 'MSC-01');
+              const dDisplay = dPlant ? (dPlant.code || dPlant.name) : (t.dest_plant_id === 'PLANT-02' ? 'MSC-02' : 'MSC-01');
               return `
                 <tr>
-                  <td class="cell-mono cell-strong">${s.gate_pass_no}</td>
-                  <td class="cell-mono">${s.shipment_number}</td>
-                  <td class="cell-strong">${c?.name}</td>
-                  <td class="cell-mono">${s.vehicle_no}</td>
-                  <td>${s.transporter}</td>
-                  <td><span class="status-pill status-approved">${s.status}</span></td>
+                  <td class="cell-mono cell-strong">${t.transfer_number}</td>
+                  <td>${sDisplay}</td>
+                  <td>${dDisplay}</td>
+                  <td>${t.transporter}</td>
+                  <td class="cell-mono">${t.vehicle_no}</td>
+                  <td><span class="status-pill status-in-transit">${t.status}</span></td>
                 </tr>
               `;
             }).join('')}

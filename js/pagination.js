@@ -137,10 +137,10 @@
      * @returns {string} HTML markup
      */
     render(options = {}) {
-      const totalRecords = options.totalRecords || 0;
-      const pageSize = options.pageSize || DEFAULT_PAGE_SIZE;
+      const totalRecords = options.totalRecords !== undefined ? options.totalRecords : (options.pagination && options.pagination.totalRecords !== undefined ? options.pagination.totalRecords : 0);
+      const pageSize = options.pageSize || (options.pagination && options.pagination.pageSize) || DEFAULT_PAGE_SIZE;
+      let currentPage = options.currentPage || (options.pagination && options.pagination.currentPage) || 1;
       const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
-      let currentPage = options.currentPage || 1;
       if (currentPage > totalPages) currentPage = totalPages;
       if (currentPage < 1) currentPage = 1;
 

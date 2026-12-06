@@ -1269,7 +1269,7 @@ window.ItemDashboardModule = {
             <span class="dash-tag dash-tag-info" style="font-size: 11px;">
               Audit Log Active
             </span>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="window.location.hash='#/audit'" style="font-size: 12px; border: 1px solid var(--border-subtle);">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="window.location.hash='#/reports'" style="font-size: 12px; border: 1px solid var(--border-subtle);">
               <span>Full Audit Trail &rarr;</span>
             </button>
           </div>
@@ -1805,7 +1805,7 @@ window.ItemDashboardModule = {
   exportItemsCsv() {
     const allItems = (window.DB && typeof window.DB.getAll === 'function' ? window.DB.getAll('items') : []) || [];
     const headers = ['id', 'code', 'name', 'category_id', 'item_type', 'brand', 'base_uom', 'hsn_code', 'standard_cost', 'sale_price', 'status'];
-    
+
     const rows = allItems.slice(0, 100).map(i => [
       `"${i.id || ''}"`,
       `"${i.code || ''}"`,
@@ -1824,7 +1824,7 @@ window.ItemDashboardModule = {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `item_master_export_${new Date().toISOString().slice(0,10)}.csv`);
+    link.setAttribute('download', `item_master_export_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

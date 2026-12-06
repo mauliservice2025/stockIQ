@@ -14,72 +14,133 @@ window.TaxMasterModule = {
   currentPage: 1,
   pageSize: 10,
 
+  escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
   render(container) {
+    if (window.OrgLocationModule && typeof window.OrgLocationModule.render === 'function') {
+      window.OrgLocationModule.activeTab = 'TAX_MASTER';
+      window.OrgLocationModule.render(container);
+      return;
+    }
     if (!container) container = document.getElementById('view-container');
     if (!container) return;
 
-    // Ensure page top bar is hidden so layout is consistent with Masters modules
-    const pageTopBar = (typeof document !== 'undefined' && document.getElementById) 
-      ? (document.getElementById('page-top-bar') || (document.querySelector && document.querySelector('.page-top-bar'))) 
-      : null;
+    const pageTopBar = document.getElementById('page-top-bar') || (document.querySelector && document.querySelector('.page-top-bar'));
     if (pageTopBar) pageTopBar.style.display = 'none';
 
-    container.innerHTML = `
-      <!-- Tax Master Top Row: Title (Left) + Search, Status & Actions (Right) -->
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 4px; margin-bottom: 16px; flex-wrap: wrap;">
-        <!-- Left: Page Title -->
-        <h2 style="font-size: 20px; font-weight: 700; margin: 0; color: var(--text-primary); font-family: var(--font-sans, 'Inter', sans-serif);">
-          Tax Master
-        </h2>
+    container.innerHTML = this.renderContentCard();
+  },
 
-        <!-- Right: Clean Toolbar Controls (Search, Status Filter, Calculator, Export, Add) -->
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <!-- Search input -->
-          <div style="position: relative; display: inline-flex; align-items: center;">
-            <input 
-              type="text" 
-              id="tax-master-search-input"
-              class="form-control form-control-sm" 
-              placeholder="Search code, slab name..." 
-              value="${this.searchTerm}" 
-              oninput="window.TaxMasterModule.setSearch(this.value)" 
-              style="width: 240px; height: 32px; font-size: 13px; padding-right: 24px;" 
-            />
-            <button 
-              id="tax-master-search-clear" 
-              type="button" 
-              onclick="window.TaxMasterModule.clearSearch()" 
-              style="position: absolute; right: 6px; background: none; border: none; color: var(--text-muted); cursor: pointer; display: ${this.searchTerm ? 'block' : 'none'}; font-size: 14px;"
-            >&times;</button>
+  renderTab(container) {
+    if (!container) container = document.getElementById('org-location-tab-content');
+    return this.renderContentCard();
+  },
+
+  renderContentCard() {
+    return `
+      <div class="content-card" id="tax-master-wrapper" style="font-family: var(--font-sans, 'Inter', sans-serif);">
+        <!-- Header Banner: Title, Upper Filters & Action Buttons -->
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border-subtle); padding: 8px 12px; margin-bottom: 10px;">
+          <!-- Left: Icon & Title -->
+          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+            <span style="font-size: 16px;">💰</span>
+            <h2 style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin: 0; white-space: nowrap;">
+              Tax Master
+            </h2>
           </div>
 
-          <!-- Status filter -->
-          <select id="tax-master-status-select" class="form-control form-control-sm" onchange="window.TaxMasterModule.setStatusFilter(this.value)" style="width: 125px; height: 32px; font-size: 13px;">
-            <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
-            <option value="Active" ${this.statusFilter === 'Active' ? 'selected' : ''}>● Active</option>
-            <option value="Inactive" ${this.statusFilter === 'Inactive' ? 'selected' : ''}>○ Inactive</option>
-          </select>
+          <!-- Upper Side Filters -->
+          <div id="tax-master-filters" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <!-- Search input -->
+            <div style="position: relative; width: 220px; flex-shrink: 0;">
+              <input 
+                type="text" 
+                id="tax-master-search-input"
+                class="form-control form-control-sm"
+                placeholder="Search code, slab name..."
+                value="${this.escapeHtml(this.searchTerm)}"
+                oninput="window.TaxMasterModule.setSearch(this.value)"
+                style="padding-left: 28px !important; padding-right: 24px !important; width: 100%; height: 28px; font-size: 11px;"
+              />
+              <span style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-muted); pointer-events: none;">🔍</span>
+              ${this.searchTerm ? `
+                <button type="button" onclick="window.TaxMasterModule.clearSearch()" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;">&times;</button>
+              ` : ''}
+            </div>
 
-          <!-- Quick Action: Tax Calculator Simulator -->
-          <button class="btn btn-secondary btn-sm" onclick="window.TaxMasterModule.showCalculatorModal()" title="Open Interactive GST Tax Calculator" style="height: 32px; font-size: 13px; font-weight: 600; color: var(--primary-300);">
-            <span>⚡ Tax Calculator</span>
-          </button>
+            <!-- Classification Filter -->
+            <select 
+              id="tax-master-classification-select"
+              class="form-control form-control-sm"
+              onchange="window.TaxMasterModule.setClassificationFilter(this.value)"
+              style="width: 155px; height: 28px; font-size: 11px; flex-shrink: 0;"
+            >
+              <option value="ALL" ${this.classificationFilter === 'ALL' ? 'selected' : ''}>📑 All Tax Slabs</option>
+              <option value="SYSTEM" ${this.classificationFilter === 'SYSTEM' ? 'selected' : ''}>🏢 Standard GST</option>
+              <option value="USER" ${this.classificationFilter === 'USER' ? 'selected' : ''}>⚙️ Custom Slabs</option>
+            </select>
 
-          <!-- Actions: Export CSV & Add Tax Slab -->
-          <button class="btn btn-secondary btn-sm" onclick="window.TaxMasterModule.exportCsv()" title="Export Tax Slabs to CSV" style="height: 32px; font-size: 13px;">
-            <span>Export CSV</span>
-          </button>
-          <button id="tax-master-add-btn" class="btn btn-primary btn-sm" onclick="window.TaxMasterModule.showAddModal()" style="height: 32px; font-size: 13px;">
-            <span>+ Add Tax Slab</span>
-          </button>
+            <!-- Status Filter -->
+            <select 
+              id="tax-master-status-select"
+              class="form-control form-control-sm"
+              onchange="window.TaxMasterModule.setStatusFilter(this.value)"
+              style="width: 115px; height: 28px; font-size: 11px; flex-shrink: 0;"
+            >
+              <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
+              <option value="Active" ${this.statusFilter === 'Active' ? 'selected' : ''}>● Active</option>
+              <option value="Inactive" ${this.statusFilter === 'Inactive' ? 'selected' : ''}>○ Inactive</option>
+            </select>
+
+            ${(this.searchTerm || this.classificationFilter !== 'ALL' || this.statusFilter !== 'ALL') ? `
+              <button class="btn btn-secondary btn-sm" onclick="window.TaxMasterModule.resetFilters()" title="Reset all search & filter controls" style="height: 28px; font-size: 11px; line-height: 1; padding: 0 8px;">
+                Clear
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Action Buttons -->
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0;">
+            <button class="btn btn-secondary btn-sm" onclick="window.TaxMasterModule.showCalculatorModal()" title="Open Interactive GST Tax Calculator" style="height: 28px; font-size: 11px; font-weight: 600; color: var(--primary-300); padding: 0 8px;">
+              ⚡ Tax Calculator
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="window.TaxMasterModule.exportCsv()" title="Export Tax Slabs to CSV" style="height: 28px; font-size: 11px; padding: 0 8px;">
+              Export CSV
+            </button>
+            <button id="tax-master-add-btn" class="btn btn-primary btn-sm" onclick="window.TaxMasterModule.showAddModal()" style="font-weight: 600; height: 28px; font-size: 11px; padding: 0 10px;">
+              + Add Tax Slab
+            </button>
+          </div>
+        </div>
+
+        <!-- Data Table Container -->
+        <div id="tax-master-table-content">
+          ${this.renderTableContent()}
         </div>
       </div>
-
-      <!-- Simple One Screen Content: Data Table -->
-      <div id="tax-master-table-content">
-        ${this.renderTableContent()}
-      </div>
     `;
+  },
+
+  resetFilters() {
+    this.searchTerm = '';
+    this.classificationFilter = 'ALL';
+    this.statusFilter = 'ALL';
+    this.currentPage = 1;
+    const searchInput = document.getElementById('tax-master-search-input');
+    if (searchInput) searchInput.value = '';
+    const classSelect = document.getElementById('tax-master-classification-select');
+    if (classSelect) classSelect.value = 'ALL';
+    const statusSelect = document.getElementById('tax-master-status-select');
+    if (statusSelect) statusSelect.value = 'ALL';
+    this.refreshTable();
   },
 
   switchTab(tab) {
@@ -232,8 +293,7 @@ window.TaxMasterModule = {
     const paged = filtered.slice(startIndex, startIndex + this.pageSize);
 
     return `
-      <div class="content-card">
-        <div class="table-responsive">
+      <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
@@ -367,7 +427,6 @@ window.TaxMasterModule = {
         </div>
 
         ${this.renderPagination(totalRecords, totalPages, startIndex, paged.length)}
-      </div>
     `;
   },
 
@@ -463,7 +522,7 @@ window.TaxMasterModule = {
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div>
             <label class="form-label">Tax Code <span style="color: var(--color-danger)">*</span></label>
-            <input type="text" id="new-tax-code" class="form-control" placeholder="e.g. GST03-CUSTOM, CUST-CESS-01" required maxlength="20" style="text-transform: uppercase; font-family: var(--font-mono); font-weight: 700;" />
+            <input type="text" id="new-tax-code" class="form-control" placeholder="e.g. CUST-GST-01, CUST-CESS-01" required maxlength="20" style="text-transform: uppercase; font-family: var(--font-mono); font-weight: 700;" />
           </div>
           <div>
             <label class="form-label">Tax Type <span style="color: var(--color-danger)">*</span></label>
@@ -480,7 +539,7 @@ window.TaxMasterModule = {
 
         <div>
           <label class="form-label">Tax Slab Display Name <span style="color: var(--color-danger)">*</span></label>
-          <input type="text" id="new-tax-name" class="form-control" placeholder="e.g. Special GST 3%, Luxury Cess 12%" required />
+          <input type="text" id="new-tax-name" class="form-control" placeholder="e.g. Concessional GST 3%, Luxury Cess 12%" required />
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border-subtle); padding: 12px; border-radius: 6px;">

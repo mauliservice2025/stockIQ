@@ -3,49 +3,34 @@
    Personalized Quick Access Bar with Max 7 Pins, Reordering & RBAC
    ========================================================================== */
 
-(function() {
+(function () {
   'use strict';
 
   // Canonical Sub-Module Registry across ISCM platform
   const SUBMODULE_REGISTRY = [
     // 1. Procurement
-    { id: 'purchase-planning', title: 'MRP & Planning', route: '#/purchase-planning', icon: '📋', group: 'Procurement', permCode: 'PLANNING' },
-    { id: 'requisitions', title: 'Requisitions (PR)', route: '#/requisitions', icon: '📝', group: 'Procurement', permCode: 'REQUISITIONS' },
     { id: 'orders', title: 'Purchase Orders (PO)', route: '#/orders', icon: '🛒', group: 'Procurement', permCode: 'ORDERS' },
     { id: 'grn', title: 'Goods Receipt (GRN)', route: '#/grn', icon: '📥', group: 'Procurement', permCode: 'GRN' },
     { id: 'suppliers', title: 'Supplier & Vendor Master', route: '#/suppliers', icon: '🚚', group: 'Procurement', permCode: 'SUPPLIER_MASTER' },
+    { id: 'returns', title: 'Return to Vendor (RTV) & Purchase Returns', route: '#/returns', icon: '↩️', group: 'Procurement', permCode: 'RETURNS' },
 
-    // 2. Quality & Warehousing
-    { id: 'quality', title: 'Quality Inspection', route: '#/quality', icon: '🔬', group: 'Quality & Storage', permCode: 'QUALITY' },
-    { id: 'putaway', title: 'Directed Putaway', route: '#/putaway', icon: '📦', group: 'Quality & Storage', permCode: 'PUTAWAY' },
-    { id: 'warehouse-map', title: 'Warehouse Visualizer', route: '#/warehouse-map', icon: '🗺️', group: 'Quality & Storage', permCode: 'WAREHOUSE_MAP' },
+    // 3. Inventory Management
+    { id: 'inventory', title: 'Stock Balances', route: '#/inventory', icon: '🏬', group: 'Inventory Management', permCode: 'INVENTORY' },
+    { id: 'adjustments', title: 'Stock Adjustment', route: '#/adjustments', icon: '⚖️', group: 'Inventory Management', permCode: 'ADJUSTMENTS' },
+    { id: 'opening-balance', title: 'Opening Balance', route: '#/opening-balance', icon: '📦', group: 'Inventory Management', permCode: 'OPENING_BALANCE' },
+    { id: 'transfers', title: 'Stock Transfer', route: '#/transfers', icon: '🔄', group: 'Inventory Management', permCode: 'TRANSFERS' },
+    { id: 'receive-transfers', title: 'Receive Stock Transfer', route: '#/receive-transfers', icon: '📥', group: 'Inventory Management', permCode: 'RECEIVE_TRANSFERS' },
 
-    // 3. Inventory & Logistics
-    { id: 'inventory', title: 'Stock Balances', route: '#/inventory', icon: '🏬', group: 'Inventory & Logistics', permCode: 'INVENTORY' },
-    { id: 'opening-balance', title: 'Opening Balance', route: '#/opening-balance', icon: '📦', group: 'Inventory & Logistics', permCode: 'OPENING_BALANCE' },
-    { id: 'transfers', title: 'Stock Transfer', route: '#/transfers', icon: '🔄', group: 'Inventory & Logistics', permCode: 'TRANSFERS' },
-    { id: 'receive-transfers', title: 'Receive Stock Transfer', route: '#/receive-transfers', icon: '📥', group: 'Inventory & Logistics', permCode: 'RECEIVE_TRANSFERS' },
-
-    // 4. Manufacturing
-    { id: 'production', title: 'Work Orders & BOM', route: '#/production', icon: '⚙️', group: 'Manufacturing', permCode: 'PRODUCTION' },
-
-    // 5. Outbound Sales & Dispatch
-    { id: 'dispatch', title: 'Dispatch & Gate Pass', route: '#/dispatch', icon: '📤', group: 'Outbound Logistics', permCode: 'DISPATCH' },
-
-    // 6. Audits & Reports
-    { id: 'returns', title: 'Reverse Logistics (RMA)', route: '#/returns', icon: '↩️', group: 'Audits & Reports', permCode: 'RETURNS' },
-    { id: 'adjustments', title: 'Cycle Counts & Adjust', route: '#/adjustments', icon: '⚖️', group: 'Audits & Reports', permCode: 'ADJUSTMENTS' },
-    { id: 'reports', title: 'Executive MIS Reports', route: '#/reports', icon: '📈', group: 'Audits & Reports', permCode: 'REPORTS' },
-    { id: 'audit', title: 'Audit Trail Log', route: '#/audit', icon: '🛡️', group: 'Audits & Reports', permCode: 'AUDIT' },
-
-    // 7. Billing & Workshop Suite (Two-Wheeler Service Center Flow)
+    // 5. Billing & Workshop Suite (Two-Wheeler Service Center Flow)
     { id: 'billing-dashboard', title: 'Billing Dashboard', route: '#/billing-dashboard', icon: '📊', group: 'Billing & Workshop', permCode: 'BILLING_DASHBOARD' },
     { id: 'job-cards', title: 'Job Card', route: '#/job-cards', icon: '🏍️', group: 'Billing & Workshop', permCode: 'STORE_TX_JOB_CARD_ISSUE' },
     { id: 'billing-estimates', title: 'Estimate', route: '#/billing-estimates', icon: '📝', group: 'Billing & Workshop', permCode: 'BILLING_ESTIMATES' },
     { id: 'customer-billing', title: 'Billing', route: '#/customer-billing', icon: '💳', group: 'Billing & Workshop', permCode: 'CUSTOMER_BILLING' },
-    { id: 'draft-bills', title: 'Draft Bill', route: '#/draft-bills', icon: '📄', group: 'Billing & Workshop', permCode: 'DRAFT_BILLS' },
-    { id: 'final-bills', title: 'Bill List', route: '#/final-bills', icon: '🧾', group: 'Billing & Workshop', permCode: 'FINAL_BILLS' },
     { id: 'vehicle-delivery', title: 'Vehicle Delivery', route: '#/vehicle-delivery', icon: '🏁', group: 'Billing & Workshop', permCode: 'VEHICLE_DELIVERY' },
+
+    // 6. MIS Reports
+    { id: 'reports', title: 'Executive MIS Reports', route: '#/reports', icon: '📈', group: 'MIS Reports', permCode: 'REPORTS' },
+    { id: 'mis-bill-register', title: 'Bill Register & Summary', route: '#/mis-reports?report=BILL_REGISTER', icon: '📑', group: 'MIS Reports', permCode: 'REPORTS' },
 
     // 8. Item Master Setup Suite
     { id: 'item-dashboard', title: 'Item Master Dashboard', route: '#/item-dashboard', icon: '📦', group: 'Item Master Setup', permCode: 'STORE_MASTER' },
@@ -57,9 +42,6 @@
     { id: 'vehicle-compatibility', title: 'Vehicle Compatibility', route: '#/vehicle-compatibility', icon: '🏍️', group: 'Item Master Setup', permCode: 'STORE_VEHICLE_COMPAT' },
     { id: 'uom-master', title: 'UOM Master', route: '#/uom-master', icon: '📏', group: 'Item Master Setup', permCode: 'STORE_MASTER' },
     { id: 'hsn-master', title: 'HSN/SAC Master', route: '#/hsn-master', icon: '📜', group: 'Item Master Setup', permCode: 'STORE_MASTER' },
-    { id: 'stock-counts', title: 'Physical Count & Adjust', route: '#/stock-counts', icon: '📋', group: 'Item Master Setup', permCode: 'STORE_TX_PHYSICAL_COUNT' },
-    { id: 'warranty-scrap', title: 'Warranty & Scrap Stores', route: '#/warranty-scrap', icon: '♻️', group: 'Item Master Setup', permCode: 'STORE_TX_WARRANTY_RETURN' },
-    { id: 'inventory-rules', title: 'Inventory Rules & Access', route: '#/inventory-rules', icon: '⚖️', group: 'Item Master Setup', permCode: 'STORE_INVENTORY_RULES' },
     { id: 'stock-ledger', title: 'Stock Ledger & Valuation', route: '#/stock-ledger', icon: '📚', group: 'Item Master Setup', permCode: 'STORE_STOCK_LEDGER' },
 
     // 9. Store Master Setup Suite
@@ -87,11 +69,7 @@
     { id: 'roles', title: 'Role Master', route: '#/roles', icon: '🎭', group: 'User Roles & Security', permCode: 'ROLE_MASTER' },
     { id: 'permissions', title: 'Permission Master', route: '#/permissions', icon: '🔑', group: 'User Roles & Security', permCode: 'PERMISSIONS' },
     { id: 'role-permissions', title: 'Role-Permission Matrix', route: '#/role-permissions', icon: '🔀', group: 'User Roles & Security', permCode: 'ROLE_PERM_MAP' },
-    { id: 'user-roles', title: 'User-Role Hierarchy', route: '#/user-roles', icon: '👥', group: 'User Roles & Security', permCode: 'USER_ROLE_MAP' },
-    { id: 'sod-rules', title: 'Segregation of Duties (SoD)', route: '#/sod-rules', icon: '⚖️', group: 'User Roles & Security', permCode: 'SOD_RULES' },
     { id: 'approval-authorities', title: 'Approval Limits & Authority', route: '#/approval-authorities', icon: '💼', group: 'User Roles & Security', permCode: 'APPROVAL_LIMITS' },
-    { id: 'delegations', title: 'Delegations & Temp Access', route: '#/delegations', icon: '🤝', group: 'User Roles & Security', permCode: 'DELEGATIONS' },
-    { id: 'access-requests', title: 'Access Request Workflow', route: '#/access-requests', icon: '📩', group: 'User Roles & Security', permCode: 'ACCESS_REQUESTS' },
     { id: 'password-policy', title: 'Password Policy Config', route: '#/password-policy', icon: '🔒', group: 'User Roles & Security', permCode: 'PASSWORD_POLICY' },
     { id: 'login-security', title: 'Login Security & Lockouts', route: '#/login-security', icon: '⛔', group: 'User Roles & Security', permCode: 'LOGIN_SECURITY' },
     { id: 'sessions', title: 'Live User Sessions', route: '#/sessions', icon: '💻', group: 'User Roles & Security', permCode: 'SESSIONS' },
@@ -105,7 +83,21 @@
     { id: 'reminder-processing', title: 'Reminder Processing', route: '#/reminder-processing', icon: '⚡', group: 'Customer Relationship (CRM)', permCode: 'REMINDER_PROCESS' },
     { id: 'reminder-history', title: 'Reminder History', route: '#/reminder-history', icon: '📜', group: 'Customer Relationship (CRM)', permCode: 'REMINDER_HISTORY' },
     { id: 'reminder-reports', title: 'Reminder Reports', route: '#/reminder-reports', icon: '📈', group: 'Customer Relationship (CRM)', permCode: 'REMINDER_REPORTS' },
-    { id: 'message-templates', title: 'Message Template Master', route: '#/message-templates', icon: '💬', group: 'Customer Relationship (CRM)', permCode: 'REMINDER_TEMPLATES' }
+    { id: 'message-templates', title: 'Message Template Master', route: '#/message-templates', icon: '💬', group: 'Customer Relationship (CRM)', permCode: 'REMINDER_TEMPLATES' },
+
+    // 13. Human Resources (HR)
+    { id: 'hr-dashboard', title: 'HR Dashboard', route: '#/hr-dashboard', icon: '🧑‍💼', group: 'Human Resources (HR)', permCode: 'HR_DASHBOARD' },
+    { id: 'hr-employees', title: 'Employee Master', route: '#/hr-employees', icon: '👥', group: 'Human Resources (HR)', permCode: 'HR_EMPLOYEES' },
+    { id: 'hr-attendance', title: 'Attendance Punch & Kiosk', route: '#/hr-attendance', icon: '⏱️', group: 'Human Resources (HR)', permCode: 'HR_ATTENDANCE_PUNCH' },
+    { id: 'hr-register', title: 'Daily Attendance Register', route: '#/hr-register', icon: '📋', group: 'Human Resources (HR)', permCode: 'HR_DAILY_REGISTER' },
+    { id: 'hr-shifts', title: 'Shifts & Weekly-Off Rosters', route: '#/hr-shifts', icon: '🔄', group: 'Human Resources (HR)', permCode: 'HR_SHIFTS_ROSTERS' },
+    { id: 'hr-corrections', title: 'Corrections, Manual & On-Duty', route: '#/hr-corrections', icon: '✏️', group: 'Human Resources (HR)', permCode: 'HR_CORRECTIONS' },
+    { id: 'hr-leave', title: 'Leave Management & Comp-Off', route: '#/hr-leave', icon: '🏖️', group: 'Human Resources (HR)', permCode: 'HR_LEAVE' },
+    { id: 'hr-overtime', title: 'Overtime Management', route: '#/hr-overtime', icon: '⚡', group: 'Human Resources (HR)', permCode: 'HR_OVERTIME' },
+    { id: 'hr-monthly-close', title: 'Monthly Lock & Payroll Export', route: '#/hr-monthly-close', icon: '🔒', group: 'Human Resources (HR)', permCode: 'HR_MONTH_CLOSE' },
+    { id: 'hr-separation', title: 'Separation & Exit Clearance', route: '#/hr-separation', icon: '🚪', group: 'Human Resources (HR)', permCode: 'HR_SEPARATION' },
+    { id: 'hr-reports', title: 'HR & Statutory Reports', route: '#/hr-reports', icon: '📈', group: 'Human Resources (HR)', permCode: 'HR_REPORTS' },
+    { id: 'hr-policies', title: 'HR Policies & Privacy', route: '#/hr-policies', icon: '⚙️', group: 'Human Resources (HR)', permCode: 'HR_POLICY_CONFIG' }
   ];
 
   class PinnedSubmodulesController {
@@ -267,12 +259,11 @@
       if (exact) return exact;
 
       // Aliases
-      if (cleanHash === '#/inventory-opening' || cleanHash === '#/opening-balance-config') {
+      if (cleanHash === '#/inventory-opening') {
         return this.getSubmoduleById('opening-balance');
       }
       if (cleanHash === '#/billing') return this.getSubmoduleById('billing-dashboard');
       if (cleanHash === '#/job-card-parts') return this.getSubmoduleById('job-cards');
-      if (cleanHash === '#/bill-list') return this.getSubmoduleById('final-bills');
       if (cleanHash === '#/store-inventory') return this.getSubmoduleById('store-master');
       if (cleanHash === '#/item-subcategories') return this.getSubmoduleById('item-categories');
       if (cleanHash === '#/countries' || cleanHash === '#/states' || cleanHash === '#/districts' || cleanHash === '#/cities' || cleanHash === '#/pincodes') {
@@ -288,6 +279,17 @@
     }
 
     getUserPins() {
+      // Automatically purge retired 'final-bills' pin if present
+      if (typeof window !== 'undefined' && window.DB && typeof window.DB.getUserPinnedSubmodules === 'function') {
+        const uid = (window.State && window.State.currentUser && window.State.currentUser.id) || 'USER-ADMIN';
+        const raw = window.DB.getUserPinnedSubmodules(uid) || [];
+        if (raw.some(p => p.submodule_id === 'final-bills' || p.submodule_id === 'bill-list')) {
+          const cleaned = raw.filter(p => p.submodule_id !== 'final-bills' && p.submodule_id !== 'bill-list');
+          if (window.DB.setUserPinnedSubmodules) {
+            window.DB.setUserPinnedSubmodules(uid, cleaned);
+          }
+        }
+      }
       const userId = this.getCurrentUserId();
       if (!window.DB || typeof window.DB.getUserPinnedSubmodules !== 'function') return [];
       const rawPins = window.DB.getUserPinnedSubmodules(userId);
@@ -427,9 +429,9 @@
           <div class="pinned-bar-inner">
             <div class="pinned-chips-scroll" id="pinned-chips-scroll">
               ${pins.map(p => {
-                const sub = p.submodule;
-                const isActive = (sub.id === currentSubId) || (sub.route === hash);
-                return `
+          const sub = p.submodule;
+          const isActive = (sub.id === currentSubId) || (sub.route === hash);
+          return `
                   <div class="pinned-chip ${isActive ? 'active' : ''}" data-submodule-id="${sub.id}" title="${sub.title} (${sub.group})">
                     <a href="${sub.route}" class="pinned-chip-link" onclick="window.PinnedSubmodulesModule.onChipClick(event, '${sub.route}')">
                       <span class="pinned-chip-icon">${sub.icon}</span>
@@ -438,7 +440,7 @@
                     <button type="button" class="pinned-chip-unpin" title="Unpin ${sub.title}" onclick="window.PinnedSubmodulesModule.unpin('${sub.id}', event)">✕</button>
                   </div>
                 `;
-              }).join('')}
+        }).join('')}
             </div>
           </div>
         `;
@@ -532,7 +534,7 @@
       const hash = (typeof window !== 'undefined' && window.location && window.location.hash) ? window.location.hash : '#/dashboard';
       const isBillingRoute = [
         '#/billing-dashboard', '#/job-cards', '#/billing-estimates',
-        '#/customer-billing', '#/final-bills', '#/vehicle-delivery', '#/draft-bills'
+        '#/customer-billing', '#/vehicle-delivery'
       ].some(r => hash.startsWith(r));
 
       if (hash === '#/login' || hash === '#/grn' || isBillingRoute) {
@@ -671,10 +673,10 @@
                     <div style="font-size: 12px; color: var(--text-muted); max-width: 380px; margin: 0 auto;">Select sub-modules from the catalog below to pin them to your top bar for 1-click access.</div>
                   </div>
                 ` : pins.map((p, idx) => {
-                  const sub = p.submodule;
-                  const isFirst = idx === 0;
-                  const isLast = idx === pins.length - 1;
-                  return `
+        const sub = p.submodule;
+        const isFirst = idx === 0;
+        const isLast = idx === pins.length - 1;
+        return `
                     <div class="manage-pin-item" data-id="${sub.id}" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); transition: all 0.2s;">
                       <div style="display: flex; align-items: center; gap: 12px;">
                         <span style="width: 22px; height: 22px; border-radius: 50%; background: rgba(99, 102, 241, 0.12); color: var(--primary-400); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; font-family: var(--font-mono);">
@@ -699,7 +701,7 @@
                       </div>
                     </div>
                   `;
-                }).join('')}
+      }).join('')}
               </div>
             </div>
 

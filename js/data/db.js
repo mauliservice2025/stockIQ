@@ -231,7 +231,7 @@ class DatabaseLayer {
           parsed.vehicleDeliveries = [];
           parsed.customers = [];
           parsed.vehicles = [];
-          parsed.creditNotes = [];
+          delete parsed.creditNotes;
           parsed.jobCardParts = [];
           if (parsed.payments) parsed.payments = [];
           parsed._workshop_all_customers_purged_v3 = true;
@@ -249,7 +249,7 @@ class DatabaseLayer {
           parsed.draftBills = [];
           parsed.finalBills = [];
           parsed.vehicleDeliveries = [];
-          parsed.creditNotes = [];
+          delete parsed.creditNotes;
           parsed.paymentReceipts = [];
           parsed.jobCardParts = [];
           if (parsed.payments) parsed.payments = [];
@@ -264,7 +264,7 @@ class DatabaseLayer {
           parsed.draftBills = [];
           parsed.finalBills = [];
           parsed.vehicleDeliveries = [];
-          parsed.creditNotes = [];
+          delete parsed.creditNotes;
           parsed.paymentReceipts = [];
           parsed.jobCardParts = [];
           parsed.customers = [];
@@ -284,7 +284,7 @@ class DatabaseLayer {
           parsed.vehicleDeliveries = [];
           parsed.customers = [];
           parsed.vehicles = [];
-          parsed.creditNotes = [];
+          delete parsed.creditNotes;
           parsed.paymentReceipts = [];
           parsed.jobCardParts = [];
           if (parsed.payments) parsed.payments = [];
@@ -304,7 +304,7 @@ class DatabaseLayer {
           if (parsed.deliveryPasses) parsed.deliveryPasses = [];
           parsed.customers = [];
           parsed.vehicles = [];
-          parsed.creditNotes = [];
+          delete parsed.creditNotes;
           parsed.paymentReceipts = [];
           parsed.jobCardParts = [];
           if (parsed.payments) parsed.payments = [];
@@ -319,6 +319,22 @@ class DatabaseLayer {
           updated = true;
         }
 
+
+        // Purge Stock Balance, Stock Adjustment, Opening Balance, Stock Transfer, Receive Stock Transfer, PR & PO per user request
+        if (!parsed._inventory_and_procurement_purged_v1) {
+          parsed.inventoryBalances = [];
+          parsed.inventoryTransactions = [];
+          parsed.itemBatches = [];
+          parsed.stockAdjustments = [];
+          parsed.openingInventoryBatches = [];
+          parsed.stockTransfers = [];
+          parsed.stockTransferReceipts = [];
+          parsed.stockTransferDiscrepancies = [];
+          parsed.purchaseRequisitions = [];
+          parsed.purchaseOrders = [];
+          parsed._inventory_and_procurement_purged_v1 = true;
+          updated = true;
+        }
 
         // Purge legacy STORE_TX_STOCK_TRANSFER from permissions and role_permissions
         if (parsed.permissions && Array.isArray(parsed.permissions)) {
@@ -365,7 +381,7 @@ class DatabaseLayer {
           updated = true;
         }
         if (!Array.isArray(parsed.creditNotes)) {
-          parsed.creditNotes = [];
+          delete parsed.creditNotes;
           updated = true;
         }
         if (!Array.isArray(parsed.paymentReceipts)) {
@@ -1866,8 +1882,8 @@ class DatabaseLayer {
 
           // Items / SKU Catalog intentionally purged from mock data
 
-          // Two-Wheeler BRD: Merge storage locations, boms & balances
-          ['zones', 'racks', 'shelves', 'bins', 'boms', 'inventoryBalances'].forEach(coll => {
+          // Two-Wheeler BRD: Merge storage locations & boms (do not re-seed inventoryBalances)
+          ['zones', 'racks', 'shelves', 'bins', 'boms'].forEach(coll => {
             if (initData[coll] && parsed[coll]) {
               initData[coll].forEach(item => {
                 if (!parsed[coll].some(p => p.id === item.id)) {
@@ -1886,7 +1902,6 @@ class DatabaseLayer {
             'vehicleModels',
             'itemVehicleCompatibility',
             'inventoryRules',
-            'jobCards',
             'warrantyClaims',
             'scrapDisposals',
             'stockCountSessions',
@@ -2012,6 +2027,63 @@ class DatabaseLayer {
           }
         }
 
+        // One-time clean reset after all merges/auto-heals: zero stock in both branches and clear PO, GRN, opening balance, and customer/billing transactions
+        if (typeof localStorage !== 'undefined' && localStorage.getItem('STOCKIQ_CLEAN_SLATE_20261129_V4') !== 'done') {
+          const emptyCollections = [
+            'inventoryBalances', 'inventoryTransactions', 'stockAdjustments', 'openingBalances', 'openingInventoryBatches', 'stockTransfers', 'itemBatches',
+            'purchaseOrders', 'purchaseRequisitions', 'grns', 'goodsReceipts', 'qualityInspections', 'putawayTasks',
+            'rtvs', 'vendorCreditNotes', 'returns',
+            'customers', 'vehicles', 'jobCards', 'billingEstimates', 'estimates', 'draftBills', 'finalBills',
+            'paymentReceipts', 'vehicleDeliveries', 'customerAdvances', 'customerAdvanceAdjustments',
+            'customerAdvanceRefunds', 'customerWriteOffs', 'vehicleHandoverApprovals', 'vehicleHandoverRecoveries'
+          ];
+          emptyCollections.forEach(col => { parsed[col] = []; });
+          if (Array.isArray(parsed.items)) {
+            parsed.items.forEach(it => {
+              if (!it) return;
+              it.current_stock = 0;
+              it.available_stock = 0;
+              it.stock = 0;
+              it.quantity_on_hand = 0;
+              it.on_hand = 0;
+              it.in_transit = 0;
+              it.transit_stock = 0;
+            });
+          }
+          parsed._workshop_all_customers_and_vehicles_cleared_v1 = true;
+          localStorage.setItem('STOCKIQ_CLEAN_SLATE_20261129_V4', 'done');
+          updated = true;
+        }
+
+        // One-time inventory & stock reset: clear Stock Balance, Stock Adjustment, Opening Balance, Stock Transfer, Receive Stock Transfer & zero all item stock across all facilities/stores
+        if (typeof localStorage !== 'undefined' && localStorage.getItem('STOCKIQ_INVENTORY_ZERO_RESET_20261203_V1') !== 'done') {
+          const stockCollections = [
+            'inventoryBalances', 'inventoryTransactions', 'stockAdjustments',
+            'openingBalances', 'openingInventoryBatches',
+            'stockTransfers', 'transfers', 'stockTransferReceipts', 'stockTransferDiscrepancies',
+            'itemBatches', 'stockLedger'
+          ];
+          stockCollections.forEach(col => { parsed[col] = []; });
+          if (Array.isArray(parsed.items)) {
+            parsed.items.forEach(it => {
+              if (!it) return;
+              it.current_stock = 0;
+              it.available_stock = 0;
+              it.stock = 0;
+              it.quantity_on_hand = 0;
+              it.on_hand = 0;
+              it.in_transit = 0;
+              it.transit_stock = 0;
+              it.reserved_stock = 0;
+              it.allocated_stock = 0;
+              it.reserved = 0;
+              it.allocated = 0;
+            });
+          }
+          localStorage.setItem('STOCKIQ_INVENTORY_ZERO_RESET_20261203_V1', 'done');
+          updated = true;
+        }
+
         if (updated || !stored) {
           this.saveData(parsed);
         }
@@ -2030,7 +2102,7 @@ class DatabaseLayer {
     cloned.draftBills = [];
     cloned.finalBills = [];
     cloned.vehicleDeliveries = [];
-    cloned.creditNotes = [];
+    delete cloned.creditNotes;
     cloned.paymentReceipts = [];
     cloned.jobCardParts = [];
     this.saveData(cloned);
@@ -2059,7 +2131,7 @@ class DatabaseLayer {
     if (this.data.deliveryPasses) this.data.deliveryPasses = [];
     this.data.customers = [];
     this.data.vehicles = [];
-    this.data.creditNotes = [];
+    delete this.data.creditNotes;
     this.data.paymentReceipts = [];
     if (this.data.payments) this.data.payments = [];
     this.data.jobCardParts = [];
@@ -2145,6 +2217,32 @@ class DatabaseLayer {
     const all = this.getAll('items');
     if (!facilityId || facilityId === 'ALL') return all;
     return all.filter(item => this.isItemMappedToFacility(item, facilityId));
+  }
+
+  getItemFacilityFlags(itemOrId, plantId) {
+    const item = (itemOrId && typeof itemOrId === 'object')
+      ? itemOrId
+      : (this.getById('items', itemOrId) || (this.getAll('items') || []).find(i => i.code === itemOrId));
+    if (!item) return { is_gst_applicable: false, batch_mandatory: false, expiry_mandatory: false };
+    const effPlantId = (plantId && plantId !== 'ALL')
+      ? plantId
+      : ((typeof window !== 'undefined' && window.State && window.State.currentPlantId && window.State.currentPlantId !== 'ALL')
+          ? window.State.currentPlantId
+          : (item.facility_id || (Array.isArray(item.facility_ids) ? item.facility_ids[0] : '')));
+    const flagsMap = (item.facility_flags && typeof item.facility_flags === 'object') ? item.facility_flags : null;
+    if (flagsMap && effPlantId && flagsMap[effPlantId]) {
+      const f = flagsMap[effPlantId];
+      return {
+        is_gst_applicable: Boolean(f.is_gst_applicable),
+        batch_mandatory: Boolean(f.batch_mandatory),
+        expiry_mandatory: Boolean(f.expiry_mandatory)
+      };
+    }
+    return {
+      is_gst_applicable: Number(item.gst_rate_pct || 0) > 0,
+      batch_mandatory: Boolean(item.is_batch_controlled),
+      expiry_mandatory: Boolean(item.has_expiry)
+    };
   }
 
   getById(collection, id) {
@@ -3364,12 +3462,25 @@ class DatabaseLayer {
   // --------------------------------------------------------------------------
   // Audit Trail Logger
   // --------------------------------------------------------------------------
-  logAudit(action, module, recordId, details, user = 'Pravin Patil') {
+  logAudit(action, module, recordId, details, user = 'Pravin Patil', role = null, clientId = null) {
+    const curUser = (typeof window !== 'undefined' && window.State && window.State.currentUser) ? window.State.currentUser : null;
+    const resolvedUser = user || (curUser && (curUser.full_name || curUser.name || curUser.username)) || 'Pravin Patil';
+    let resolvedRole = role || (curUser && (curUser.role_name || curUser.role || curUser.primary_role)) || '';
+    if (!resolvedRole && typeof this.getAll === 'function') {
+      const users = this.getAll('users') || [];
+      const u = users.find(x => x && (x.full_name === resolvedUser || x.name === resolvedUser || x.username === resolvedUser));
+      if (u) {
+        const roles = this.getAll('roles') || [];
+        const r = roles.find(rx => rx && (rx.id === u.primary_role || rx.code === u.primary_role || rx.name === u.primary_role));
+        resolvedRole = (r && r.name) || u.role_name || u.role || u.primary_role || '';
+      }
+    }
     const auditRecord = {
       id: `AUD-${Date.now()}`,
       timestamp: new Date().toISOString(),
-      user: user,
-      role: 'Supply Chain Executive',
+      user: resolvedUser,
+      role: resolvedRole || 'System Administrator',
+      client_id: clientId || '',
       ip: '192.168.1.45',
       action: action,
       module: module,
@@ -3388,7 +3499,7 @@ class DatabaseLayer {
   // --------------------------------------------------------------------------
   // Inventory Atomic Ledger Methods
   // --------------------------------------------------------------------------
-  addStock({ plantId, warehouseId, binId, itemId, batchNumber, serialNumber, qty, unitCost, mfgDate, expiryDate, refDoc, reason }) {
+  addStock({ plantId, warehouseId, binId, itemId, batchNumber, serialNumber, qty, unitCost, purchasePrice, mrp, salePrice, mfgDate, expiryDate, refDoc, reason }) {
     qty = Number(qty);
     const balances = this.getAll('inventoryBalances');
     let record = balances.find(b =>
@@ -3399,10 +3510,22 @@ class DatabaseLayer {
       b.batch_number === batchNumber
     );
 
+    const effPurchasePrice = Number(purchasePrice !== undefined ? purchasePrice : (unitCost !== undefined ? unitCost : 0)) || 0;
+    const effMrp = Number(mrp !== undefined ? mrp : (salePrice !== undefined ? salePrice : 0)) || 0;
+
     if (record) {
       record.on_hand += qty;
       record.available += qty;
-      record.valuation_rate = unitCost ? Number(unitCost) : record.valuation_rate;
+      if (effPurchasePrice > 0) {
+        record.valuation_rate = effPurchasePrice;
+        record.purchase_price = effPurchasePrice;
+      }
+      if (effMrp > 0) {
+        record.mrp = effMrp;
+        record.sale_price = effMrp;
+      }
+      if (expiryDate && !record.expiry_date) record.expiry_date = expiryDate;
+      if (mfgDate && !record.mfg_date) record.mfg_date = mfgDate;
     } else {
       record = {
         id: `BAL-${Date.now().toString(36)}`,
@@ -3416,7 +3539,10 @@ class DatabaseLayer {
         reserved: 0,
         available: qty,
         stock_status: 'AVAILABLE',
-        valuation_rate: unitCost ? Number(unitCost) : 100,
+        valuation_rate: effPurchasePrice || 100,
+        purchase_price: effPurchasePrice || 100,
+        mrp: effMrp || 0,
+        sale_price: effMrp || 0,
         mfg_date: mfgDate || new Date().toISOString().split('T')[0],
         expiry_date: expiryDate || null
       };
@@ -3470,8 +3596,13 @@ class DatabaseLayer {
     return record;
   }
 
+  getBalanceTransitQty(bal) {
+    if (!bal) return 0;
+    return Math.max(0, Number(bal.in_transit ?? bal.quantity_in_transit ?? bal.transit_qty ?? bal.reserved ?? 0) || 0);
+  }
+
   // Deduct stock for items added in Job Cards, Estimates, or Bills
-  deductItemStock({ itemId, itemCode, qty, warehouseId, plantId, docType, docNo, docId, isPermanent = false }) {
+  deductItemStock({ itemId, itemCode, qty, warehouseId, plantId, batchNo, batch_number, batch_no, docType, docNo, docId, isPermanent = false }) {
     const qtyNum = Number(qty) || 0;
     if (qtyNum <= 0) return null;
 
@@ -3485,35 +3616,71 @@ class DatabaseLayer {
 
     const finalId = (matchedItem && matchedItem.id) || itemId;
     const finalCode = (matchedItem && matchedItem.code) || itemCode || finalId;
+    const targetBatch = String(batchNo || batch_number || batch_no || '').trim().toUpperCase();
+    const isFinalBill = isPermanent || docType === 'FinalBill' || docType === 'Invoice' || docType === 'TaxInvoice' || (docType === 'Bill' && isPermanent);
+
+    const matchesItem = (b) => b && (b.item_id === finalId || b.item_id === finalCode || b.item_code === finalCode);
+    const matchesBatch = (b) => !targetBatch || String(b.batch_number || b.batch_no || 'LOT-GEN').trim().toUpperCase() === targetBatch;
 
     // Find balance record:
-    // 1. Prefer matching warehouseId if specified
+    // For Final Bill, prioritize balances that actually hold in-transit stock (matching warehouse & batch first)
     let bal = null;
-    if (warehouseId) {
-      bal = allBalances.find(b => (b.item_id === finalId || b.item_id === finalCode) && b.warehouse_id === warehouseId);
+    if (isFinalBill) {
+      if (warehouseId && targetBatch) {
+        bal = allBalances.find(b => matchesItem(b) && b.warehouse_id === warehouseId && matchesBatch(b) && this.getBalanceTransitQty(b) > 0);
+      }
+      if (!bal && warehouseId) {
+        bal = allBalances.find(b => matchesItem(b) && b.warehouse_id === warehouseId && this.getBalanceTransitQty(b) > 0);
+      }
+      if (!bal && targetBatch) {
+        bal = allBalances.find(b => matchesItem(b) && matchesBatch(b) && this.getBalanceTransitQty(b) > 0);
+      }
+      if (!bal) {
+        bal = allBalances.find(b => matchesItem(b) && this.getBalanceTransitQty(b) > 0);
+      }
     }
-    // 2. Otherwise find balance with available stock > 0
-    if (!bal) {
-      bal = allBalances.find(b => (b.item_id === finalId || b.item_id === finalCode) && (b.available > 0 || b.on_hand > 0));
+    if (!bal && warehouseId && targetBatch) {
+      bal = allBalances.find(b => matchesItem(b) && b.warehouse_id === warehouseId && matchesBatch(b));
     }
-    // 3. Fallback to any balance matching item
+    if (!bal && warehouseId) {
+      bal = allBalances.find(b => matchesItem(b) && b.warehouse_id === warehouseId);
+    }
+    if (!bal && targetBatch) {
+      bal = allBalances.find(b => matchesItem(b) && matchesBatch(b) && (b.available > 0 || b.on_hand > 0));
+    }
     if (!bal) {
-      bal = allBalances.find(b => b.item_id === finalId || b.item_id === finalCode);
+      bal = allBalances.find(b => matchesItem(b) && (b.available > 0 || b.on_hand > 0));
+    }
+    if (!bal) {
+      bal = allBalances.find(b => matchesItem(b));
     }
 
-    const isFinalBill = isPermanent || docType === 'FinalBill' || docType === 'Invoice' || docType === 'TaxInvoice' || (docType === 'Bill' && isPermanent);
+    let clearedFromTransit = 0;
 
     if (bal) {
       if (isFinalBill) {
         // Final bill: Permanently deduct from physical on-hand stock and clear from transit
+        const prevTransit = this.getBalanceTransitQty(bal);
+        clearedFromTransit = Math.min(prevTransit, qtyNum);
+        const newTransit = Math.max(0, prevTransit - qtyNum);
+        const directFromAvail = Math.max(0, qtyNum - clearedFromTransit);
+
         bal.on_hand = Math.max(0, (Number(bal.on_hand) || 0) - qtyNum);
-        bal.in_transit = Math.max(0, (Number(bal.in_transit) || 0) - qtyNum);
-        if (bal.quantity_in_transit !== undefined) bal.quantity_in_transit = bal.in_transit;
+        bal.in_transit = newTransit;
+        if (directFromAvail > 0) {
+          bal.available = Math.max(0, (Number(bal.available) || 0) - directFromAvail);
+        }
+        if (bal.quantity_in_transit !== undefined) bal.quantity_in_transit = newTransit;
+        if (bal.transit_qty !== undefined) bal.transit_qty = newTransit;
+        if (bal.reserved !== undefined) bal.reserved = Math.max(0, (Number(bal.reserved) || 0) - clearedFromTransit);
       } else {
         // Pre-finalization (JobCard / Estimate / Draft): Hold in transit till bill finalisation, reduce available so not double-allocated
+        const prevTransit = this.getBalanceTransitQty(bal);
+        const newTransit = prevTransit + qtyNum;
         bal.available = Math.max(0, (Number(bal.available) || 0) - qtyNum);
-        bal.in_transit = (Number(bal.in_transit) || 0) + qtyNum;
-        if (bal.quantity_in_transit !== undefined) bal.quantity_in_transit = bal.in_transit;
+        bal.in_transit = newTransit;
+        if (bal.quantity_in_transit !== undefined) bal.quantity_in_transit = newTransit;
+        if (bal.transit_qty !== undefined) bal.transit_qty = newTransit;
       }
       if (bal.quantity_on_hand !== undefined) bal.quantity_on_hand = bal.on_hand;
       if (bal.quantity_available !== undefined) bal.quantity_available = bal.available;
@@ -3522,13 +3689,21 @@ class DatabaseLayer {
     // Also update stock on item record directly if properties exist
     if (matchedItem) {
       if (isFinalBill) {
+        const prevItemTransit = Number(matchedItem.in_transit || matchedItem.quantity_in_transit || 0);
+        const itemCleared = Math.min(prevItemTransit, qtyNum);
+        const itemDirectAvail = Math.max(0, qtyNum - itemCleared);
         if (matchedItem.current_stock !== undefined) matchedItem.current_stock = Math.max(0, (Number(matchedItem.current_stock) || 0) - qtyNum);
         if (matchedItem.stock !== undefined) matchedItem.stock = Math.max(0, (Number(matchedItem.stock) || 0) - qtyNum);
         if (matchedItem.quantity_on_hand !== undefined) matchedItem.quantity_on_hand = Math.max(0, (Number(matchedItem.quantity_on_hand) || 0) - qtyNum);
-        matchedItem.in_transit = Math.max(0, (Number(matchedItem.in_transit) || 0) - qtyNum);
+        matchedItem.in_transit = Math.max(0, prevItemTransit - qtyNum);
+        if (matchedItem.quantity_in_transit !== undefined) matchedItem.quantity_in_transit = matchedItem.in_transit;
+        if (matchedItem.available_stock !== undefined && itemDirectAvail > 0) {
+          matchedItem.available_stock = Math.max(0, (Number(matchedItem.available_stock) || 0) - itemDirectAvail);
+        }
       } else {
         if (matchedItem.available_stock !== undefined) matchedItem.available_stock = Math.max(0, (Number(matchedItem.available_stock) || 0) - qtyNum);
         matchedItem.in_transit = (Number(matchedItem.in_transit) || 0) + qtyNum;
+        if (matchedItem.quantity_in_transit !== undefined) matchedItem.quantity_in_transit = matchedItem.in_transit;
       }
     }
 
@@ -3542,7 +3717,7 @@ class DatabaseLayer {
         'INVENTORY',
         finalId || finalCode,
         isFinalBill
-          ? `Permanently deducted ${qtyNum} units of ${matchedItem ? matchedItem.name : (finalCode || finalId)} against Final Bill ${docNo || docId || ''}. On-hand: ${bal ? bal.on_hand : 0}`
+          ? `Permanently deducted ${qtyNum} units of ${matchedItem ? matchedItem.name : (finalCode || finalId)} against Final Bill ${docNo || docId || ''} (Cleared from Transit: ${clearedFromTransit}). On-hand: ${bal ? bal.on_hand : 0}, In-transit: ${bal ? bal.in_transit : 0}`
           : `Held ${qtyNum} units of ${matchedItem ? matchedItem.name : (finalCode || finalId)} in transit against ${docType || 'Estimate/JobCard'} ${docNo || docId || ''}. In-transit: ${bal ? bal.in_transit : qtyNum}`
       );
     }
@@ -3557,6 +3732,8 @@ class DatabaseLayer {
             item_id: finalId,
             item_code: finalCode,
             qty: qtyNum,
+            cleared_from_transit: clearedFromTransit,
+            is_from_transit: clearedFromTransit > 0,
             warehouse_id: warehouseId || (bal && bal.warehouse_id),
             plant_id: plantId || (bal && bal.plant_id),
             doc_type: docType,
@@ -3569,6 +3746,8 @@ class DatabaseLayer {
 
     return {
       qty: qtyNum,
+      clearedFromTransit,
+      isFinalBill,
       on_hand: bal ? bal.on_hand : 0,
       available: bal ? bal.available : 0,
       in_transit: bal ? (bal.in_transit || 0) : 0
@@ -4785,7 +4964,7 @@ class DatabaseLayer {
     }
     const defaultTax = this.getDefaultTax(facilityId);
     const hasSelection = selectedRateOrId !== undefined && selectedRateOrId !== null && selectedRateOrId !== '';
-    const selVal = hasSelection ? String(selectedRateOrId) : String(defaultTax.rate);
+    const selVal = hasSelection ? String(selectedRateOrId) : (includeBlank ? '' : String(defaultTax.rate));
     active.forEach(t => {
       const isSelected = String(t.rate) === selVal || String(t.id) === selVal || String(t.code) === selVal;
       const cgst = t.cgst_rate !== undefined ? t.cgst_rate : (t.rate / 2);
@@ -4794,6 +4973,96 @@ class DatabaseLayer {
       html += `<option value="${t.rate}" data-id="${t.id}" data-cgst="${cgst}" data-sgst="${sgst}" ${isSelected ? 'selected' : ''}>${label}</option>`;
     });
     return html;
+  }
+
+  // =========================================================================
+  // TGP (TOTAL GROSS PROFIT) MATRIX & HELPERS
+  // =========================================================================
+  getDefaultTgpSlabs() {
+    return [
+      { id: 'TGP-SLAB-01', plant_id: 'ALL', slab_name: 'Protected Low Margin', min_tgp_pct: 0.0, max_tgp_pct: 25.0, max_discount_pct: 0.0, is_locked: true, is_active: true },
+      { id: 'TGP-SLAB-02', plant_id: 'ALL', slab_name: 'Basic Margin', min_tgp_pct: 25.1, max_tgp_pct: 31.0, max_discount_pct: 5.0, is_locked: false, is_active: true },
+      { id: 'TGP-SLAB-03', plant_id: 'ALL', slab_name: 'Controlled Margin', min_tgp_pct: 31.1, max_tgp_pct: 60.0, max_discount_pct: 10.0, is_locked: false, is_active: true },
+      { id: 'TGP-SLAB-04', plant_id: 'ALL', slab_name: 'Standard Margin', min_tgp_pct: 60.1, max_tgp_pct: 75.0, max_discount_pct: 15.0, is_locked: false, is_active: true },
+      { id: 'TGP-SLAB-05', plant_id: 'ALL', slab_name: 'High Margin', min_tgp_pct: 75.1, max_tgp_pct: 84.0, max_discount_pct: 20.0, is_locked: false, is_active: true },
+      { id: 'TGP-SLAB-06', plant_id: 'ALL', slab_name: 'Premium Margin', min_tgp_pct: 84.1, max_tgp_pct: 100.0, max_discount_pct: 25.0, is_locked: false, is_active: true }
+    ];
+  }
+
+  getTgpSlabs() {
+    if (!this.data) this.data = {};
+    if (!Array.isArray(this.data.tgpSlabs) || this.data.tgpSlabs.length === 0) {
+      this.data.tgpSlabs = this.getDefaultTgpSlabs();
+    }
+    return this.data.tgpSlabs;
+  }
+
+  lookupTgpMaxDiscount(tgpPct) {
+    const val = Number(tgpPct);
+    if (isNaN(val) || val <= 0) return 0;
+    const slabs = this.getTgpSlabs()
+      .filter(s => s && s.is_active !== false)
+      .sort((a, b) => Number(b.min_tgp_pct) - Number(a.min_tgp_pct));
+    for (const s of slabs) {
+      if (val >= Number(s.min_tgp_pct) && val <= Number(s.max_tgp_pct)) {
+        return Number(s.max_discount_pct) || 0;
+      }
+    }
+    if (val >= 84.1) return 25.0;
+    if (val >= 75.1) return 20.0;
+    if (val >= 60.1) return 15.0;
+    if (val >= 31.1) return 10.0;
+    if (val >= 25.1) return 5.0;
+    return 0.0;
+  }
+
+  getPartTgpInfo(itemOrLine, plantId = null, warehouseId = null) {
+    if (!itemOrLine) return { isExempt: false, mrp: 0, cost: 0, tgpPct: 0, maxDiscountPct: 0, isLocked: true };
+    const tp = String(itemOrLine.type || itemOrLine.item_type || '').toUpperCase();
+    if (tp === 'LABOUR' || tp === 'LABOR') {
+      return { isExempt: true, mrp: Number(itemOrLine.rate || 0), cost: 0, tgpPct: 100, maxDiscountPct: 100, isLocked: false };
+    }
+    const allItems = this.getAll('items') || [];
+    const itemObj = (itemOrLine.item_id ? this.getById('items', itemOrLine.item_id) : null)
+      || allItems.find(i => i.code === (itemOrLine.code || itemOrLine.item_code));
+
+    const balances = this.getAll('inventoryBalances') || [];
+    const batchMatch = balances.find(b =>
+      b &&
+      (b.item_id === (itemOrLine.item_id || (itemObj && itemObj.id)) || b.item_code === (itemOrLine.code || (itemObj && itemObj.code))) &&
+      (!plantId || !b.plant_id || b.plant_id === plantId) &&
+      (!warehouseId || !b.warehouse_id || b.warehouse_id === warehouseId) &&
+      (!itemOrLine.batch_no || b.batch_number === itemOrLine.batch_no || b.batch_no === itemOrLine.batch_no) &&
+      Number(b.purchase_price || b.cost_price || b.unit_cost || 0) > 0
+    );
+
+    const cost = Number(
+      (batchMatch && (batchMatch.purchase_price || batchMatch.cost_price || batchMatch.unit_cost)) ||
+      (itemOrLine.purchase_cost || itemOrLine.purchase_price) ||
+      (itemObj && (itemObj.purchase_price || itemObj.cost_price || itemObj.purchase_cost || itemObj.landing_cost)) ||
+      0
+    );
+    const mrp = Number(
+      (batchMatch && batchMatch.mrp) ||
+      itemOrLine.mrp ||
+      (itemObj && (itemObj.mrp || itemObj.workshop_sale_price || itemObj.sale_price)) ||
+      itemOrLine.rate ||
+      0
+    );
+
+    if (mrp <= 0 || cost <= 0) {
+      return { isExempt: false, mrp, cost, tgpPct: 0, maxDiscountPct: 0, isLocked: true, missingCost: cost <= 0 };
+    }
+    const tgpPct = Number((((mrp - cost) / mrp) * 100).toFixed(2));
+    const maxDiscountPct = this.lookupTgpMaxDiscount(tgpPct);
+    return {
+      isExempt: false,
+      mrp,
+      cost,
+      tgpPct,
+      maxDiscountPct,
+      isLocked: maxDiscountPct <= 0
+    };
   }
 
   // =========================================================================
@@ -5106,6 +5375,117 @@ class DatabaseLayer {
 
     return { success: true, isFavourite: !!isFavourite, modelId, userId: targetUserId };
   }
+  resolveBinRecord(binOrId) {
+    if (!binOrId) return null;
+    if (typeof binOrId === 'object') return binOrId;
+    const clean = String(binOrId).trim().toUpperCase();
+    if (!clean) return null;
+    const allBins = this.getAll('bins') || [];
+    return allBins.find(b =>
+      (b.id && b.id.toUpperCase() === clean) ||
+      (b.code && b.code.toUpperCase() === clean) ||
+      (b.bin_code && b.bin_code.toUpperCase() === clean)
+    ) || null;
+  }
+
+  formatBinCode(binOrId, fallback = '') {
+    if (!binOrId) return fallback || '';
+    if (typeof binOrId === 'object') {
+      return binOrId.code || binOrId.bin_code || binOrId.bin || binOrId.id || fallback || '';
+    }
+    const clean = String(binOrId).trim();
+    if (!clean) return fallback || '';
+    const allBins = this.getAll('bins') || [];
+    const found = allBins.find(b => b.id === clean || (b.code && b.code.toUpperCase() === clean.toUpperCase()));
+    return found ? (found.code || found.bin_code || found.id) : (fallback || clean);
+  }
+
+  resolveItemMappedBin(itemOrCode, explicitBinIdOrCode = '') {
+    const allBins = this.getAll('bins') || [];
+    const allItems = this.getAll('items') || [];
+    let itemObj = (itemOrCode && typeof itemOrCode === 'object') ? itemOrCode : null;
+    if (!itemObj && itemOrCode) {
+      const cleanKey = String(itemOrCode).trim().toLowerCase();
+      itemObj = allItems.find(i =>
+        (i.id && String(i.id).toLowerCase() === cleanKey) ||
+        (i.code && String(i.code).toLowerCase() === cleanKey) ||
+        (i.item_code && String(i.item_code).toLowerCase() === cleanKey)
+      ) || null;
+    }
+
+    const findBin = (ref) => {
+      if (!ref) return null;
+      const cleanRef = String(ref).trim().toUpperCase();
+      return allBins.find(b =>
+        (b.id && b.id.toUpperCase() === cleanRef) ||
+        (b.code && b.code.toUpperCase() === cleanRef) ||
+        (b.bin_code && b.bin_code.toUpperCase() === cleanRef)
+      ) || null;
+    };
+
+    const explicitMatch = findBin(explicitBinIdOrCode);
+    if (explicitMatch) {
+      return { bin_id: explicitMatch.id, bin_code: explicitMatch.code || explicitMatch.bin_code || explicitMatch.id };
+    }
+    if (explicitBinIdOrCode) {
+      return { bin_id: String(explicitBinIdOrCode), bin_code: String(explicitBinIdOrCode) };
+    }
+
+    const itemRef = itemObj ? (itemObj.bin_id || itemObj.default_bin_id || itemObj.primary_bin_id || itemObj.bin_code || '') : '';
+    const itemMatch = findBin(itemRef);
+    if (itemMatch) {
+      return { bin_id: itemMatch.id, bin_code: itemMatch.code || itemMatch.bin_code || itemMatch.id };
+    }
+    return { bin_id: itemRef || '', bin_code: itemRef || '' };
+  }
+
+  buildBinSelectOptionsHtml(selectedVal = '', storeId = null, placeholder = '-- Select Bin --') {
+    const allBins = this.getAll('bins') || [];
+    const allStores = this.getAll('warehouses') || [];
+    const esc = (s) => String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const storeObj = storeId ? allStores.find(w => w.id === storeId || w.code === storeId) : null;
+    let filteredBins = storeId
+      ? allBins.filter(b =>
+          b.warehouse_id === storeId ||
+          b.store_id === storeId ||
+          (storeObj && (b.warehouse_id === storeObj.id || b.warehouse_id === storeObj.code || b.store_id === storeObj.id || b.store_id === storeObj.code))
+        )
+      : allBins;
+    if (storeId && filteredBins.length === 0 && allBins.length > 0) {
+      const plantBins = storeObj && storeObj.plant_id
+        ? allBins.filter(b => {
+            const bStore = allStores.find(w => w.id === b.warehouse_id || w.code === b.warehouse_id);
+            return b.plant_id === storeObj.plant_id || (bStore && bStore.plant_id === storeObj.plant_id);
+          })
+        : [];
+      filteredBins = plantBins.length > 0 ? plantBins : allBins;
+    }
+
+    const selNorm = String(selectedVal || '').trim().toUpperCase();
+    let html = `<option value="">${esc(placeholder)}</option>`;
+    let matchedSelected = false;
+
+    filteredBins.forEach(b => {
+      const isSel = selNorm && (
+        (b.id && b.id.toUpperCase() === selNorm) ||
+        (b.code && b.code.toUpperCase() === selNorm)
+      );
+      if (isSel) matchedSelected = true;
+      const store = allStores.find(w => w.id === b.warehouse_id || w.code === b.warehouse_id);
+      const locParts = [b.rack ? `R:${b.rack}` : '', b.shelf ? `S:${b.shelf}` : '', b.bin ? `Slot:${b.bin}` : ''].filter(Boolean).join(' • ');
+      const storeSuffix = (!storeId && store) ? ` — ${store.code || store.name}` : '';
+      const label = `${b.code || b.id}${locParts ? ` (${locParts})` : ''}${storeSuffix}`;
+      html += `<option value="${esc(b.id)}" ${isSel ? 'selected' : ''}>${esc(label)}</option>`;
+    });
+
+    if (selNorm && !matchedSelected) {
+      html += `<option value="${esc(selectedVal)}" selected>${esc(selectedVal)}</option>`;
+    }
+    return html;
+  }
+
 }
 
 // Global Singleton Instance

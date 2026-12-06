@@ -720,14 +720,37 @@ textarea.form-control {
   align-items: center;
   justify-content: center;
   padding: 20px;
+}
+
+.modal-overlay {
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--transition-fast);
 }
 
-.modal-overlay.active {
+.modal-overlay.active,
+.modal-backdrop {
   opacity: 1;
   pointer-events: auto;
+}
+
+.modal.active {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal.active > .modal-backdrop {
+  z-index: 0;
+}
+
+.modal.active > .modal-dialog {
+  position: relative;
+  z-index: 1;
 }
 
 .modal-container {
@@ -887,6 +910,17 @@ textarea.form-control {
   max-height: calc(100vh - 215px) !important;
 }
 
+/* Compact Stock Adjustment Form & Fullscreen Density */
+.modal-container.modal-fullscreen:has(#new-adj-form) .modal-header {
+  padding: 8px 16px !important;
+}
+.modal-container.modal-fullscreen:has(#new-adj-form) .modal-body {
+  padding: 6px 14px !important;
+}
+.modal-fullscreen #new-adj-form {
+  gap: 6px !important;
+}
+
 /* Compact Single-Screen Modal Forms (e.g. Create Job Card) */
 .jc-compact-form {
   display: flex;
@@ -942,8 +976,267 @@ textarea.form-control {
 
 
 /* --------------------------------------------------------------------------
-   9. TABS NAVIGATION
+   9. TABS NAVIGATION & RESPONSIVE SUB-MODULE NAVIGATION MENU SYSTEM
+   Full Desktop, Tablet & Mobile Responsiveness with Auto-Scroll & Underline
    -------------------------------------------------------------------------- */
+.submodule-nav-wrapper {
+  position: relative !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: stretch !important;
+  background: var(--bg-surface, var(--bg-card, #ffffff)) !important;
+  border-bottom: 1px solid var(--border-subtle, #e2e8f0) !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding: 4px 16px 0 16px !important;
+  overflow: hidden !important;
+  flex: 0 0 auto !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+}
+
+[data-theme="light"] .submodule-nav-wrapper,
+body.light-theme .submodule-nav-wrapper {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+[data-theme="dark"] .submodule-nav-wrapper,
+body:not(.light-theme) .submodule-nav-wrapper {
+  background: var(--bg-surface-elevated, #1e293b) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Horizontal Track with Sleek Responsive Scroll Bar */
+.submodule-nav-header,
+.tabs-header.submodule-nav-header,
+.submodule-nav-wrapper .tabs-header {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  padding: 0 4px 6px 4px !important;
+  margin: 0 !important;
+  border-bottom: none !important;
+  background: transparent !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  white-space: nowrap !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  scroll-behavior: smooth !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: #cbd5e1 transparent !important;
+}
+
+[data-theme="dark"] .submodule-nav-header,
+[data-theme="dark"] .tabs-header.submodule-nav-header,
+[data-theme="dark"] .submodule-nav-wrapper .tabs-header,
+body:not(.light-theme) .submodule-nav-header,
+body:not(.light-theme) .tabs-header.submodule-nav-header,
+body:not(.light-theme) .submodule-nav-wrapper .tabs-header {
+  scrollbar-color: #475569 transparent !important;
+}
+
+.submodule-nav-header::-webkit-scrollbar,
+.tabs-header.submodule-nav-header::-webkit-scrollbar,
+.submodule-nav-wrapper .tabs-header::-webkit-scrollbar {
+  display: block !important;
+  height: 6px !important;
+  width: auto !important;
+}
+
+.submodule-nav-header::-webkit-scrollbar-track,
+.tabs-header.submodule-nav-header::-webkit-scrollbar-track,
+.submodule-nav-wrapper .tabs-header::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05) !important;
+  border-radius: 4px !important;
+  margin: 0 4px !important;
+}
+
+.submodule-nav-header::-webkit-scrollbar-thumb,
+.tabs-header.submodule-nav-header::-webkit-scrollbar-thumb,
+.submodule-nav-wrapper .tabs-header::-webkit-scrollbar-thumb {
+  background: #cbd5e1 !important;
+  border-radius: 4px !important;
+  transition: background 0.2s ease !important;
+}
+
+.submodule-nav-header::-webkit-scrollbar-thumb:hover,
+.tabs-header.submodule-nav-header::-webkit-scrollbar-thumb:hover,
+.submodule-nav-wrapper .tabs-header::-webkit-scrollbar-thumb:hover {
+  background: var(--primary-color, #4f46e5) !important;
+}
+
+[data-theme="dark"] .submodule-nav-header::-webkit-scrollbar-track,
+[data-theme="dark"] .tabs-header.submodule-nav-header::-webkit-scrollbar-track,
+[data-theme="dark"] .submodule-nav-wrapper .tabs-header::-webkit-scrollbar-track,
+body:not(.light-theme) .submodule-nav-header::-webkit-scrollbar-track,
+body:not(.light-theme) .tabs-header.submodule-nav-header::-webkit-scrollbar-track,
+body:not(.light-theme) .submodule-nav-wrapper .tabs-header::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"] .submodule-nav-header::-webkit-scrollbar-thumb,
+[data-theme="dark"] .tabs-header.submodule-nav-header::-webkit-scrollbar-thumb,
+[data-theme="dark"] .submodule-nav-wrapper .tabs-header::-webkit-scrollbar-thumb,
+body:not(.light-theme) .submodule-nav-header::-webkit-scrollbar-thumb,
+body:not(.light-theme) .tabs-header.submodule-nav-header::-webkit-scrollbar-thumb,
+body:not(.light-theme) .submodule-nav-wrapper .tabs-header::-webkit-scrollbar-thumb {
+  background: #475569 !important;
+}
+
+[data-theme="dark"] .submodule-nav-header::-webkit-scrollbar-thumb:hover,
+[data-theme="dark"] .tabs-header.submodule-nav-header::-webkit-scrollbar-thumb:hover,
+[data-theme="dark"] .submodule-nav-wrapper .tabs-header::-webkit-scrollbar-thumb:hover,
+body:not(.light-theme) .submodule-nav-header::-webkit-scrollbar-thumb:hover,
+body:not(.light-theme) .tabs-header.submodule-nav-header::-webkit-scrollbar-thumb:hover,
+body:not(.light-theme) .submodule-nav-wrapper .tabs-header::-webkit-scrollbar-thumb:hover {
+  background: #818cf8 !important;
+}
+
+/* Hide scroll arrow navigation buttons and edge gradients */
+.submodule-scroll-arrow {
+  display: none !important;
+}
+
+.submodule-nav-wrapper.has-overflow-left .submodule-scroll-arrow.left,
+.submodule-nav-wrapper.has-overflow-right .submodule-scroll-arrow.right {
+  display: none !important;
+}
+
+.submodule-nav-wrapper::before,
+.submodule-nav-wrapper::after,
+.submodule-nav-wrapper.has-overflow-left::before,
+.submodule-nav-wrapper.has-overflow-right::after {
+  display: none !important;
+}
+
+/* Sub-Module Navigation Tab Button (Pill Button Format matching Billing) */
+.submodule-tab-btn,
+.submodule-nav-wrapper .tab-btn {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 16px !important;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary, #64748b) !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: none !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: all 0.18s ease !important;
+  touch-action: manipulation !important;
+  border-radius: 6px 6px 0 0 !important;
+  outline: none !important;
+  text-decoration: none !important;
+  user-select: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  margin-bottom: 0 !important;
+}
+
+.submodule-tab-btn:hover,
+.submodule-nav-wrapper .tab-btn:hover {
+  color: var(--text-primary, #0f172a) !important;
+  background: var(--hover-subtle, rgba(99, 102, 241, 0.08)) !important;
+}
+
+/* Active State: Solid Primary Pill Button (Matching Billing Format) */
+.submodule-tab-btn.active,
+.submodule-nav-wrapper .tab-btn.active,
+.submodule-tab-btn.btn-primary,
+.submodule-nav-wrapper .tab-btn.btn-primary {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  background: var(--primary-color, #4f46e5) !important;
+  border: none !important;
+  border-bottom: none !important;
+  box-shadow: 0 1px 3px rgba(79, 70, 229, 0.3) !important;
+}
+
+[data-theme="dark"] .submodule-tab-btn.active,
+[data-theme="dark"] .submodule-nav-wrapper .tab-btn.active,
+body:not(.light-theme) .submodule-tab-btn.active,
+body:not(.light-theme) .submodule-nav-wrapper .tab-btn.active {
+  color: #ffffff !important;
+  background: var(--primary-color, #6366f1) !important;
+  border-bottom: none !important;
+}
+
+/* Pill Badges inside Sub-Module Tabs */
+.submodule-tab-btn .badge,
+.submodule-nav-wrapper .tab-btn .badge {
+  font-size: 10px !important;
+  padding: 1px 6px !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  background: rgba(0, 0, 0, 0.08) !important;
+  color: var(--text-secondary, #64748b) !important;
+}
+
+[data-theme="dark"] .submodule-tab-btn .badge,
+body:not(.light-theme) .submodule-tab-btn .badge {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #cbd5e1 !important;
+}
+
+.submodule-tab-btn.active .badge,
+.submodule-nav-wrapper .tab-btn.active .badge {
+  background: #ffffff !important;
+  color: var(--primary-color, #4f46e5) !important;
+}
+
+[data-theme="dark"] .submodule-tab-btn.active .badge,
+body:not(.light-theme) .submodule-tab-btn.active .badge {
+  background: #ffffff !important;
+  color: #4338ca !important;
+}
+
+/* Tablet Responsive View (768px - 1024px) */
+@media (max-width: 1024px) {
+  .submodule-nav-wrapper {
+    margin-bottom: 8px !important;
+  }
+  .submodule-tab-btn,
+  .submodule-nav-wrapper .tab-btn {
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 13px !important;
+    font-size: 12.5px !important;
+  }
+}
+
+/* Mobile Responsive View (<= 768px) */
+@media (max-width: 768px) {
+  .submodule-nav-wrapper {
+    margin-bottom: 6px !important;
+    border-radius: 0 !important;
+  }
+  .submodule-nav-header,
+  .tabs-header.submodule-nav-header,
+  .submodule-nav-wrapper .tabs-header {
+    padding: 0 2px 4px 2px !important;
+  }
+  .submodule-tab-btn,
+  .submodule-nav-wrapper .tab-btn {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 11px !important;
+    font-size: 12px !important;
+  }
+}
+
 .tabs-header {
   display: flex !important;
   flex-direction: row !important;
@@ -1068,7 +1361,8 @@ textarea.form-control {
    -------------------------------------------------------------------------- */
 .toast-container {
   position: fixed;
-  bottom: 24px;
+  top: calc(var(--header-height, 70px) + 8px);
+  bottom: auto;
   right: 24px;
   z-index: 2000;
   display: flex;
@@ -1239,6 +1533,41 @@ tbody td,
 .data-table td.cell-strong,
 table td.cell-strong {
   font-weight: 600 !important;
+}
+
+/* Scoped Print Preview / Document Template Table Layout */
+.print-document-root,
+#designer-preview-target,
+#preview-modal-paper {
+  color: #0f172a !important;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+}
+
+.print-document-root table {
+  width: 100% !important;
+  table-layout: fixed !important;
+  border-collapse: collapse !important;
+}
+
+.print-document-root th,
+.print-document-root td {
+  box-sizing: border-box !important;
+  font-size: inherit !important;
+  white-space: normal !important;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.print-document-root thead th {
+  background: #f1f5f9 !important;
+  color: #1e293b !important;
+}
+
+.print-document-root tbody td {
+  color: #334155 !important;
 }
 
 /* 9. Status - Active (12px, 500-600) */
@@ -1628,6 +1957,7 @@ textarea::placeholder,
   /* Toasts */
   .toast-container {
     top: 10px;
+    bottom: auto;
     right: 10px;
     left: 10px;
     width: auto;
@@ -2759,4 +3089,87 @@ body.light-theme .form-control:focus {
 #printable-estimate table td * {
   color: #1e293b !important;
 }
+
+/* ==========================================================================
+   Vehicle Model Search Dropdown & Keyboard Arrow Navigation
+   ========================================================================== */
+#new-jc-model-dropdown {
+  scroll-behavior: smooth;
+}
+
+.jc-model-search-option {
+  padding: 5px 8px !important;
+  font-size: 11px !important;
+  color: var(--text-primary) !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+  transition: background 0.12s ease, color 0.12s ease !important;
+  user-select: none;
+}
+
+[data-theme="light"] .jc-model-search-option,
+body.light-theme .jc-model-search-option {
+  color: #0f172a !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-theme="light"] #new-jc-model-dropdown,
+body.light-theme #new-jc-model-dropdown {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+}
+
+.jc-model-search-option:hover,
+.jc-model-search-option.highlighted {
+  background: var(--primary-light, rgba(37, 99, 235, 0.15)) !important;
+  color: var(--primary-color, #2563eb) !important;
+}
+
+[data-theme="dark"] .jc-model-search-option:hover,
+[data-theme="dark"] .jc-model-search-option.highlighted,
+body:not(.light-theme) .jc-model-search-option:hover,
+body:not(.light-theme) .jc-model-search-option.highlighted {
+  background: rgba(56, 189, 248, 0.18) !important;
+  color: #38bdf8 !important;
+}
+
+.jc-model-search-option.is-fav {
+  background: rgba(245, 158, 11, 0.04);
+}
+
+.jc-model-search-option.is-fav:hover,
+.jc-model-search-option.is-fav.highlighted {
+  background: rgba(37, 99, 235, 0.18) !important;
+}
+
+[data-theme="dark"] .jc-model-search-option.is-fav:hover,
+[data-theme="dark"] .jc-model-search-option.is-fav.highlighted,
+body:not(.light-theme) .jc-model-search-option.is-fav:hover,
+body:not(.light-theme) .jc-model-search-option.is-fav.highlighted {
+  background: rgba(56, 189, 248, 0.22) !important;
+}
+
+/* Hide number input spinners / up-down arrows across data tables and modals */
+input.no-spinners::-webkit-inner-spin-button,
+input.no-spinners::-webkit-outer-spin-button,
+input.adj-qty-input::-webkit-inner-spin-button,
+input.adj-qty-input::-webkit-outer-spin-button,
+#adj-modal-items-table input[type="number"]::-webkit-inner-spin-button,
+#adj-modal-items-table input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none !important;
+  margin: 0 !important;
+}
+
+input.no-spinners,
+input.adj-qty-input,
+#adj-modal-items-table input[type="number"] {
+  -moz-appearance: textfield !important;
+  appearance: textfield !important;
+}
+
 

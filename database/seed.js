@@ -58,10 +58,7 @@ async function runSeeder(externalClient = null) {
       await client.query(`
         TRUNCATE TABLE 
           audit_logs,
-          access_requests,
-          approval_delegations,
           approval_authorities,
-          sod_rules,
           role_permissions,
           shipments,
           sales_orders,
@@ -181,24 +178,9 @@ async function runSeeder(externalClient = null) {
       'ON CONFLICT (role_id, perm_code) DO NOTHING'
     );
 
-    report['sod_rules'] = await seedTable(client, 'sod_rules',
-      ['id', 'code', 'description', 'conflicting_role_1', 'conflicting_role_2', 'risk_level', 'mitigation_control', 'status'],
-      mockData.sod_rules
-    );
-
     report['approval_authorities'] = await seedTable(client, 'approval_authorities',
       ['id', 'role_id', 'transaction_type', 'max_amount', 'requires_dual_approval', 'status'],
       mockData.approval_authorities
-    );
-
-    report['approval_delegations'] = await seedTable(client, 'approval_delegations',
-      ['id', 'delegator_user_id', 'delegatee_user_id', 'role_id', 'start_date', 'end_date', 'justification', 'status'],
-      mockData.approval_delegations
-    );
-
-    report['access_requests'] = await seedTable(client, 'access_requests',
-      ['id', 'request_number', 'user_id', 'requested_role_id', 'requested_warehouse_id', 'reason', 'status', 'manager_reviewer_id', 'comments', 'created_at'],
-      mockData.access_requests
     );
 
     if (mockData.password_policies) {
@@ -477,10 +459,7 @@ BEGIN;
   appendInserts('users', ['id', 'username', 'email', 'full_name', 'mobile_number', 'department', 'designation', 'company_id', 'plant_id', 'warehouse_id', 'reporting_manager', 'status', 'effective_from', 'effective_to', 'failed_logins', 'two_factor_enabled'], mockData.users);
   appendInserts('permissions', ['id', 'module', 'perm_code', 'name', 'description', 'risk_level'], mockData.permissions);
   appendInserts('role_permissions', ['role_id', 'perm_code', 'view', 'add', 'edit', 'delete', 'submit', 'approve', 'reject', 'cancel', 'print', 'export', 'import', 'post', 'reverse', 'close', 'reopen'], mockData.role_permissions, 'ON CONFLICT (role_id, perm_code) DO NOTHING');
-  appendInserts('sod_rules', ['id', 'code', 'description', 'conflicting_role_1', 'conflicting_role_2', 'risk_level', 'mitigation_control', 'status'], mockData.sod_rules);
   appendInserts('approval_authorities', ['id', 'role_id', 'transaction_type', 'max_amount', 'requires_dual_approval', 'status'], mockData.approval_authorities);
-  appendInserts('approval_delegations', ['id', 'delegator_user_id', 'delegatee_user_id', 'role_id', 'start_date', 'end_date', 'justification', 'status'], mockData.approval_delegations);
-  appendInserts('access_requests', ['id', 'request_number', 'user_id', 'requested_role_id', 'requested_warehouse_id', 'reason', 'status', 'manager_reviewer_id', 'comments', 'created_at'], mockData.access_requests);
   appendInserts('inventory_balances', ['id', 'plant_id', 'warehouse_id', 'item_id', 'batch_number', 'serial_number', 'quantity_on_hand', 'quantity_allocated', 'quantity_available', 'quantity_in_quarantine', 'last_counted_at'], mockData.inventoryBalances);
   appendInserts('audit_logs', ['id', 'user_id', 'user_name', 'role', 'action', 'module', 'record_id', 'details'], mockData.auditLogs);
 

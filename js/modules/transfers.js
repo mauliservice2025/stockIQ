@@ -35,7 +35,10 @@ window.TransfersModule = {
     const target = this.container || document.getElementById('view-container') || document.getElementById('main-content');
     if (!target) return;
 
-    if (!this.fromDate && this.fromDate !== 'ALL') this.fromDate = this.getTodayDateStr();
+    if (!this.fromDate && this.fromDate !== 'ALL') {
+      const tStr = this.getTodayDateStr();
+      this.fromDate = tStr ? `${tStr.slice(0, 8)}01` : tStr;
+    }
     if (!this.toDate && this.toDate !== 'ALL') this.toDate = this.getTodayDateStr();
     const displayFrom = this.fromDate === 'ALL' ? '' : this.fromDate;
     const displayTo = this.toDate === 'ALL' ? '' : this.toDate;
@@ -54,7 +57,10 @@ window.TransfersModule = {
       const rawDate = t.dispatched_at || t.created_at || '';
       let isoDate = '';
       if (rawDate) {
-        try { isoDate = new Date(rawDate).toISOString().split('T')[0]; } catch(e) { isoDate = String(rawDate).slice(0, 10); }
+        try {
+          const dt = new Date(rawDate);
+          isoDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        } catch(e) { isoDate = String(rawDate).slice(0, 10); }
       }
       if (this.fromDate && this.fromDate !== 'ALL' && isoDate && isoDate < this.fromDate) return false;
       if (this.toDate && this.toDate !== 'ALL' && isoDate && isoDate > this.toDate) return false;
@@ -75,45 +81,72 @@ window.TransfersModule = {
 
     target.innerHTML = `
       ${window.renderInventoryLogisticsTabs ? window.renderInventoryLogisticsTabs('#/transfers') : ''}
-      <div class="content-card" style="margin-top: 2px;">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
-          <div class="card-title" style="white-space: nowrap; font-size: 15px; font-weight: 700; color: var(--text-primary);">
-            Stock Transfer
+      <div class="content-card" style="margin-top: 0; border-top: none; border-top-left-radius: 0; border-top-right-radius: 0;">
+        <!-- Master Header: Title, Controls, Search & Filter -->
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--border-subtle); margin: 0;">
+          <div>
+            <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+              <span>Stock Transfer</span>
+            </div>
           </div>
+
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 5px;">
-              <span style="font-size: 11.5px; font-weight: 600; color: var(--text-secondary); white-space: nowrap;">From Date:</span>
-              <input type="date" id="trf-from-date" class="filter-input" style="height: 32px; font-size: 12px; margin: 0; padding: 2px 8px; width: 130px;" onchange="window.TransfersModule.onFromDateChange(this.value)" title="From Date (Default: Today)" value="${displayFrom}">
+            <!-- Date Range Filter (From Date & To Date) -->
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">From:</span>
+                <input 
+                  type="date" 
+                  id="trf-from-date"
+                  class="form-control form-control-sm" 
+                  style="width: 125px; height: 28px; font-size: 11.5px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" 
+                  value="${displayFrom}" 
+                  title="From Date (Default: Today)"
+                  onchange="window.TransfersModule.onFromDateChange(this.value)"
+                />
+              </div>
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">To:</span>
+                <input 
+                  type="date" 
+                  id="trf-to-date"
+                  class="form-control form-control-sm" 
+                  style="width: 125px; height: 28px; font-size: 11.5px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" 
+                  value="${displayTo}" 
+                  title="To Date (Default: Today)"
+                  onchange="window.TransfersModule.onToDateChange(this.value)"
+                />
+              </div>
             </div>
-            <div style="display: flex; align-items: center; gap: 5px;">
-              <span style="font-size: 11.5px; font-weight: 600; color: var(--text-secondary); white-space: nowrap;">To Date:</span>
-              <input type="date" id="trf-to-date" class="filter-input" style="height: 32px; font-size: 12px; margin: 0; padding: 2px 8px; width: 130px;" onchange="window.TransfersModule.onToDateChange(this.value)" title="To Date (Default: Today)" value="${displayTo}">
-            </div>
-            <div style="display: inline-flex; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; height: 32px;">
-              <button 
-                type="button" 
-                class="btn btn-xs ${(this.fromDate === this.getTodayDateStr() && this.toDate === this.getTodayDateStr()) ? 'btn-primary' : 'btn-ghost'}" 
-                style="padding: 0 8px; font-size: 11px; border-radius: 0; font-weight: 600; height: 30px;"
-                onclick="window.TransfersModule.setTodayFilter()"
-                title="Show Today's Transfers"
-              >Today</button>
-              <button 
-                type="button" 
-                class="btn btn-xs ${(this.fromDate === 'ALL' || (!this.fromDate && !this.toDate)) ? 'btn-primary' : 'btn-ghost'}" 
-                style="padding: 0 8px; font-size: 11px; border-radius: 0; font-weight: 600; height: 30px;"
-                onclick="window.TransfersModule.setAllDatesFilter()"
-                title="Show All Dates"
-              >All</button>
-            </div>
-            <input type="text" id="trf-search" class="filter-input" placeholder="Search transfer #, vehicle, facility, store..." value="${this.search || ''}" oninput="window.TransfersModule.onSearchInput(this.value)" onkeydown="if(event.key==='Enter') window.TransfersModule.filterTable()" style="min-width: 220px; height: 32px; margin: 0;">
-            <select id="trf-status-filter" class="filter-select" onchange="window.TransfersModule.onStatusFilterChange(this.value)" style="margin: 0; height: 32px;">
-              <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
-              <option value="IN_TRANSIT" ${this.statusFilter === 'IN_TRANSIT' ? 'selected' : ''}>In-Transit Between Facilities</option>
+
+            <!-- Status Filter -->
+            <select id="trf-status-filter" class="form-control form-control-sm" style="width: auto; min-width: 140px;" onchange="window.TransfersModule.onStatusFilterChange(this.value)">
+              <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Status</option>
+              <option value="IN_TRANSIT" ${this.statusFilter === 'IN_TRANSIT' ? 'selected' : ''}>In-Transit</option>
               <option value="REQUESTED" ${this.statusFilter === 'REQUESTED' ? 'selected' : ''}>Requested / Pending</option>
               <option value="RECEIVED" ${this.statusFilter === 'RECEIVED' ? 'selected' : ''}>Received & Stocked</option>
             </select>
-            <button class="btn btn-primary btn-sm" onclick="window.TransfersModule.showCreateModal()" style="white-space: nowrap; height: 32px;">
-              + Initiate Transfer Request
+
+            <!-- Search Input -->
+            <div style="position: relative; min-width: 180px; max-width: 230px;">
+              <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-muted); pointer-events: none;">🔍</span>
+              <input 
+                type="text" 
+                id="trf-search"
+                class="form-control form-control-sm" 
+                style="padding-left: 32px !important; padding-right: 28px !important;" 
+                placeholder="Search transfer #, vehicle..." 
+                value="${this.search || ''}" 
+                oninput="window.TransfersModule.onSearchInput(this.value)" 
+                onkeydown="if(event.key==='Enter') window.TransfersModule.filterTable()"
+              />
+              ${this.search ? `
+                <button type="button" onclick="window.TransfersModule.onSearchInput(''); window.TransfersModule.filterTable();" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;" title="Clear search">✕</button>
+              ` : ''}
+            </div>
+
+            <button class="btn btn-primary btn-sm" onclick="window.TransfersModule.showCreateModal()" style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
+              <span>+ Initiate Transfer Request</span>
             </button>
           </div>
         </div>
@@ -130,7 +163,7 @@ window.TransfersModule = {
                 <th>Transporter & Vehicle</th>
                 <th>Dispatched At</th>
                 <th>Status</th>
-                <th>Actions</th>
+                <th class="text-right" style="white-space: nowrap; min-width: 180px;">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -174,20 +207,38 @@ window.TransfersModule = {
                         ${t.status}
                       </span>
                     </td>
-                    <td>
-                      <div style="display:flex; gap:5px; align-items:center; flex-wrap:nowrap;">
-                        <button class="btn btn-secondary btn-sm" onclick="window.TransfersModule.viewTransfer('${t.id}')" title="View Transfer" style="padding: 3px 8px; font-size: 11.5px;">
-                          View
+                    <td class="text-right" style="white-space: nowrap;">
+                      <div style="display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end;">
+                        <!-- View Button -->
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.TransfersModule.viewTransfer('${t.id}')" title="View Transfer Details">
+                          ${window.AppIcons ? window.AppIcons.svgView : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>'}
                         </button>
-                        <button class="btn btn-secondary btn-sm" onclick="window.TransfersModule.editTransfer('${t.id}')" title="Edit Transfer" style="padding: 3px 8px; font-size: 11.5px;">
-                          Edit
+
+                        <!-- Edit Button -->
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.TransfersModule.editTransfer('${t.id}')" title="${t.status === 'RECEIVED' ? 'Received transfer is locked' : 'Edit Transfer'}" style="color: var(--primary-300, #38bdf8);" ${t.status === 'RECEIVED' ? 'disabled style="opacity: 0.4; cursor: not-allowed;"' : ''}>
+                          ${window.AppIcons ? window.AppIcons.svgEdit : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>'}
                         </button>
-                        <button class="btn btn-secondary btn-sm" onclick="window.TransfersModule.printTransfer('${t.id}')" title="Print Transfer" style="padding: 3px 8px; font-size: 11.5px;">
-                          Print
+
+                        <!-- Print Button -->
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.TransfersModule.printTransfer('${t.id}')" title="Print Stock Transfer Note" style="color: #a855f7;">
+                          ${window.AppIcons && window.AppIcons.svgPrint ? window.AppIcons.svgPrint : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>'}
                         </button>
-                        <button class="btn btn-danger btn-sm" onclick="window.TransfersModule.deleteTransfer('${t.id}')" title="Delete Transfer" style="padding: 3px 8px; font-size: 11.5px; background: var(--color-danger, #ef4444); color: #fff; border: none;">
-                          Delete
+
+                        <!-- Delete Button -->
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.TransfersModule.deleteTransfer('${t.id}')" title="Delete Stock Transfer" style="color: var(--color-danger, #ef4444);" ${t.status === 'RECEIVED' ? 'disabled style="opacity: 0.4; cursor: not-allowed;"' : ''}>
+                          ${window.AppIcons ? window.AppIcons.svgDelete : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>'}
                         </button>
+
+                        <!-- Workflow Button -->
+                        ${t.status === 'IN_TRANSIT' ? `
+                          ${(plantId === 'ALL' || plantId === t.dest_plant_id) ? `
+                            <button type="button" class="btn btn-warning btn-xs" onclick="window.TransfersModule.receiveTransfer('${t.id}')" title="Receive / Inward Transfer" style="height: 26px; padding: 0 8px; font-weight: 600;">📥 Receive</button>
+                          ` : `<span class="badge badge-subtle" style="font-size: 10px; padding: 3px 7px;">In Transit</span>`}
+                        ` : (t.status === 'RECEIVED' ? `
+                          <button type="button" class="btn btn-success btn-xs" disabled title="Stock transfer completed and inwarded" style="height: 26px; padding: 0 8px; font-weight: 600; cursor: default;">✓ Received</button>
+                        ` : `
+                          <button type="button" class="btn btn-warning btn-xs" onclick="window.TransfersModule.viewTransfer('${t.id}')" title="View Status" style="height: 26px; padding: 0 8px; font-weight: 600;">✓ Active</button>
+                        `)}
                       </div>
                     </td>
                   </tr>
@@ -305,12 +356,12 @@ window.TransfersModule = {
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px; font-size:12px;">
             <div style="border:1px solid #e2e8f0; padding:10px; border-radius:6px; background:#f8fafc;">
               <div style="font-weight:700; color:#d97706; margin-bottom:4px; text-transform:uppercase; font-size:11px;">From Dispatch Store</div>
-              <div><b>Facility:</b> ${sPlant?.name || t.source_plant_id}</div>
+              <div><b>Facility:</b> ${sPlant?.name || (t.source_plant_id === 'PLANT-02' ? 'Mauli Service Center - II' : 'Mauli Service Center - I')}</div>
               <div><b>Store:</b> ${sWh?.name || 'Main Store'}</div>
             </div>
             <div style="border:1px solid #e2e8f0; padding:10px; border-radius:6px; background:#f8fafc;">
               <div style="font-weight:700; color:#10b981; margin-bottom:4px; text-transform:uppercase; font-size:11px;">To Destination Store</div>
-              <div><b>Facility:</b> ${dPlant?.name || t.dest_plant_id}</div>
+              <div><b>Facility:</b> ${dPlant?.name || (t.dest_plant_id === 'PLANT-02' ? 'Mauli Service Center - II' : 'Mauli Service Center - I')}</div>
               <div><b>Store:</b> ${dWh?.name || 'Store'}</div>
             </div>
           </div>
@@ -476,7 +527,7 @@ window.TransfersModule = {
         <form id="receive-trf-form" onsubmit="window.TransfersModule.submitReceipt(event, '${t.id}')">
           <div style="background:var(--bg-surface); padding:16px; border-radius:var(--radius-md); margin-bottom:16px;">
             <div style="font-size:12px; color:var(--text-secondary);">
-              Destination Plant: <b>${dPlant?.name}</b><br>
+              Destination Facility: <b>${dPlant?.name || 'Mauli Service Center - II'}</b><br>
               Receiving Warehouse: <b>${dWh?.name}</b><br>
               Arriving Transporter: <b>${t.transporter} (${t.vehicle_no})</b>
             </div>
@@ -530,10 +581,16 @@ window.TransfersModule = {
       window.DB.addStock({
         plantId: t.dest_plant_id,
         warehouseId: t.dest_warehouse_id,
-        binId: 'BIN-RMS-A01-01',
+        binId: (window.DB && typeof window.DB.resolveItemMappedBin === 'function' ? window.DB.resolveItemMappedBin(i.item_id || i.item_code, i.bin_id).bin_id : i.bin_id) || '',
         itemId: i.item_id,
         batchNumber: i.batch_number,
         qty: receivedQty,
+        unitCost: Number(i.purchase_price || i.valuation_rate || 0) || 0,
+        purchasePrice: Number(i.purchase_price || i.valuation_rate || 0) || 0,
+        mrp: Number(i.mrp || i.sale_price || 0) || 0,
+        salePrice: Number(i.sale_price || i.mrp || 0) || 0,
+        mfgDate: i.mfg_date || null,
+        expiryDate: i.expiry_date || null,
         reason: `Inter-Plant Transfer Receipt ${t.transfer_number}`
       });
     });
@@ -547,6 +604,7 @@ window.TransfersModule = {
     window.DB.logAudit('TRANSFER_RECEIPT', 'STOCK_TRANSFER', t.transfer_number, `Stock transfer received at destination by ${officer}. Stock updated.`);
     window.State.closeModal();
     window.State.showToast(`Transfer ${t.transfer_number} received & posted to stock!`);
+    if (window.app && typeof window.app.updateModuleSubNav === 'function') window.app.updateModuleSubNav(window.location.hash);
     window.TransfersModule.render(document.getElementById('view-container'));
   },
 
@@ -683,13 +741,14 @@ window.TransfersModule = {
                 <label class="form-label" style="font-size: 11px; font-weight: 600; margin-bottom: 2px;">
                   Transfer Qty <span id="trf-qty-avail-label" style="font-weight: 600; font-size: 10.5px;"></span>
                 </label>
-                <input type="number" id="new-trf-qty" class="form-control" value="0" min="0" placeholder="0" style="height: 30px; font-size: 12px;" oninput="window.TransfersModule.onTransferQtyInputChange(this)">
+                <input type="number" id="new-trf-qty" class="form-control no-spinners" value="0" min="0" max="999999" step="${(window.DB && typeof window.DB.getStoreTransactionRule === 'function') ? window.DB.getStoreTransactionRule(sWhId || sWarehouses?.[0]?.id || '', 'STOCK_TRANSFER').step : '1'}" placeholder="0" style="height: 30px; font-size: 12px; -moz-appearance: textfield !important; appearance: textfield !important;" onkeydown="window.TransfersModule.onTransferQtyKeydown(event, this)" oninput="window.TransfersModule.onTransferQtyInputChange(this)">
               </div>
 
               <div>
                 <label class="form-label" style="font-size: 11px; font-weight: 600; margin-bottom: 2px;">Batch / Lot</label>
-                <input type="text" id="new-trf-batch" list="trf-batch-datalist" class="form-control cell-mono" placeholder="Real-time Batch / Lot" style="height: 30px; font-size: 12px;" autocomplete="off">
-                <datalist id="trf-batch-datalist"></datalist>
+                <select id="new-trf-batch" class="filter-select cell-mono" style="width: 100%; height: 30px; font-size: 12px;" onchange="window.TransfersModule.onBatchChange()">
+                  <option value="">Select Batch / Lot</option>
+                </select>
               </div>
 
               <div>
@@ -771,11 +830,15 @@ window.TransfersModule = {
 
   onSourcePlantChange(plantId) {
     const select = document.getElementById('new-trf-item');
-    const items = window.DB.getItemsForFacility(plantId) || [];
+    const facItems = (window.DB && typeof window.DB.getItemsForFacility === 'function')
+      ? (window.DB.getItemsForFacility(plantId) || [])
+      : [];
+    const allItems = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('items') || []) : [];
+    const items = facItems.length > 0 ? facItems : allItems;
     this._currentPlantItems = items;
     if (select) {
       select.innerHTML = items.length === 0
-        ? '<option value="">No items mapped to this facility</option>'
+        ? '<option value="">No items available</option>'
         : items.map(i => `<option value="${i.id}">${i.code} - ${i.name}</option>`).join('');
     }
 
@@ -789,6 +852,14 @@ window.TransfersModule = {
     }
 
     this._selectedSearchItem = null;
+    const qInput = document.getElementById('trf-item-search-query');
+    if (qInput) qInput.value = '';
+    const dd = document.getElementById('trf-item-search-dropdown');
+    if (dd) { dd.innerHTML = ''; dd.style.display = 'none'; }
+    const lbl = document.getElementById('trf-qty-avail-label');
+    if (lbl) lbl.textContent = '';
+    const qtyEl = document.getElementById('new-trf-qty');
+    if (qtyEl) qtyEl.value = '0';
     const bar = document.getElementById('trf-selected-item-bar');
     if (bar) bar.style.display = 'none';
 
@@ -891,36 +962,32 @@ window.TransfersModule = {
     return !isSameFacilityAndStore;
   },
 
-  getAvailableStockForItem(item, sWhId = null) {
+  getAvailableStockForItem(item, sWhId = null, batchNumber = null) {
     if (!item) return 0;
     const finalId = item.id || item.item_id || item;
     const finalCode = item.code || item.item_code || '';
-    const sWh = sWhId || document.getElementById('new-trf-s-wh')?.value;
+    const sPlantId = document.getElementById('new-trf-s-plant')?.value || '';
+    const sWh = sWhId || document.getElementById('new-trf-s-wh')?.value || '';
     const balances = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
 
-    let bal = null;
-    if (sWh) {
-      bal = balances.find(b => (b.item_id === finalId || b.item_id === finalCode || b.item_code === finalCode) && b.warehouse_id === sWh);
-    }
-    if (!bal) {
-      bal = balances.find(b => (b.item_id === finalId || b.item_id === finalCode || b.item_code === finalCode) && ((b.available !== undefined ? b.available : b.on_hand) > 0));
-    }
-    if (!bal && !sWh) {
-      bal = balances.find(b => b.item_id === finalId || b.item_id === finalCode || b.item_code === finalCode);
-    }
+    const matchItem = (b) => b && (b.item_id === finalId || b.item_id === finalCode || (finalCode && b.item_code === finalCode));
+    const matchPlant = (b) => (!sPlantId || !b.plant_id || b.plant_id === sPlantId);
+    const matchBatch = (b) => {
+      if (!batchNumber) return true;
+      const bBatch = (window.DB && typeof window.DB.getBalanceBatchNumber === 'function')
+        ? window.DB.getBalanceBatchNumber(b)
+        : String(b.batch_number || b.batch_no || '').trim();
+      return bBatch.toLowerCase() === String(batchNumber).trim().toLowerCase();
+    };
 
-    if (bal) {
-      const avail = bal.available !== undefined ? Number(bal.available) : Number(bal.on_hand);
-      return Math.max(0, isNaN(avail) ? 0 : avail);
-    }
+    const matchedBals = sWh
+      ? balances.filter(b => matchItem(b) && matchPlant(b) && (b.warehouse_id === sWh || b.store_id === sWh) && matchBatch(b))
+      : balances.filter(b => matchItem(b) && matchPlant(b) && matchBatch(b));
 
-    const allItems = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('items') || []) : [];
-    const itemObj = allItems.find(i => i.id === finalId || i.code === finalCode) || (typeof item === 'object' ? item : null);
-    if (itemObj) {
-      const s = Number(itemObj.stock !== undefined ? itemObj.stock : (itemObj.current_stock !== undefined ? itemObj.current_stock : (itemObj.available_stock !== undefined ? itemObj.available_stock : 0)));
-      return Math.max(0, isNaN(s) ? 0 : s);
-    }
-    return 0;
+    return matchedBals.reduce((sum, b) => {
+      const avail = b.available !== undefined ? Number(b.available) : Number(b.on_hand);
+      return sum + Math.max(0, isNaN(avail) ? 0 : avail);
+    }, 0);
   },
 
   getRemainingAvailableStockForItem(item, sWhId = null) {
@@ -935,10 +1002,15 @@ window.TransfersModule = {
 
   onStoreChange() {
     const sWhId = document.getElementById('new-trf-s-wh')?.value;
-    if (this._selectedSearchItem) {
-      this.updateSelectedItemStockDisplay(this._selectedSearchItem);
-      this.updateItemBatchOptions(this._selectedSearchItem);
-    }
+    this._selectedSearchItem = null;
+    const qInput = document.getElementById('trf-item-search-query');
+    if (qInput) qInput.value = '';
+    const dd = document.getElementById('trf-item-search-dropdown');
+    if (dd) { dd.innerHTML = ''; dd.style.display = 'none'; }
+    const lbl = document.getElementById('trf-qty-avail-label');
+    if (lbl) lbl.textContent = '';
+    const qtyEl = document.getElementById('new-trf-qty');
+    if (qtyEl) qtyEl.value = '0';
     if (this._transferItems && this._transferItems.length > 0) {
       this._transferItems.forEach(i => {
         i.available_stock = this.getAvailableStockForItem(i, sWhId);
@@ -1005,13 +1077,48 @@ window.TransfersModule = {
     const dd = document.getElementById('trf-item-search-dropdown');
     if (!dd) return;
 
-    const sPlantId = document.getElementById('new-trf-s-plant')?.value;
-    const sWhId = document.getElementById('new-trf-s-wh')?.value;
-    const items = (this._currentPlantItems && this._currentPlantItems.length)
+    const sPlantId = document.getElementById('new-trf-s-plant')?.value || '';
+    const sWhId = document.getElementById('new-trf-s-wh')?.value || '';
+    const allItems = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('items') || []) : [];
+    const facItems = (window.DB && typeof window.DB.getItemsForFacility === 'function')
+      ? (window.DB.getItemsForFacility(sPlantId) || [])
+      : [];
+    const baseItems = (this._currentPlantItems && this._currentPlantItems.length)
       ? this._currentPlantItems
-      : (window.DB.getItemsForFacility(sPlantId) || window.DB.getAll('items') || []);
+      : (facItems.length > 0 ? facItems : allItems);
 
-    const matches = items.filter(i => {
+    const balances = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
+    const storeBalances = balances.filter(b =>
+      b &&
+      (!sWhId || b.warehouse_id === sWhId || b.store_id === sWhId) &&
+      (!sPlantId || !b.plant_id || b.plant_id === sPlantId) &&
+      ((b.available !== undefined ? Number(b.available) : Number(b.on_hand)) > 0)
+    );
+
+    const candidateMap = new Map();
+    baseItems.forEach(i => { if (i && i.id) candidateMap.set(i.id, i); });
+    storeBalances.forEach(b => {
+      const matchedItem = allItems.find(i => i && (i.id === b.item_id || (b.item_code && i.code === b.item_code)));
+      if (matchedItem) {
+        candidateMap.set(matchedItem.id, matchedItem);
+      } else if (b.item_id || b.item_code) {
+        const synId = b.item_id || b.item_code;
+        if (!candidateMap.has(synId)) {
+          candidateMap.set(synId, {
+            id: synId,
+            code: b.item_code || b.item_id,
+            name: b.item_name || b.item_code || b.item_id,
+            stock_uom: b.uom || 'NOS',
+            category: 'General'
+          });
+        }
+      }
+    });
+    this._currentPlantItems = Array.from(candidateMap.values());
+
+    const matches = this._currentPlantItems.filter(i => {
+      const stock = this.getAvailableStockForItem(i, sWhId);
+      if (stock <= 0) return false;
       if (!q) return true;
       const code = (i.code || i.item_code || '').toLowerCase();
       const name = (i.name || i.item_name || '').toLowerCase();
@@ -1019,13 +1126,21 @@ window.TransfersModule = {
       return code.includes(q) || name.includes(q) || partNo.includes(q);
     });
 
-    if (matches.length === 0) {
-      dd.innerHTML = `<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 11.5px;">No items found matching "${query}".</div>`;
+    const seenItemKeys = new Set();
+    const uniqueMatches = matches.filter(i => {
+      const key = String(i.code || i.id || '').trim().toLowerCase();
+      if (!key || seenItemKeys.has(key)) return false;
+      seenItemKeys.add(key);
+      return true;
+    });
+
+    if (uniqueMatches.length === 0) {
+      dd.innerHTML = `<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 11.5px;">${q ? `No available stock items matching "${query}" in selected Store.` : 'No available stock items in selected Facility & Store.'}</div>`;
       dd.style.display = 'block';
       return;
     }
 
-    dd.innerHTML = matches.slice(0, 50).map(i => {
+    dd.innerHTML = uniqueMatches.slice(0, 50).map(i => {
       const stock = this.getAvailableStockForItem(i, sWhId);
       const uom = i.stock_uom || i.base_uom || 'NOS';
       const stockColor = stock > 0 ? '#10b981' : '#ef4444';
@@ -1057,106 +1172,202 @@ window.TransfersModule = {
     if (select) select.value = item.id;
 
     this.hideSearchDropdown();
-    this.updateSelectedItemStockDisplay(item);
     this.updateItemBatchOptions(item);
+    this.updateSelectedItemStockDisplay(item);
   },
 
   fetchItemBatches(item, sWhId = null) {
     if (!item) return [];
     const finalId = item.id || item.item_id || item;
     const finalCode = item.code || item.item_code || '';
-    const sWh = sWhId || document.getElementById('new-trf-s-wh')?.value;
+    const sPlantId = document.getElementById('new-trf-s-plant')?.value || '';
+    const sWh = sWhId || document.getElementById('new-trf-s-wh')?.value || '';
     const balances = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
     const grns = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('goodsReceiptNotes') || []) : [];
     const itemBatches = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('itemBatches') || []) : [];
 
-    const foundBatches = [];
+    const batchMap = new Map();
+    const addBatch = (bn, qty, source, meta = {}) => {
+      const batchNum = String(bn || 'DEFAULT').trim() || 'DEFAULT';
+      const q = Math.max(0, isNaN(Number(qty)) ? 0 : Number(qty));
+      if (q <= 0) return;
+      if (batchMap.has(batchNum)) {
+        const ex = batchMap.get(batchNum);
+        ex.available += q;
+        if (!ex.expiry_date && meta.expiry_date) ex.expiry_date = meta.expiry_date;
+        if (!ex.mfg_date && meta.mfg_date) ex.mfg_date = meta.mfg_date;
+        if (!ex.purchase_price && meta.purchase_price) ex.purchase_price = meta.purchase_price;
+        if (!ex.mrp && meta.mrp) ex.mrp = meta.mrp;
+      } else {
+        batchMap.set(batchNum, {
+          batch_number: batchNum,
+          available: q,
+          source: source || 'Store Stock',
+          expiry_date: meta.expiry_date || null,
+          mfg_date: meta.mfg_date || null,
+          purchase_price: Number(meta.purchase_price || 0) || 0,
+          mrp: Number(meta.mrp || 0) || 0
+        });
+      }
+    };
 
     // 1. From Store Balances (real-time inventory batches in selected store)
     balances.forEach(b => {
-      const matchItem = (b.item_id === finalId || b.item_id === finalCode || b.item_code === finalCode);
-      const matchWh = (!sWh || b.warehouse_id === sWh);
-      if (matchItem && matchWh && b.batch_number && b.batch_number.trim()) {
-        const batchNum = b.batch_number.trim();
-        const qty = Number(b.available !== undefined ? b.available : (b.on_hand || 0));
-        const existing = foundBatches.find(x => x.batch_number === batchNum);
-        if (existing) {
-          existing.available += qty;
-        } else {
-          foundBatches.push({
-            batch_number: batchNum,
-            available: qty,
-            source: 'Store Stock'
-          });
-        }
-      }
-    });
-
-    // 2. From Inward GRNs (goods receipts for this item)
-    grns.forEach(grn => {
-      if (grn.items && Array.isArray(grn.items)) {
-        grn.items.forEach(gi => {
-          if ((gi.item_id === finalId || gi.item_code === finalCode) && gi.batch_number && gi.batch_number.trim()) {
-            const bNum = gi.batch_number.trim();
-            if (!foundBatches.some(fb => fb.batch_number === bNum)) {
-              foundBatches.push({
-                batch_number: bNum,
-                available: Number(gi.received_qty || gi.accepted_qty || 0),
-                source: 'Inward GRN'
-              });
-            }
-          }
+      if (!b) return;
+      const matchItem = (b.item_id === finalId || b.item_id === finalCode || (finalCode && b.item_code === finalCode));
+      const matchWh = (!sWh || b.warehouse_id === sWh || b.store_id === sWh);
+      const matchPlant = (!sPlantId || !b.plant_id || b.plant_id === sPlantId);
+      if (matchItem && matchWh && matchPlant) {
+        const qty = b.available !== undefined ? Number(b.available) : Number(b.on_hand || 0);
+        const rawBatch = (window.DB && typeof window.DB.getBalanceBatchNumber === 'function')
+          ? window.DB.getBalanceBatchNumber(b)
+          : (b.batch_number || b.batch_no || b.lot_number || '');
+        const pPrice = Number(b.purchase_price ?? b.valuation_rate ?? b.cost_price ?? (typeof item === 'object' ? (item.cost_price || item.purchase_price || 0) : 0)) || 0;
+        const sMrp = Number(b.mrp ?? b.sale_price ?? b.selling_price ?? (typeof item === 'object' ? (item.mrp || item.sale_price || 0) : 0)) || 0;
+        addBatch(rawBatch || 'DEFAULT', qty, 'Store Stock', {
+          expiry_date: b.expiry_date || b.exp_date || null,
+          mfg_date: b.mfg_date || null,
+          purchase_price: pPrice,
+          mrp: sMrp
         });
       }
     });
 
-    // 3. From itemBatches table
-    itemBatches.forEach(ib => {
-      if ((ib.item_id === finalId || ib.item_code === finalCode) && ib.batch_number && ib.batch_number.trim()) {
-        const bNum = ib.batch_number.trim();
-        if (!foundBatches.some(fb => fb.batch_number === bNum)) {
-          foundBatches.push({
-            batch_number: bNum,
-            available: Number(ib.current_quantity || ib.initial_quantity || 0),
-            source: 'Batch Master'
+    // 2. Fallback to Inward GRNs if no Store Balance batches found
+    if (batchMap.size === 0) {
+      grns.forEach(grn => {
+        if (grn && Array.isArray(grn.items)) {
+          grn.items.forEach(gi => {
+            if ((gi.item_id === finalId || (finalCode && gi.item_code === finalCode)) && (gi.batch_number || gi.batch_no)) {
+              addBatch(gi.batch_number || gi.batch_no, gi.received_qty || gi.accepted_qty || 0, 'Inward GRN', {
+                expiry_date: gi.expiry_date || null,
+                mfg_date: gi.mfg_date || null,
+                purchase_price: Number(gi.unit_cost || gi.purchase_price || 0) || 0,
+                mrp: Number(gi.mrp || gi.sale_price || 0) || 0
+              });
+            }
           });
         }
-      }
-    });
+      });
+    }
 
-    return foundBatches;
+    // 3. Fallback to itemBatches table if still empty
+    if (batchMap.size === 0) {
+      itemBatches.forEach(ib => {
+        if ((ib.item_id === finalId || (finalCode && ib.item_code === finalCode)) && (ib.batch_number || ib.batch_no)) {
+          addBatch(ib.batch_number || ib.batch_no, ib.current_quantity ?? ib.initial_quantity ?? 0, 'Batch Master', {
+            expiry_date: ib.expiry_date || null,
+            mfg_date: ib.mfg_date || null,
+            purchase_price: Number(ib.purchase_price || ib.unit_cost || 0) || 0,
+            mrp: Number(ib.mrp || ib.sale_price || 0) || 0
+          });
+        }
+      });
+    }
+
+    return Array.from(batchMap.values());
+  },
+
+  getRemainingBatchStock(item, batchNumber, sWhId = null) {
+    const batches = this.fetchItemBatches(item, sWhId);
+    const targetBatch = batches.find(b => b.batch_number === batchNumber);
+    const totalBatch = targetBatch ? targetBatch.available : this.getAvailableStockForItem(item, sWhId, batchNumber);
+    const itemId = item.id || item.item_id || item;
+    const itemCode = item.code || item.item_code || '';
+    const alreadyAdded = (this._transferItems || [])
+      .filter(i => (i.item_id === itemId || i.code === itemCode) && (!batchNumber || i.batch_number === batchNumber))
+      .reduce((sum, i) => sum + Number(i.requested || 0), 0);
+    return {
+      totalBatch,
+      remainingBatch: Math.max(0, totalBatch - alreadyAdded)
+    };
+  },
+
+  onBatchChange() {
+    if (this._selectedSearchItem) {
+      this.updateSelectedItemStockDisplay(this._selectedSearchItem);
+    }
   },
 
   updateItemBatchOptions(item) {
-    const batchInput = document.getElementById('new-trf-batch');
-    const datalist = document.getElementById('trf-batch-datalist');
-    if (!batchInput || !item) return;
+    const batchSel = document.getElementById('new-trf-batch');
+    if (!batchSel || !item) return;
 
     const sWhId = document.getElementById('new-trf-s-wh')?.value;
+    const uom = item.stock_uom || item.base_uom || 'NOS';
     const actualBatches = this.fetchItemBatches(item, sWhId);
 
-    if (datalist) {
-      if (actualBatches.length > 0) {
-        datalist.innerHTML = actualBatches.map(b => 
-          `<option value="${b.batch_number}">${b.batch_number} (${b.available > 0 ? `${b.available} in ${b.source}` : b.source})</option>`
-        ).join('');
-      } else {
-        datalist.innerHTML = '';
+    if (actualBatches.length > 0) {
+      batchSel.innerHTML = actualBatches.map(b => {
+        const { remainingBatch } = this.getRemainingBatchStock(item, b.batch_number, sWhId);
+        return `<option value="${b.batch_number}">${b.batch_number} — Avail: ${remainingBatch} ${uom}</option>`;
+      }).join('');
+      const activeBatch = actualBatches.find(b => this.getRemainingBatchStock(item, b.batch_number, sWhId).remainingBatch > 0) || actualBatches[0];
+      batchSel.value = activeBatch.batch_number;
+    } else {
+      const cleanCode = (item.code || 'ITM').replace(/[^a-zA-Z0-9]/g, '').slice(-8);
+      const fallbackLot = `LOT-${cleanCode}-${new Date().getFullYear()}`;
+      batchSel.innerHTML = `<option value="${fallbackLot}">${fallbackLot}</option>`;
+    }
+  },
+
+  onTransferQtyKeydown(e, el) {
+    if (!e) return;
+    if (['e', 'E', '+', '-'].includes(e.key)) {
+      e.preventDefault();
+      return;
+    }
+    const sWhId = document.getElementById('new-trf-s-wh')?.value;
+    const rule = (window.DB && typeof window.DB.getStoreTransactionRule === 'function')
+      ? window.DB.getStoreTransactionRule(sWhId || '', 'STOCK_TRANSFER')
+      : { allow_decimal: false, decimal_places: 0 };
+    if (e.key === '.' || e.key === 'Decimal') {
+      if (!rule.allow_decimal) {
+        e.preventDefault();
+        return;
+      }
+      if (el && el.value && el.value.includes('.')) {
+        e.preventDefault();
+        return;
       }
     }
-
-    if (actualBatches.length > 0) {
-      // Prioritize active batch with positive available stock
-      const activeBatch = actualBatches.find(b => b.available > 0) || actualBatches[0];
-      batchInput.value = activeBatch.batch_number;
-    } else {
-      // Dynamic actual lot formatted per item code and current year
-      const cleanCode = (item.code || 'ITM').replace(/[^a-zA-Z0-9]/g, '').slice(-8);
-      batchInput.value = `LOT-${cleanCode}-${new Date().getFullYear()}`;
+    if (/^[0-9]$/.test(e.key) && el) {
+      const selStart = (typeof el.selectionStart === 'number') ? el.selectionStart : 0;
+      const selEnd = (typeof el.selectionEnd === 'number') ? el.selectionEnd : 0;
+      if (selStart === selEnd) {
+        const cur = el.value || '';
+        const dotIdx = cur.indexOf('.');
+        if (dotIdx === -1 || selStart <= dotIdx) {
+          const intDigits = (dotIdx === -1 ? cur : cur.slice(0, dotIdx)).replace(/^0+/, '');
+          if (intDigits.length >= 6) {
+            e.preventDefault();
+            return;
+          }
+        }
+      }
     }
   },
 
   onTransferQtyInputChange(el) {
+    if (!el) return;
+    const sWhId = document.getElementById('new-trf-s-wh')?.value;
+    const rule = (window.DB && typeof window.DB.getStoreTransactionRule === 'function')
+      ? window.DB.getStoreTransactionRule(sWhId || '', 'STOCK_TRANSFER')
+      : { allow_decimal: false, decimal_places: 0 };
+
+    let s = String(el.value ?? '').replace(/[-+eE]/g, '');
+    if (!rule.allow_decimal) {
+      s = s.replace(/\..*$/, '');
+      if (s.length > 6) s = s.slice(0, 6);
+    } else {
+      const p = s.split('.');
+      if (p[0].length > 6) p[0] = p[0].slice(0, 6);
+      if (p.length > 1) s = p[0] + '.' + p.slice(1).join('').slice(0, rule.decimal_places || 2);
+      else s = p[0];
+    }
+    if (Number(s) > 999999) s = '999999';
+    if (el.value !== s) el.value = s;
+
     let val = Number(el.value);
     if (isNaN(val) || val < 0) {
       el.value = 0;
@@ -1166,7 +1377,6 @@ window.TransfersModule = {
     const item = this._selectedSearchItem;
     if (!item) return;
 
-    const sWhId = document.getElementById('new-trf-s-wh')?.value;
     const remainingStock = this.getRemainingAvailableStockForItem(item, sWhId);
     const uom = item.stock_uom || item.base_uom || 'NOS';
 
@@ -1180,10 +1390,17 @@ window.TransfersModule = {
     if (!item) return;
     const qtyInput = document.getElementById('new-trf-qty');
     const availLabel = document.getElementById('trf-qty-avail-label');
+    const batchSel = document.getElementById('new-trf-batch');
 
     const sWhId = document.getElementById('new-trf-s-wh')?.value;
-    const totalStock = this.getAvailableStockForItem(item, sWhId);
-    const remainingStock = this.getRemainingAvailableStockForItem(item, sWhId);
+    const selectedBatch = batchSel ? batchSel.value : '';
+    let totalStock = this.getAvailableStockForItem(item, sWhId);
+    let remainingStock = this.getRemainingAvailableStockForItem(item, sWhId);
+    if (selectedBatch) {
+      const bInfo = this.getRemainingBatchStock(item, selectedBatch, sWhId);
+      totalStock = bInfo.totalBatch;
+      remainingStock = bInfo.remainingBatch;
+    }
     const uom = item.stock_uom || item.base_uom || 'NOS';
 
     if (availLabel) {
@@ -1200,9 +1417,13 @@ window.TransfersModule = {
     }
 
     if (qtyInput) {
+      const sRule = (window.DB && typeof window.DB.getStoreTransactionRule === 'function')
+        ? window.DB.getStoreTransactionRule(sWhId, 'STOCK_TRANSFER')
+        : { min_qty: 1, max_qty: 999, step: '1' };
       qtyInput.value = '0';
-      qtyInput.setAttribute('max', remainingStock);
+      qtyInput.setAttribute('max', Math.min(remainingStock, sRule.max_qty));
       qtyInput.setAttribute('min', '0');
+      qtyInput.setAttribute('step', sRule.step);
     }
   },
 
@@ -1244,12 +1465,26 @@ window.TransfersModule = {
     }
 
     const qtyInput = document.getElementById('new-trf-qty');
-    const qty = Number(qtyInput?.value) || 0;
+    const rawQty = qtyInput ? qtyInput.value : '';
+    let qty = Number(rawQty) || 0;
 
     if (qty <= 0) {
       window.State.showToast('Transfer quantity must be greater than 0. Please enter the quantity to transfer.', 'warning');
       if (qtyInput) qtyInput.focus();
       return;
+    }
+
+    if (window.DB && typeof window.DB.validateStoreTransactionQty === 'function') {
+      const qCheck = window.DB.validateStoreTransactionQty(sWhId, 'STOCK_TRANSFER', rawQty, {
+        label: `Transfer Quantity (${item.code || item.name})`,
+        uom
+      });
+      if (!qCheck.valid) {
+        window.State.showToast(qCheck.error, 'error');
+        if (qtyInput) qtyInput.focus();
+        return;
+      }
+      qty = qCheck.value;
     }
 
     if (qty > remainingAvail) {
@@ -1263,19 +1498,38 @@ window.TransfersModule = {
 
     const batchInput = document.getElementById('new-trf-batch');
     const batch = (batchInput?.value || '').trim() || `LOT-${(item.code || 'ITM').replace(/[^a-zA-Z0-9]/g, '').slice(-8)}-${new Date().getFullYear()}`;
+    const batchInfo = this.getRemainingBatchStock(item, batch, sWhId);
+
+    if (qty > batchInfo.remainingBatch) {
+      window.State.showToast(`Cannot transfer ${qty} ${uom} for Batch ${batch}. Only ${batchInfo.remainingBatch} ${uom} available.`, 'error');
+      if (qtyInput) {
+        qtyInput.value = batchInfo.remainingBatch;
+        qtyInput.focus();
+      }
+      return;
+    }
 
     const existing = this._transferItems.find(i => i.item_id === item.id && i.batch_number === batch);
+    const matchedBatchMeta = this.fetchItemBatches(item, sWhId).find(b => b.batch_number === batch) || {};
+    const effPurchasePrice = Number(matchedBatchMeta.purchase_price || item.purchase_price || item.cost_price || item.valuation_rate || 0) || 0;
+    const effMrp = Number(matchedBatchMeta.mrp || item.mrp || item.sale_price || item.selling_price || 0) || 0;
     if (existing) {
       existing.requested += qty;
       existing.dispatched += qty;
-      existing.available_stock = totalAvail;
+      existing.available_stock = batchInfo.totalBatch || totalAvail;
     } else {
       this._transferItems.push({
         item_id: item.id,
         code: item.code,
         name: item.name,
         batch_number: batch,
-        available_stock: totalAvail,
+        expiry_date: matchedBatchMeta.expiry_date || null,
+        mfg_date: matchedBatchMeta.mfg_date || null,
+        purchase_price: effPurchasePrice,
+        valuation_rate: effPurchasePrice,
+        mrp: effMrp,
+        sale_price: effMrp,
+        available_stock: batchInfo.totalBatch || totalAvail,
         requested: qty,
         dispatched: qty,
         received: 0,
@@ -1421,6 +1675,17 @@ window.TransfersModule = {
         return;
       }
 
+      if (window.DB && typeof window.DB.validateStoreTransactionQty === 'function') {
+        const qCheck = window.DB.validateStoreTransactionQty(sWh, 'STOCK_TRANSFER', item.requested, {
+          label: `Transfer Quantity (${item.code || item.name})`,
+          uom: item.uom || 'NOS'
+        });
+        if (!qCheck.valid) {
+          window.State.showToast(qCheck.error, 'error');
+          return;
+        }
+      }
+
       if (totalRequested > avail) {
         window.State.showToast(`Cannot dispatch transfer: Item "${item.name || item.code}" transfer qty (${totalRequested}) exceeds available stock (${avail} ${item.uom}) in ${sWhName}.`, 'error');
         return;
@@ -1445,6 +1710,12 @@ window.TransfersModule = {
       items: this._transferItems.map(i => ({
         item_id: i.item_id || i.id,
         batch_number: i.batch_number || 'DEFAULT',
+        expiry_date: i.expiry_date || null,
+        mfg_date: i.mfg_date || null,
+        purchase_price: Number(i.purchase_price || i.valuation_rate || 0) || 0,
+        valuation_rate: Number(i.valuation_rate || i.purchase_price || 0) || 0,
+        mrp: Number(i.mrp || i.sale_price || 0) || 0,
+        sale_price: Number(i.sale_price || i.mrp || 0) || 0,
         requested: Number(i.requested || i.qty || 1),
         dispatched: Number(i.dispatched || i.requested || i.qty || 1),
         received: 0,
@@ -1464,6 +1735,7 @@ window.TransfersModule = {
             qty: i.requested,
             warehouseId: sWh,
             plantId: sPlant,
+            batchNumber: i.batch_number,
             docType: 'STOCK_TRANSFER',
             docNo: trfNumber
           });
@@ -1476,6 +1748,7 @@ window.TransfersModule = {
     window.DB.logAudit('CREATE_TRANSFER', 'STOCK_TRANSFER', trfNumber, `Dispatched transfer ${trfNumber} (${this._transferItems.length} item(s)) from ${sWhName} to destination facility.`);
     window.State.closeModal();
     window.State.showToast(`Stock Transfer ${trfNumber} dispatched! Marked as In-Transit.`);
+    if (window.app && typeof window.app.updateModuleSubNav === 'function') window.app.updateModuleSubNav(window.location.hash);
     const viewContainer = document.getElementById('view-container');
     if (viewContainer) {
       window.TransfersModule.render(viewContainer);

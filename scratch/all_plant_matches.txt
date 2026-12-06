@@ -1,0 +1,229 @@
+js\data\db.js:564: p.branch_code = p.code ? p.code.replace('BRANCH-', '') : (p.id === 'PLANT-02' ? 'MSC2' : 'MSC1');
+js\data\db.js:2360: const fId = facilityId || 'PLANT-01';
+js\data\db.js:2371: const isMauli2 = facilityId === 'PLANT-02';
+js\data\db.js:2374: facility_id: facilityId || 'PLANT-01',
+js\data\db.js:2417: const fId = facilityId || 'PLANT-01';
+js\data\db.js:2438: const fId = facilityId || 'PLANT-01';
+js\data\db.js:2524: const facilityId = options.facilityId || 'PLANT-01';
+js\data\db.js:2662: plant_id: vehData.plant_id || 'PLANT-01',
+js\data\db.js:3095: plant_id: rw.plant_id || (Array.isArray(facIds) ? facIds[0] : 'PLANT-01'),
+js\data\db.js:3769: plant_id: plantId || 'PLANT-01',
+js\data\db.js:4129: plantId: jc.plant_id || 'PLANT-01',
+js\data\db.js:4145: plant_id: jc.plant_id || 'PLANT-01',
+js\data\db.js:4263: plant_id: 'PLANT-01',
+js\data\mock-data.js:26: "plant_id": "PLANT-01",
+js\data\mock-data.js:28: "PLANT-01"
+js\data\mock-data.js:47: "selected_branch_id": "PLANT-01",
+js\data\mock-data.js:79: "plant_id": "PLANT-01",
+js\data\mock-data.js:81: "PLANT-01"
+js\data\mock-data.js:100: "selected_branch_id": "PLANT-01",
+js\data\mock-data.js:129: "plant_id": "PLANT-01",
+js\data\mock-data.js:154: "selected_branch_id": "PLANT-01",
+js\data\mock-data.js:5052: "branch_id": "PLANT-01",
+js\data\mock-data.js:5104: "branch_id": "PLANT-01",
+js\data\mock-data.js:5156: "branch_id": "PLANT-01",
+js\data\mock-data.js:5208: "branch_id": "PLANT-01",
+js\data\mock-data.js:5260: "branch_id": "PLANT-01",
+js\data\mock-data.js:5312: "branch_id": "PLANT-01",
+js\data\mock-data.js:5338: "branch_id": "PLANT-01",
+js\data\mock-data.js:5364: "branch_id": "PLANT-01",
+js\data\mock-data.js:5390: "branch_id": "PLANT-01",
+js\data\mock-data.js:5416: "branch_id": "PLANT-01",
+js\data\mock-data.js:5442: "branch_id": "PLANT-01",
+js\data\mock-data.js:5468: "branch_id": "PLANT-01",
+js\data\mock-data.js:5494: "branch_id": "PLANT-01",
+js\data\mock-data.js:5520: "branch_id": "PLANT-01",
+js\data\mock-data.js:5546: "branch_id": "PLANT-01",
+js\data\mock-data.js:5572: "branch_id": "PLANT-01",
+js\data\mock-data.js:5598: "branch_id": "PLANT-01",
+js\data\mock-data.js:5624: "branch_id": "PLANT-01",
+js\data\mock-data.js:5650: "branch_id": "PLANT-01",
+js\data\mock-data.js:6370: "facility_id": "PLANT-01",
+js\data\mock-data.js:6699: "id": "PLANT-01",
+js\data\mock-data.js:6721: "id": "PLANT-02",
+js\data\mock-data.js:7407: "facility_id": "PLANT-01",
+js\data\mock-data.js:8413: "id": "PLANT-01",
+js\data\mock-data.js:8435: "id": "PLANT-02",
+js\data\mock-data.js:8462: "plant_id": "PLANT-01",
+js\data\mock-data.js:8463: "facility_id": "PLANT-01",
+js\data\mock-data.js:8465: "PLANT-01"
+js\data\mock-data.js:8478: "plant_id": "PLANT-02",
+js\data\mock-data.js:8479: "facility_id": "PLANT-02",
+js\data\mock-data.js:8481: "PLANT-02"
+js\data\mock-data.js:8494: "plant_id": "PLANT-01",
+js\data\mock-data.js:8495: "facility_id": "PLANT-01",
+js\data\mock-data.js:8506: "plant_id": "PLANT-02",
+js\data\mock-data.js:8507: "facility_id": "PLANT-02",
+js\modules\adjustments.js:277: const defaultWh = activeWarehouses[0] || { id: 'WH-001', name: 'Mauli Store I (Main Store)', plant_id: 'PLANT-01' };
+js\modules\adjustments.js:289: plant_id: defaultWh.plant_id || 'PLANT-01',
+js\modules\adjustments.js:334: plant_id: defaultWh.plant_id || 'PLANT-01',
+js\modules\adjustments.js:379: plant_id: defaultWh.plant_id || 'PLANT-01',
+js\modules\adjustments.js:432: if (!whList.some(w => w.id === 'WH-001')) whList.push({ id: 'WH-001', name: 'Mauli Store I', plant_id: 'PLANT-01' });
+js\modules\adjustments.js:460: const plantId = targetWh.plant_id || 'PLANT-01';
+js\modules\adjustments.js:926: if (!whList.some(w => w.id === 'WH-001')) whList.push({ id: 'WH-001', name: 'Mauli Store I', plant_id: 'PLANT-01' });
+js\modules\adjustments.js:954: const plantId = targetWh.plant_id || 'PLANT-01';
+js\modules\adjustments.js:2078: const plantId = whObj?.plant_id || 'PLANT-01';
+js\modules\adjustments.js:2292: plant_id: movement.plant_id || 'PLANT-01',
+js\modules\adjustments.js:2655: const facId = a.warehouse_id || a.plant_id || 'PLANT-01';
+js\modules\auth.js:670: : (window.DB && window.DB.getActivePlants && window.DB.getActivePlants()[0]?.id) || 'PLANT-01'));
+js\modules\billing.js:511: const curPId = (window.State && window.State.currentPlantId !== 'ALL' && window.State.currentPlantId) ? window.State.currentPlantId : (activeFacs[0] ? activeFacs[0].id : 'PLANT-01');
+js\modules\billing.js:2703: const fId = this.jobCardFacilityId || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:2764: const fId = this.jobCardFacilityId || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:3553: const fId = this.jobCardFacilityId || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:5581: const plantCode = fId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:6064: const fId = this.jobCardFacilityId || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:6840: const facId = (fac && fac.id) || j.plant_id || 'PLANT-01';
+js\modules\billing.js:7013: const facId = (fac && fac.id) || j.plant_id || 'PLANT-01';
+js\modules\billing.js:7461: plant_id: jc.plant_id || jc.branch_id || jc.facility_id || (window.State && window.State.currentPlantId) || 'PLANT-01',
+js\modules\billing.js:7462: branch_id: jc.branch_id || jc.plant_id || jc.facility_id || (window.State && window.State.currentPlantId) || 'PLANT-01',
+js\modules\billing.js:7463: facility_id: jc.facility_id || jc.branch_id || jc.plant_id || (window.State && window.State.currentPlantId) || 'PLANT-01',
+js\modules\billing.js:8944: plantId: (contextDoc && contextDoc.plant_id) || (window.State && window.State.currentPlantId) || 'PLANT-01',
+js\modules\billing.js:8979: const plantId = (contextDoc && contextDoc.plant_id) || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:9344: generateJobCardNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9350: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9354: previewJobCardNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9359: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9363: generateEstimateNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9369: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9373: previewEstimateNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9378: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9382: generateDraftBillNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9388: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9392: previewDraftBillNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9397: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9401: generateBillNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9407: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9411: previewBillNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9416: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9420: generateGatePassNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9426: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9430: previewGatePassNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:9435: const branchCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:9444: const facId = jc.branch_id || jc.facility_id || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:9459: const facId = (jc && (jc.branch_id || jc.facility_id)) || (del && del.branch_id) || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:9494: const fId = this.jobCardFacilityId || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:9560: const facId = est.branch_id || est.facility_id || est.plant_id || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:9621: const facId = est.branch_id || est.facility_id || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:9684: const facId = est.branch_id || est.facility_id || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:10181: const draftFacility = est.branch_id || est.facility_id || 'PLANT-01';
+js\modules\billing.js:10279: const facId = (fac && fac.id) || est.plant_id || 'PLANT-01';
+js\modules\billing.js:10461: const facId = (fac && fac.id) || est.plant_id || 'PLANT-01';
+js\modules\billing.js:10499: const facId = (fac && fac.id) || est.plant_id || 'PLANT-01';
+js\modules\billing.js:10888: const facId = (fac && fac.id) || est.plant_id || 'PLANT-01';
+js\modules\billing.js:14814: plantId: bill.branch_id || bill.plant_id || 'PLANT-01',
+js\modules\billing.js:15295: if (code === 'MSC' && plant.id === 'PLANT-01') code = 'MSC1';
+js\modules\billing.js:15296: if (code === 'MSC' && plant.id === 'PLANT-02') code = 'MSC2';
+js\modules\billing.js:15371: id: 'PLANT-01',
+js\modules\billing.js:17688: const facilityId = bill.branch_id || 'PLANT-01';
+js\modules\billing.js:18329: const billFacility = est.branch_id || est.facility_id || est.plant_id || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:18356: const billFacility = est.branch_id || est.facility_id || est.plant_id || targetBill.branch_id || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:18473: const res = window.DocSeriesMasterModule.generateNextNumber('CIN', jc.branch_id || jc.facility_id || 'PLANT-01');
+js\modules\billing.js:18627: const billFacility = jc.branch_id || jc.facility_id || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:19101: const facilityId = bill.branch_id || 'PLANT-01';
+js\modules\billing.js:19105: const cnSeries = all.find(s => s.doc_type_code === 'CN' && (s.branch_id === facilityId || s.branch_id === 'PLANT-01' || s.branch_id === 'ALL'));
+js\modules\billing.js:19185: const facilityId = bill.branch_id || 'PLANT-01';
+js\modules\billing.js:20797: const billFacility = (window.State && window.State.currentPlantId !== 'ALL' && window.State.currentPlantId) || this.jobCardFacilityId || 'PLANT-01';
+js\modules\billing.js:20933: const facilityId = jc.branch_id || jc.facility_id || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:21012: const facilityId = db.branch_id || db.facility_id || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:24168: const facId = (fac && fac.id) || inv.plant_id || 'PLANT-01';
+js\modules\billing.js:24606: const facId = (fac && fac.id) || inv.plant_id || 'PLANT-01';
+js\modules\billing.js:24853: const plantId = (jc && jc.plant_id) || (bill && bill.plant_id) || (bill && bill.facility_id) || (jc && jc.facility_id) || (window.State && window.State.currentPlantId !== 'ALL' && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:25358: plant_id: jc.plant_id || jc.facility_id || 'PLANT-01'
+js\modules\billing.js:25381: <input type="hidden" id="req-plant-id" value="${del.plant_id || 'PLANT-01'}" />
+js\modules\billing.js:25503: const plantId = document.getElementById('req-plant-id')?.value || 'PLANT-01';
+js\modules\billing.js:26578: const facilityId = (matchedJc && (matchedJc.branch_id || matchedJc.facility_id)) || (selectedDel && selectedDel.branch_id) || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:26979: const facilityId = (jc && (jc.branch_id || jc.facility_id)) || (delRecord && delRecord.branch_id) || (window.State && window.State.currentPlantId) || 'PLANT-01';
+js\modules\billing.js:26985: const bCode = facilityId === 'PLANT-02' ? 'MSC2' : 'MSC1';
+js\modules\billing.js:27392: generateReceiptNumber(facilityId = 'PLANT-01') {
+js\modules\billing.js:28177: const facId = (fac && fac.id) || d.plant_id || 'PLANT-01';
+js\modules\billing.js:28353: const facId = (fac && fac.id) || d.plant_id || 'PLANT-01';
+js\modules\billing.js:28860: plant_id: b.plant_id || (window.State && window.State.currentPlantId) || 'PLANT-01',
+js\modules\customer-reminders.js:157: facility_id: 'PLANT-01',
+js\modules\customer-reminders.js:175: facility_id: 'PLANT-01',
+js\modules\customer-reminders.js:193: facility_id: 'PLANT-01',
+js\modules\customer-reminders.js:211: facility_id: 'PLANT-01',
+js\modules\customer-reminders.js:229: facility_id: 'PLANT-01',
+js\modules\customer-reminders.js:247: facility_id: 'PLANT-01',
+js\modules\customer-reminders.js:295: const plant = plants.find(p => p.id === (del.plant_id || del.facility_id || 'PLANT-01')) || plants[0] || {};
+js\modules\customer-reminders.js:302: facility_id: del.plant_id || del.facility_id || 'PLANT-01',
+js\modules\customer-reminders.js:324: const plant = plants.find(p => p.id === (jc.plant_id || jc.facility_id || 'PLANT-01')) || plants[0] || {};
+js\modules\customer-reminders.js:331: facility_id: jc.plant_id || jc.facility_id || 'PLANT-01',
+js\modules\doc-print-config.js:63: { id: 'PLANT-01', code: 'MSC-01', name: 'Mauli Service Center - I' }
+js\modules\doc-series-master.js:80: { id: 'PLANT-01', code: 'MSC1', name: 'Mauli Service Center 1' },
+js\modules\doc-series-master.js:168: item.branch_id = 'PLANT-01';
+js\modules\doc-series-master.js:173: item.branch_id = 'PLANT-02';
+js\modules\doc-series-master.js:178: item.branch_id = 'PLANT-02';
+js\modules\doc-series-master.js:193: branch_id: 'PLANT-01',
+js\modules\doc-series-master.js:224: // Helper to ensure standard series for all workshop facilities (PLANT-01, PLANT-02, ALL)
+js\modules\doc-series-master.js:227: { id: `DNS-${prefix}-001`, branchId: 'PLANT-01', branchName: 'Mauli Service Center 1', branchCode: 'MSC1' },
+js\modules\doc-series-master.js:228: { id: `DNS-${prefix}-002`, branchId: 'PLANT-02', branchName: 'Mauli Service Center 2', branchCode: 'MSC2' },
+js\modules\doc-series-master.js:790: const targetBranch = String(branchId || (window.State && window.State.currentPlantId) || 'PLANT-01').trim().toUpperCase();
+js\modules\doc-series-master.js:800: if (bTarget === 'PLANT-01' && (sBcode === 'MSC1' || sBcode === 'PUN' || sBid === 'BR-001' || sBname.includes('MAULI SERVICE CENTER 1') || sBname.includes('PUNE'))) return true;
+js\modules\doc-series-master.js:801: if (bTarget === 'PLANT-02' && (sBcode === 'MSC2' || sBcode === 'MUM' || sBid === 'BR-002' || sBname.includes('MAULI SERVICE CENTER 2') || sBname.includes('MUMBAI') || sBname.includes('WAKAD'))) return true;
+js\modules\doc-series-master.js:802: if (bTarget === 'MAULI-01' && (sBid === 'PLANT-01' || sBcode === 'MSC1' || sBid === 'BR-001')) return true;
+js\modules\doc-series-master.js:803: if (bTarget === 'MAULI-02' && (sBid === 'PLANT-02' || sBcode === 'MSC2' || sBid === 'BR-002')) return true;
+js\modules\doc-series-master.js:804: if (bTarget === 'MSC1' && (sBid === 'PLANT-01' || sBcode === 'MAULI-01')) return true;
+js\modules\doc-series-master.js:805: if (bTarget === 'MSC2' && (sBid === 'PLANT-02' || sBcode === 'MAULI-02')) return true;
+js\modules\doc-series-master.js:836: const branchCode = (targetBranch === 'PLANT-02' || targetBranch === 'MSC2' || targetBranch === 'MAULI-02') ? 'MSC2' : ((targetBranch === 'ALL') ? 'ALL' : 'MSC1');
+js\modules\doc-series-master.js:845: branch_id: branchId || 'PLANT-01',
+js\modules\doc-series-master.js:894: previewNextNumber(docTypeCode, branchId = 'PLANT-01') {
+js\modules\financial-calendar.js:39: { id: 'PLANT-01', code: 'MSC1', name: 'Mauli Service Center 1' },
+js\modules\goods-receipt.js:2171: plant_id: po.plant_id || 'PLANT-01',
+js\modules\goods-receipt.js:2226: plant_id: po.plant_id || 'PLANT-01',
+js\modules\goods-receipt.js:2361: const plantId = (store && store.plant_id) ? store.plant_id : (window.State.currentPlantId !== 'ALL' ? window.State.currentPlantId : 'PLANT-01');
+js\modules\goods-receipt.js:2565: const grnPlantId = grn.plant_id || store.plant_id || (window.State && window.State.currentPlantId !== 'ALL' ? window.State.currentPlantId : 'PLANT-01');
+js\modules\goods-receipt.js:2724: const facId = grn.plant_id || (po && po.plant_id) || 'PLANT-01';
+js\modules\goods-receipt.js:2849: const facId = grn.plant_id || 'PLANT-01';
+js\modules\holiday-master.js:55: { id: 'PLANT-01', code: 'MSC1', name: 'Mauli Service Center 1' }
+js\modules\holiday-master.js:1280: <li>Mauli Service Center 1 (PLANT-01 / MSC1)</li>
+js\modules\holiday-master.js:1281: <li>Mauli Service Center 2 (PLANT-02 / MSC2)</li>
+js\modules\item-setup-master.js:691: const currentPlant = (window.State && window.State.currentPlantId) || (allPlants[0] ? allPlants[0].id : 'PLANT-01');
+js\modules\item-setup-master.js:692: const defaultFacilityIds = allPlants.length > 0 ? allPlants.map(p => p.id) : ['PLANT-01'];
+js\modules\item-setup-master.js:903: : (item.facility_id ? [item.facility_id] : (allPlants.length > 0 ? allPlants.map(p => p.id) : ['PLANT-01']));
+js\modules\item-setup-master.js:1549: ['2W-BRK-PAD-01', 'Front Disc Brake Pad Set - Activa / Jupiter / Access', 'Front Brake Pad Set', 'Spare Part', 'Spare Parts', 'Brake Parts', 'Nissin / OEM', 'Honda Motor Co.', '06455-KWP-D01', '06455-KWP-D01', 'SET', 'BOX', 'PLANT-01; PLANT-02', '87141000', '18', 'Y', '6', 'Active'],
+js\modules\item-setup-master.js:1550: ['2W-BRK-SHO-01', 'Rear Brake Shoe Set - Activa 6G / Splendor Plus', 'Rear Brake Shoe Set', 'Spare Part', 'Spare Parts', 'Brake Parts', 'Endurance', 'Endurance Technologies', '43125-KRP-980', '43125-KRP-980', 'SET', 'BOX', 'PLANT-01; PLANT-02', '87141000', '18', 'Y', '6', 'Active'],
+js\modules\item-setup-master.js:1551: ['2W-LUB-10W30-01', '4T 10W-30 Premium Engine Oil (1L Bottle)', 'Engine Oil 10W-30 1L', 'Lubricant', 'Lubricants', 'Engine Oil', 'Castrol Activ', 'Castrol India Ltd', 'CAS-10W30-1L', 'CAS-4T-10W30', 'BTL', 'CARTON', 'PLANT-01; PLANT-02; PLANT-03', '27101981', '18', 'N', '0', 'Active'],
+js\modules\item-setup-master.js:1552: ['2W-FLT-AIR-01', 'Foam Air Filter Element - Activa 6G', 'Activa 6G Foam Air Filter', 'Spare Part', 'Spare Parts', 'Filters', 'Honda Genuine', 'Honda Motorcycle & Scooter India', '17210-KWP-D00', '17210-KWP-D00', 'NOS', 'BOX', 'PLANT-01', '87141000', '18', 'N', '0', 'Active'],
+js\modules\item-setup-master.js:1553: ['2W-TRN-BLT-01', 'CVT Variator Drive Belt - Activa 6G / Dio', 'CVT Variator Drive Belt', 'Spare Part', 'Spare Parts', 'Transmission Parts', 'Bando', 'Bando Chemical Industries', '23100-KWP-D01', '23100-KWP-D01', 'NOS', 'BOX', 'PLANT-01; PLANT-02', '87141000', '18', 'Y', '6', 'Active'],
+js\modules\item-setup-master.js:1554: ['2W-SPK-PLG-01', 'Resistor Spark Plug CPR8EA-9', 'NGK Spark Plug CPR8EA-9', 'Spare Part', 'Spare Parts', 'Engine Parts', 'NGK', 'NGK Spark Plugs India', 'CPR8EA-9', '31918-KWP-D01', 'NOS', 'BOX', 'PLANT-01; PLANT-03', '85111000', '18', 'Y', '6', 'Active'],
+js\modules\item-setup-master.js:1555: ['2W-BAT-12V5-01', 'Maintenance Free VRLA Battery 12V 5Ah', 'VRLA Battery 12V 5Ah', 'Battery', 'Batteries', 'Battery – 2W', 'Exide Xplore', 'Exide Industries Ltd', 'FXL0-XLTZ5', '12V-5AH-MF', 'NOS', 'BOX', 'PLANT-01; PLANT-02', '85071000', '28', 'Y', '18', 'Active']
+js\modules\item-setup-master.js:1922: facIds = allPlants.length > 0 ? allPlants.map(p => p.id) : ['PLANT-01'];
+js\modules\item-setup-master.js:2184: facility_id: (rec.facility_ids && rec.facility_ids[0]) || (window.State && window.State.currentPlantId) || 'PLANT-01',
+js\modules\mis-reports.js:216: if (facId === 'PLANT-01' || facId === 'MSC1') return 'Mauli Service Center 1';
+js\modules\mis-reports.js:217: if (facId === 'PLANT-02' || facId === 'MSC2') return 'Mauli Service Center 2';
+js\modules\mis-reports.js:435: const fac = rec[facField] || rec.facility_id || rec.branch_id || 'PLANT-01';
+js\modules\mis-reports.js:612: <option value="PLANT-01" ${this.facilityFilter === 'PLANT-01' ? 'selected' : ''}>Mauli Service Center 1 (MSC1)</option>
+js\modules\mis-reports.js:613: <option value="PLANT-02" ${this.facilityFilter === 'PLANT-02' ? 'selected' : ''}>Mauli Service Center 2 (MSC2)</option>
+js\modules\mis-reports.js:614: ${allPlants.filter(p => p.id !== 'PLANT-01' && p.id !== 'PLANT-02').map(p => `
+js\modules\mis-reports.js:911: const msc1Rev = validBills.filter(b => (b.facility_id === 'MSC1' || b.plant_id === 'PLANT-01' || b.branch_id === 'PLANT-01' || !b.facility_id)).reduce((acc, b) => acc + this.getBillNet(b), 0);
+js\modules\mis-reports.js:912: const msc2Rev = validBills.filter(b => (b.facility_id === 'MSC2' || b.plant_id === 'PLANT-02' || b.branch_id === 'PLANT-02')).reduce((acc, b) => acc + this.getBillNet(b), 0);
+js\modules\mis-reports.js:2265: 'PLANT-01': { id: 'PLANT-01', name: 'Mauli Service Center 1 (MSC1)', bills: 0, revenue: 0, collection: 0, balance: 0 },
+js\modules\mis-reports.js:2266: 'PLANT-02': { id: 'PLANT-02', name: 'Mauli Service Center 2 (MSC2)', bills: 0, revenue: 0, collection: 0, balance: 0 }
+js\modules\mis-reports.js:2270: const fac = (b.facility_id === 'MSC2' || b.plant_id === 'PLANT-02' || b.branch_id === 'PLANT-02') ? 'PLANT-02' : 'PLANT-01';
+js\modules\opening-balance.js:100: plant_id: 'PLANT-01',
+js\modules\opening-balance.js:186: plant_id: 'PLANT-01',
+js\modules\opening-balance.js:802: const plantId = document.getElementById('batch-plant') ? document.getElementById('batch-plant').value : 'PLANT-01';
+js\modules\opening-balance.js:1034: plant_id: b.plant_id || 'PLANT-01',
+js\modules\opening-balance.js:1075: const facId = b.plant_id || 'PLANT-01';
+js\modules\opening-balance.js:1417: plant_id: 'PLANT-01',
+js\modules\purchase-orders.js:296: const facId = po.plant_id || 'PLANT-01';
+js\modules\purchase-orders.js:432: const facId = po.plant_id || 'PLANT-01';
+js\modules\purchase-orders.js:445: : (activePlants[0]?.id || 'PLANT-01');
+js\modules\receive-transfers.js:1029: const facId = r.plant_id || 'PLANT-01';
+js\modules\registration-config.js:13: selectedFacilityId: 'PLANT-01',
+js\modules\registration-config.js:21: { id: 'PLANT-01', code: 'MAULI-01', name: 'Mauli Service Center 1 (Pune Central)', city: 'Pune', is_active: true }
+js\modules\returns.js:1266: plant_id: window.State?.currentPlantId !== 'ALL' ? window.State?.currentPlantId : 'PLANT-01',
+js\modules\store-inventory.js:1918: plant_id: selectedFacilities[0] || 'PLANT-01',
+js\modules\store-inventory.js:2314: store.plant_id = checkedFacs[0] || 'PLANT-01';
+js\modules\store-inventory.js:4275: name: pid === 'PLANT-01' ? 'Mauli Service Center 1' : (pid === 'PLANT-02' ? 'Mauli Service Center 2' : `Branch (${pid})`),
+js\modules\store-inventory.js:4280: branches = [{ id: 'PLANT-01', code: 'BRANCH-01', name: 'Mauli Service Center 1', city: 'Pune' }];
+js\modules\store-inventory.js:4289: name: s.plant_id === 'PLANT-01' ? 'Mauli Service Center 1' : (s.plant_id === 'PLANT-02' ? 'Mauli Service Center 2' : s.plant_id),
+js\modules\store-inventory.js:4878: const dupRes = window.DB.checkDuplicateActiveVehicle(normalizedReg, { facilityId: 'PLANT-01' });
+js\modules\store-inventory.js:4924: plant_id: 'PLANT-01'
+js\modules\transfers.js:301: const facId = t.source_plant_id || t.dest_plant_id || 'PLANT-01';
+js\modules\transfers.js:431: const facId = t.source_plant_id || t.dest_plant_id || 'PLANT-01';
+js\modules\transfers.js:602: const initialPlantId = editTransfer ? editTransfer.source_plant_id : (plants[0] ? plants[0].id : 'PLANT-01');
+js\modules\user-management.js:3400: plant_id: plantId === 'ALL' ? 'PLANT-01' : plantId,
+js\modules\user-management.js:3903: const branchCode = this.getBranchCode(user.plant_id || 'PLANT-01');
+js\state.js:8: this.currentPlantId = localStorage.getItem('ISCM_PLANT_ID') || 'PLANT-01';
+js\state.js:34: const effectivePlant = chosenPlantId || (user && user.selected_branch_id) || (user && user.plant_id && user.plant_id !== 'ALL' ? user.plant_id : this.currentPlantId) || 'PLANT-01';

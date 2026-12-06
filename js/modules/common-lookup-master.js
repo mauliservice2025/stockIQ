@@ -37,102 +37,142 @@ window.CommonLookupMasterModule = {
     return this.masterTypes.find(t => t.key === key) || { key, label: key, icon: '', desc: '' };
   },
 
+  escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
   render(container) {
+    if (window.OrgLocationModule && typeof window.OrgLocationModule.render === 'function') {
+      window.OrgLocationModule.activeTab = 'COMMON_MASTER';
+      window.OrgLocationModule.render(container);
+      return;
+    }
     if (!container) container = document.getElementById('view-container');
     if (!container) return;
 
-    // Ensure page top bar is hidden so tabs sit on top matching Address Master
-    const pageTopBar = (typeof document !== 'undefined' && document.getElementById) 
-      ? (document.getElementById('page-top-bar') || (document.querySelector && document.querySelector('.page-top-bar'))) 
-      : null;
+    const pageTopBar = document.getElementById('page-top-bar') || (document.querySelector && document.querySelector('.page-top-bar'));
     if (pageTopBar) pageTopBar.style.display = 'none';
 
-    container.innerHTML = `
-      <!-- Common Master Top Row: Title (Left) + Search, Filters & Actions (Right - relocated as per user screenshot) -->
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 4px; margin-bottom: 14px; flex-wrap: wrap;">
-        <!-- Left: Page Title -->
-        <h2 style="font-size: 20px; font-weight: 700; margin: 0; color: var(--text-primary); font-family: var(--font-sans, 'Inter', sans-serif);">
-          Common Master
-        </h2>
+    container.innerHTML = this.renderContentCard();
+  },
 
-        <!-- Right: Filters & Action Buttons (Moved into top line as requested in user screenshot) -->
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <!-- Type Dropdown -->
-          <select 
-            id="common-lookup-type-select"
-            class="form-control form-control-sm" 
-            onchange="window.CommonLookupMasterModule.setTypeFilter(this.value)" 
-            style="width: 165px; height: 32px; font-size: 13px;"
-          >
-            <option value="ALL" ${this.typeFilter === 'ALL' ? 'selected' : ''}>All Types</option>
-            ${this.masterTypes.map(t => `
-              <option value="${t.key}" ${this.typeFilter === t.key ? 'selected' : ''}>
-                ${t.label}
-              </option>
-            `).join('')}
-          </select>
+  renderTab(container) {
+    if (!container) container = document.getElementById('org-location-tab-content');
+    return this.renderContentCard();
+  },
 
-          <!-- Search input -->
-          <div style="position: relative; display: inline-flex; align-items: center;">
-            <input 
-              type="text" 
-              id="common-lookup-search-input"
-              class="form-control form-control-sm" 
-              placeholder="Search code, name, description..." 
-              value="${this.searchTerm}" 
-              oninput="window.CommonLookupMasterModule.setSearch(this.value)" 
-              style="width: 240px; height: 32px; font-size: 13px; padding-right: 24px;" 
-            />
-            <button 
-              id="common-lookup-search-clear" 
-              type="button" 
-              onclick="window.CommonLookupMasterModule.clearSearch()" 
-              style="position: absolute; right: 6px; background: none; border: none; color: var(--text-muted); cursor: pointer; display: ${this.searchTerm ? 'block' : 'none'}; font-size: 14px;"
-            >&times;</button>
+  renderContentCard() {
+    return `
+      <div class="content-card" id="common-lookup-wrapper" style="font-family: var(--font-sans, 'Inter', sans-serif);">
+        <!-- Header Banner: Title, Upper Filters & Action Buttons -->
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border-subtle); padding: 8px 12px; margin-bottom: 10px;">
+          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+            <span style="font-size: 16px;">🌐</span>
+            <h2 style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin: 0; white-space: nowrap;">
+              Common Master
+            </h2>
           </div>
 
-          <!-- Status filter -->
-          <select class="form-control form-control-sm" onchange="window.CommonLookupMasterModule.setStatusFilter(this.value)" style="width: 120px; height: 32px; font-size: 13px;">
-            <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
-            <option value="Active" ${this.statusFilter === 'Active' ? 'selected' : ''}>● Active</option>
-            <option value="Inactive" ${this.statusFilter === 'Inactive' ? 'selected' : ''}>○ Inactive</option>
-          </select>
+          <!-- Upper Side Filters -->
+          <div id="common-lookup-filters" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <!-- Search input -->
+            <div style="position: relative; width: 220px; flex-shrink: 0;">
+              <input 
+                type="text" 
+                id="common-lookup-search-input"
+                class="form-control form-control-sm"
+                placeholder="Search code, name, description..."
+                value="${this.escapeHtml(this.searchTerm)}"
+                oninput="window.CommonLookupMasterModule.setSearch(this.value)"
+                style="padding-left: 28px !important; padding-right: 24px !important; width: 100%; height: 28px; font-size: 11px;"
+              />
+              <span style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-muted); pointer-events: none;">🔍</span>
+              ${this.searchTerm ? `
+                <button type="button" onclick="window.CommonLookupMasterModule.clearSearch()" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;">&times;</button>
+              ` : ''}
+            </div>
 
-          <!-- Actions -->
-          <button class="btn btn-secondary btn-sm" onclick="window.CommonLookupMasterModule.exportCsv()" title="Export CSV" style="height: 32px; font-size: 13px;">
-            <span>Export CSV</span>
-          </button>
-          <button id="common-lookup-add-btn" class="btn btn-primary btn-sm" onclick="window.CommonLookupMasterModule.showAddModal()" style="height: 32px; font-size: 13px;">
-            <span>+ Add ${this.typeFilter !== 'ALL' ? this.getTypeMeta(this.typeFilter).label : 'Common Master'}</span>
-          </button>
-        </div>
-      </div>
+            <!-- Type Filter Dropdown -->
+            <select 
+              id="common-lookup-type-select"
+              class="form-control form-control-sm" 
+              onchange="window.CommonLookupMasterModule.setTypeFilter(this.value)" 
+              style="width: 175px; height: 28px; font-size: 11px; flex-shrink: 0;"
+            >
+              <option value="ALL" ${this.typeFilter === 'ALL' ? 'selected' : ''}>📑 All Master Types</option>
+              ${this.masterTypes.map(t => `
+                <option value="${t.key}" ${this.typeFilter === t.key ? 'selected' : ''}>
+                  ${t.label}
+                </option>
+              `).join('')}
+            </select>
 
-      <!-- Line 2: Address Master Style Tabs Navigation -->
-      <div class="tabs-header" style="display: flex; gap: 2px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 0; border-bottom: 1px solid var(--border-subtle); flex-shrink: 0;">
-        <div style="display: flex; align-items: center; gap: 2px; margin-bottom: -1px;">
-          <button class="tab-btn ${this.typeFilter === 'ALL' ? 'active' : ''}" onclick="window.CommonLookupMasterModule.setTypeFilter('ALL')">
-            <span>All Masters</span>
-          </button>
-          ${this.masterTypes.map(t => `
-            <button class="tab-btn ${this.typeFilter === t.key ? 'active' : ''}" onclick="window.CommonLookupMasterModule.setTypeFilter('${t.key}')" title="${t.desc}">
-              <span>${t.label}</span>
+            <!-- Status Filter Dropdown -->
+            <select 
+              id="common-lookup-status-select"
+              class="form-control form-control-sm" 
+              onchange="window.CommonLookupMasterModule.setStatusFilter(this.value)" 
+              style="width: 115px; height: 28px; font-size: 11px; flex-shrink: 0;"
+            >
+              <option value="ALL" ${this.statusFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
+              <option value="Active" ${this.statusFilter === 'Active' ? 'selected' : ''}>● Active</option>
+              <option value="Inactive" ${this.statusFilter === 'Inactive' ? 'selected' : ''}>○ Inactive</option>
+            </select>
+
+            ${(this.searchTerm || this.typeFilter !== 'ALL' || this.statusFilter !== 'ALL') ? `
+              <button class="btn btn-secondary btn-sm" onclick="window.CommonLookupMasterModule.resetFilters()" title="Reset all search & filter controls" style="height: 28px; font-size: 11px; line-height: 1; padding: 0 8px;">
+                Clear
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Action Buttons -->
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0;">
+            <button class="btn btn-secondary btn-sm" onclick="window.CommonLookupMasterModule.exportCsv()" title="Export CSV" style="height: 28px; font-size: 11px; padding: 0 8px;">
+              Export CSV
             </button>
-          `).join('')}
+            <button id="common-lookup-add-btn" class="btn btn-primary btn-sm" onclick="window.CommonLookupMasterModule.showAddModal()" style="font-weight: 600; height: 28px; font-size: 11px; padding: 0 10px;">
+              + Add ${this.typeFilter !== 'ALL' ? this.getTypeMeta(this.typeFilter).label : 'Common Master'}
+            </button>
+          </div>
         </div>
-      </div>
 
-      <!-- Line 3: Table Content -->
-      <div id="common-lookup-table-content">
-        ${this.renderTableContent()}
+        <!-- Data Table Container -->
+        <div id="common-lookup-table-content">
+          ${this.renderTableContent()}
+        </div>
       </div>
     `;
+  },
+
+  resetFilters() {
+    this.searchTerm = '';
+    this.typeFilter = 'ALL';
+    this.statusFilter = 'ALL';
+    this.currentPage = 1;
+    const searchInput = document.getElementById('common-lookup-search-input');
+    if (searchInput) searchInput.value = '';
+    const typeSelect = document.getElementById('common-lookup-type-select');
+    if (typeSelect) typeSelect.value = 'ALL';
+    const statusSelect = document.getElementById('common-lookup-status-select');
+    if (statusSelect) statusSelect.value = 'ALL';
+    this.refreshTable();
   },
 
   setTypeFilter(val) {
     this.typeFilter = val;
     this.currentPage = 1;
-    this.render();
+    const addBtn = document.getElementById('common-lookup-add-btn');
+    if (addBtn) {
+      addBtn.innerHTML = `<span>+ Add ${val !== 'ALL' ? this.getTypeMeta(val).label : 'Common Master'}</span>`;
+    }
+    this.refreshTable();
   },
 
   setSearch(val) {
@@ -223,33 +263,8 @@ window.CommonLookupMasterModule = {
     const paged = filtered.slice(startIndex, startIndex + this.pageSize);
 
     return `
-      ${this.typeFilter === 'TITLE' ? `
-        <div style="margin-bottom: 12px; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.28); border-left: 4px solid var(--primary-500); border-radius: var(--radius-md); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
-          <div style="flex: 1; min-width: 280px;">
-            <div style="font-size: 13.5px; font-weight: 700; color: var(--primary-300); display: flex; align-items: center; gap: 8px;">
-              <span>Title Master & Gender Master Interlinkage</span>
-              <span class="badge badge-primary" style="font-size: 10px; padding: 2px 7px;">Active Interlink Rule</span>
-            </div>
-            <div style="font-size: 12px; color: var(--text-secondary); margin-top: 3px; line-height: 1.45;">
-              Titles are directly interlinked with Gender Master. For example, <strong>Mr.</strong> is fixed as <strong>Male</strong>, while <strong>Mrs.</strong>, <strong>Ms.</strong>, and <strong>Smt.</strong> are fixed as <strong>Female</strong>. Professional titles (Dr., Prof., Adv.) allow flexible gender assignment.
-            </div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 8px; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-subtle); padding: 6px 12px; border-radius: 6px;">
-            <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin: 0; white-space: nowrap;">Test Interlink:</label>
-            <select class="form-control form-control-sm" style="width: 130px; height: 30px; font-size: 12px; font-weight: 600;" onchange="window.CommonLookupMasterModule.testTitleGenderInterlink(this.value)">
-              <option value="">Choose Title...</option>
-              ${filtered.filter(e => e.type === 'TITLE').map(t => `<option value="${t.code}">${t.name} (${t.code})</option>`).join('')}
-            </select>
-            <div id="common-lookup-interlink-feedback" style="font-size: 12px; font-weight: 600; color: #10b981; white-space: nowrap; min-width: 140px;">
-              Select title to test
-            </div>
-          </div>
-        </div>
-      ` : ''}
-
-      <div class="content-card">
-        <div class="table-responsive">
-          <table class="data-table">
+      <div class="table-responsive">
+        <table class="data-table">
             <thead>
               <tr>
                 <th style="width: 140px;">Entry Code</th>
@@ -336,7 +351,6 @@ window.CommonLookupMasterModule = {
         </div>
 
         ${this.renderPagination(totalRecords, totalPages, startIndex, paged.length)}
-      </div>
     `;
   },
 

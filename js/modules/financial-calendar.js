@@ -36,7 +36,7 @@ window.FinancialCalendarModule = {
       return mapped;
     }
     return [
-      { id: 'PLANT-01', code: 'MSC1', name: 'Mauli Service Center 1' },
+      { id: 'PLANT-01', code: 'MSC-01', name: 'Mauli Service Center - I' },
       { id: 'ALL', code: 'ALL', name: 'All Facilities (Company-wide)' }
     ];
   },

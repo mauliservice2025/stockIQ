@@ -26,11 +26,7 @@ window.UserManagementModule = {
     { key: 'ROLES', perm: 'ROLE_MASTER', label: 'Roles', id: 'tab-roles' },
     { key: 'PERMISSIONS', perm: 'PERMISSIONS', label: 'Permissions', id: 'tab-permissions' },
     { key: 'ROLE_PERM_MAP', perm: 'ROLE_PERM_MAP', label: 'Permission Matrix', id: 'tab-role-perms' },
-    { key: 'USER_ROLE_MAP', perm: 'USER_ROLE_MAP', label: 'User-Role Mapping', id: 'tab-user-roles' },
-    { key: 'SOD_RULES', perm: 'SOD_RULES', label: 'SoD Rules', id: 'tab-sod-rules' },
     { key: 'APPROVAL_LIMITS', perm: 'APPROVAL_LIMITS', label: 'Approval Limits', id: 'tab-approval-limits' },
-    { key: 'DELEGATIONS', perm: 'DELEGATIONS', label: 'Delegations', id: 'tab-delegations' },
-    { key: 'ACCESS_REQUESTS', perm: 'ACCESS_REQUESTS', label: 'Requests', id: 'tab-access-requests' },
     { key: 'PASSWORD_POLICY', perm: 'PASSWORD_POLICY', label: 'Password Policy', id: 'tab-pwd-policy' },
     { key: 'LOGIN_SECURITY', perm: 'LOGIN_SECURITY', label: 'Login Security', id: 'tab-login-sec' },
     { key: 'SESSIONS', perm: 'SESSIONS', label: 'Sessions', id: 'tab-sessions' },
@@ -47,11 +43,7 @@ window.UserManagementModule = {
     '#/roles': 'ROLES',
     '#/permissions': 'PERMISSIONS',
     '#/role-permissions': 'ROLE_PERM_MAP',
-    '#/user-roles': 'USER_ROLE_MAP',
-    '#/sod-rules': 'SOD_RULES',
     '#/approval-authorities': 'APPROVAL_LIMITS',
-    '#/delegations': 'DELEGATIONS',
-    '#/access-requests': 'ACCESS_REQUESTS',
     '#/password-policy': 'PASSWORD_POLICY',
     '#/login-security': 'LOGIN_SECURITY',
     '#/sessions': 'SESSIONS',
@@ -66,11 +58,7 @@ window.UserManagementModule = {
     'ROLES': '#/roles',
     'PERMISSIONS': '#/permissions',
     'ROLE_PERM_MAP': '#/role-permissions',
-    'USER_ROLE_MAP': '#/user-roles',
-    'SOD_RULES': '#/sod-rules',
     'APPROVAL_LIMITS': '#/approval-authorities',
-    'DELEGATIONS': '#/delegations',
-    'ACCESS_REQUESTS': '#/access-requests',
     'PASSWORD_POLICY': '#/password-policy',
     'LOGIN_SECURITY': '#/login-security',
     'SESSIONS': '#/sessions',
@@ -102,30 +90,23 @@ window.UserManagementModule = {
     const users = window.DB.getAll('users') || [];
     const roles = window.DB.getAll('roles') || [];
     const permissions = window.DB.getAll('permissions') || [];
-    const sodRules = window.DB.getAll('sod_rules') || [];
-    const delegations = (window.DB.getAll('approval_delegations') || []).filter(d => d.status === 'ACTIVE');
     const sessions = (window.DB.getAll('user_sessions') || []).filter(s => s.status === 'ACTIVE');
     const lockedUsers = users.filter(u => u.status === 'LOCKED');
-    const pendingRequests = (window.DB.getAll('access_requests') || []).filter(r => r.status.startsWith('PENDING'));
 
     // Tab definitions with RBAC permission codes
     this.tabConfig = [
-      { key: 'DASHBOARD', perm: 'SEC_DASHBOARD', label: 'Security Dashboard', id: 'tab-dashboard' },
-      { key: 'USERS', perm: 'USER_MASTER', label: 'User Master', id: 'tab-users' },
-      { key: 'ROLES', perm: 'ROLE_MASTER', label: 'Roles', id: 'tab-roles' },
-      { key: 'PERMISSIONS', perm: 'PERMISSIONS', label: 'Permissions', id: 'tab-permissions' },
-      { key: 'ROLE_PERM_MAP', perm: 'ROLE_PERM_MAP', label: 'Permission Matrix', id: 'tab-role-perms' },
-      { key: 'USER_ROLE_MAP', perm: 'USER_ROLE_MAP', label: 'User-Role Mapping', id: 'tab-user-roles' },
-      { key: 'SOD_RULES', perm: 'SOD_RULES', label: 'SoD Rules', id: 'tab-sod-rules' },
-      { key: 'APPROVAL_LIMITS', perm: 'APPROVAL_LIMITS', label: 'Approval Limits', id: 'tab-approval-limits' },
-      { key: 'DELEGATIONS', perm: 'DELEGATIONS', label: 'Delegations', id: 'tab-delegations' },
-      { key: 'ACCESS_REQUESTS', perm: 'ACCESS_REQUESTS', label: 'Requests', id: 'tab-access-requests' },
-      { key: 'PASSWORD_POLICY', perm: 'PASSWORD_POLICY', label: 'Password Policy', id: 'tab-pwd-policy' },
-      { key: 'LOGIN_SECURITY', perm: 'LOGIN_SECURITY', label: 'Login Security', id: 'tab-login-sec' },
-      { key: 'SESSIONS', perm: 'SESSIONS', label: 'Sessions', id: 'tab-sessions' },
-      { key: 'LOGIN_HISTORY', perm: 'LOGIN_HISTORY', label: 'Login History', id: 'tab-login-hist' },
-      { key: 'ACCESS_REPORTS', perm: 'ACCESS_REPORTS', label: 'MIS Reports', id: 'tab-access-reports' },
-      { key: 'USER_ACTIVITY', perm: 'USER_ACTIVITY', label: 'Audit Trail', id: 'tab-user-audit' }
+      { key: 'DASHBOARD', perm: 'SEC_DASHBOARD', label: 'Security Dashboard', icon: '📊', id: 'tab-dashboard' },
+      { key: 'USERS', perm: 'USER_MASTER', label: 'User Master', icon: '👥', badge: users.length, id: 'tab-users' },
+      { key: 'ROLES', perm: 'ROLE_MASTER', label: 'Roles', icon: '🛡️', badge: roles.length, id: 'tab-roles' },
+      { key: 'PERMISSIONS', perm: 'PERMISSIONS', label: 'Permissions', icon: '🔑', id: 'tab-permissions' },
+      { key: 'ROLE_PERM_MAP', perm: 'ROLE_PERM_MAP', label: 'Permission Matrix', icon: '🔲', id: 'tab-role-perms' },
+      { key: 'APPROVAL_LIMITS', perm: 'APPROVAL_LIMITS', label: 'Approval Limits', icon: '✍️', id: 'tab-approval-limits' },
+      { key: 'PASSWORD_POLICY', perm: 'PASSWORD_POLICY', label: 'Password Policy', icon: '🔒', id: 'tab-pwd-policy' },
+      { key: 'LOGIN_SECURITY', perm: 'LOGIN_SECURITY', label: 'Login Security', icon: '🛡️', badge: lockedUsers.length, id: 'tab-login-sec' },
+      { key: 'SESSIONS', perm: 'SESSIONS', label: 'Sessions', icon: '🟢', badge: sessions.length, id: 'tab-sessions' },
+      { key: 'LOGIN_HISTORY', perm: 'LOGIN_HISTORY', label: 'Login History', icon: '📜', id: 'tab-login-hist' },
+      { key: 'ACCESS_REPORTS', perm: 'ACCESS_REPORTS', label: 'MIS Reports', icon: '📋', id: 'tab-access-reports' },
+      { key: 'USER_ACTIVITY', perm: 'USER_ACTIVITY', label: 'Audit Trail', icon: '🕵️', id: 'tab-user-audit' }
     ];
 
     // Filter tabs by permission
@@ -165,11 +146,21 @@ window.UserManagementModule = {
 
     container.innerHTML = `
       <!-- Quick Sub-Module Navigation Ribbon (Only Permitted Sub-Modules) -->
-      <div class="user-management-nav-ribbon" style="margin-bottom: 6px;">
-        <div class="tabs-header user-mgmt-tabs" style="overflow-x: auto; padding-bottom: 2px; display: flex; gap: 3px; border-bottom: 1px solid var(--border-subtle);">
+      <div class="submodule-nav-wrapper user-management-nav-ribbon" id="user-management-submodule-nav">
+        <div class="tabs-header submodule-nav-header user-mgmt-tabs" role="tablist" aria-label="Security & Roles Navigation">
           ${visibleTabs.map(t => `
-            <button class="tab-btn ${this.activeTab === t.key ? 'active' : ''}" onclick="window.UserManagementModule.switchTab('${t.key}')" id="${t.id}">
-              <span>${t.label}</span>
+            <button 
+              type="button" 
+              role="tab"
+              aria-selected="${this.activeTab === t.key ? 'true' : 'false'}"
+              class="tab-btn submodule-tab-btn ${this.activeTab === t.key ? 'active' : ''}" 
+              data-key="${t.key}"
+              onclick="window.UserManagementModule.switchTab('${t.key}')" 
+              id="${t.id}"
+              title="${t.label}"
+            >
+              <span>${t.icon ? `${t.icon} ` : ''}${t.label}</span>
+              ${t.badge !== undefined && t.badge !== null ? `<span class="badge badge-subtle">${t.badge}</span>` : ''}
             </button>
           `).join('')}
         </div>
@@ -200,10 +191,31 @@ window.UserManagementModule = {
     if (content) {
       content.innerHTML = this.renderActiveSubModule();
       // update tab active classes
-      document.querySelectorAll('.user-mgmt-tabs .tab-btn').forEach(btn => btn.classList.remove('active'));
-      const activeBtn = document.querySelector(`.user-mgmt-tabs button[onclick*="${tabKey}"]`);
-      if (activeBtn) activeBtn.classList.add('active');
+      document.querySelectorAll('.user-mgmt-tabs .tab-btn').forEach(btn => {
+        const isMatch = btn.getAttribute('data-key') === tabKey || btn.getAttribute('onclick')?.includes(`'${tabKey}'`);
+        btn.classList.toggle('active', isMatch);
+        btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      });
+      if (typeof window.scrollActiveSubModuleIntoView === 'function') {
+        window.scrollActiveSubModuleIntoView(document.getElementById('user-management-submodule-nav'));
+      }
     } else {
+      this.render();
+    }
+  },
+
+  refreshUi() {
+    const userContent = document.getElementById('user-mgmt-content');
+    if (userContent) {
+      userContent.innerHTML = this.renderActiveSubModule();
+      return;
+    }
+    const hrContent = document.getElementById('hr-module-content');
+    if (hrContent && window.HrModule && typeof window.HrModule.refreshBody === 'function') {
+      window.HrModule.refreshBody();
+      return;
+    }
+    if (typeof this.render === 'function') {
       this.render();
     }
   },
@@ -220,16 +232,8 @@ window.UserManagementModule = {
         return this.renderPermissionMaster();
       case 'ROLE_PERM_MAP':
         return this.renderRolePermissionMatrix();
-      case 'USER_ROLE_MAP':
-        return this.renderUserRoleMapping();
-      case 'SOD_RULES':
-        return this.renderSoDRules();
       case 'APPROVAL_LIMITS':
         return this.renderApprovalAuthorities();
-      case 'DELEGATIONS':
-        return this.renderDelegations();
-      case 'ACCESS_REQUESTS':
-        return this.renderAccessRequests();
       case 'PASSWORD_POLICY':
         return this.renderPasswordPolicy();
       case 'LOGIN_SECURITY':
@@ -253,9 +257,7 @@ window.UserManagementModule = {
   renderSecurityDashboard() {
     const users = window.DB.getAll('users') || [];
     const roles = window.DB.getAll('roles') || [];
-    const sodRules = window.DB.getAll('sod_rules') || [];
-    const delegations = window.DB.getAll('approval_delegations') || [];
-    const requests = window.DB.getAll('access_requests') || [];
+    const authorities = window.DB.getAll('approval_authorities') || [];
     const sessions = window.DB.getAll('user_sessions') || [];
     const auditLogs = window.DB.getAll('auditLogs') || [];
 
@@ -269,8 +271,6 @@ window.UserManagementModule = {
     const mfaEnabled = users.filter(u => u.two_factor_enabled).length;
     const mfaRate = Math.round((mfaEnabled / (users.length || 1)) * 100);
 
-    const pendingRequests = requests.filter(r => r.status && r.status.startsWith('PENDING'));
-    const activeDelegations = delegations.filter(d => d.status === 'ACTIVE');
     const activeSessions = sessions.filter(s => s.status === 'ACTIVE');
 
     // Role distribution count
@@ -281,9 +281,9 @@ window.UserManagementModule = {
 
     return `
       <!-- BRD §36: Executive Security & User Governance Dashboard -->
-      <div style="display: flex; flex-direction: column; gap: 20px;">
+      <div style="display: flex; flex-direction: column; gap: 10px;">
         <!-- Security & RBAC Overview KPI Cards (Visible ONLY in Security Dashboard) -->
-        <div class="kpi-grid" style="display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 10px; margin-bottom: 12px; width: 100%;">
+        <div class="kpi-grid" style="display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 10px; margin-bottom: 0 !important; width: 100%;">
           <div class="kpi-card" onclick="window.UserManagementModule.switchTab('USERS')" style="cursor: pointer;">
             <div class="kpi-header">
               <span class="kpi-label">System Users</span>
@@ -306,28 +306,6 @@ window.UserManagementModule = {
             </div>
           </div>
 
-          <div class="kpi-card" onclick="window.UserManagementModule.switchTab('SOD_RULES')" style="cursor: pointer;">
-            <div class="kpi-header">
-              <span class="kpi-label">SoD Governance</span>
-              <div class="kpi-icon-wrap info">⚖️</div>
-            </div>
-            <div class="kpi-value">${sodRules.length}</div>
-            <div class="kpi-subtext" style="color: var(--color-success);">
-              Segregation of Duties Enforced
-            </div>
-          </div>
-
-          <div class="kpi-card ${pendingRequests.length > 0 ? 'pulse-border' : ''}" onclick="window.UserManagementModule.switchTab('ACCESS_REQUESTS')" style="cursor: pointer;">
-            <div class="kpi-header">
-              <span class="kpi-label">Pending Requests</span>
-              <div class="kpi-icon-wrap ${pendingRequests.length > 0 ? 'warning' : 'success'}">📝</div>
-            </div>
-            <div class="kpi-value">${pendingRequests.length}</div>
-            <div class="kpi-subtext" style="${pendingRequests.length > 0 ? 'color: var(--color-warning); font-weight: 700;' : 'color: var(--text-muted);'}">
-              ${pendingRequests.length > 0 ? `⚠️ ${pendingRequests.length} Awaiting Approval` : '✓ All requests processed'}
-            </div>
-          </div>
-
           <div class="kpi-card ${lockedUsers.length > 0 ? 'pulse-border' : ''}" onclick="window.UserManagementModule.switchTab('SESSIONS')" style="cursor: pointer;">
             <div class="kpi-header">
               <span class="kpi-label">Active Sessions</span>
@@ -341,25 +319,14 @@ window.UserManagementModule = {
         </div>
 
         <!-- Top Operational Bar -->
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: rgba(255, 255, 255, 0.02); padding: 14px 20px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <div style="font-size: 24px;">🛡️</div>
-            <div>
-              <div style="font-weight: 700; font-size: 15px; color: var(--text-primary);">Zero-Trust RBAC & Governance Center</div>
-              <div style="font-size: 12px; color: var(--text-muted);">Real-time access enforcement across Enterprise, Facilities, Warehouses & Transaction Workflows</div>
-            </div>
-          </div>
-          <div style="display: flex; gap: 8px;">
-            <button class="btn btn-secondary btn-sm" onclick="window.UserManagementModule.scanForSoDViolations()">
-              ⚖️ Run SoD Violation Scan
-            </button>
-            <button class="btn btn-primary btn-sm" onclick="window.UserManagementModule.switchTab('ACCESS_REQUESTS')">
-              📝 Process Requests (${pendingRequests.length})
-            </button>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: rgba(255, 255, 255, 0.02); padding: 8px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="font-size: 18px;">🛡️</div>
+            <div style="font-weight: 700; font-size: 13.5px; color: var(--text-primary);">Zero-Trust RBAC & Governance Center</div>
           </div>
         </div>
 
-        <!-- 4 Core Dashboard Quadrants (BRD §36) -->
+        <!-- 3 Core Dashboard Quadrants (BRD §36) -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
           <!-- 1. User Account Status Breakdown -->
           <div class="content-card" style="margin: 0;">
@@ -438,35 +405,27 @@ window.UserManagementModule = {
             </div>
           </div>
 
-          <!-- 3. Approvals & Governance -->
+          <!-- 3. Approvals & Authority Limits -->
           <div class="content-card" style="margin: 0;">
             <div class="card-header">
               <div class="card-title">
-                <span style="color: var(--color-warning);">⚖️</span>
-                <span>Approvals & SoD Governance</span>
+                <span style="color: var(--color-warning);">✍️</span>
+                <span>Approval Authorities & Limits</span>
               </div>
-              <span class="badge badge-info">${sodRules.length} Rules Active</span>
+              <span class="badge badge-info">${authorities.length} Limits Defined</span>
             </div>
             <div style="padding-top: 8px; display: flex; flex-direction: column; gap: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 12.5px; color: var(--text-secondary);">Pending Access Requests</span>
-                <span class="badge ${pendingRequests.length > 0 ? 'badge-warning' : 'badge-subtle'}">${pendingRequests.length} Pending</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 12.5px; color: var(--text-secondary);">Active Role Delegations</span>
-                <span class="badge badge-success">${activeDelegations.length} Active</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 12.5px; color: var(--text-secondary);">SoD Segregation Conflict</span>
-                <span style="color: var(--color-success); font-weight: 700; font-size: 12px;">✓ 0 Conflicts</span>
+                <span style="font-size: 12.5px; color: var(--text-secondary);">Configured Authority Levels</span>
+                <span class="badge badge-primary">${authorities.length} Active</span>
               </div>
               <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-size: 12.5px; color: var(--text-secondary);">Tiered Approval Matrix</span>
                 <span style="font-size: 12px; color: var(--text-primary); font-weight: 600;">₹10K to &gt;₹10L Tiered</span>
               </div>
               <div style="margin-top: 4px;">
-                <button class="btn btn-secondary btn-xs" style="width: 100%;" onclick="window.UserManagementModule.switchTab('DELEGATIONS')">
-                  View Delegations & Temporary Access &rarr;
+                <button class="btn btn-secondary btn-xs" style="width: 100%;" onclick="window.UserManagementModule.switchTab('APPROVAL_LIMITS')">
+                  View Approval Limits & Authorities &rarr;
                 </button>
               </div>
             </div>
@@ -530,11 +489,89 @@ window.UserManagementModule = {
   /* ========================================================================
      1. USER MASTER & ACCESS CONTROL (14 CORE FIELDS COMPLIANT)
      ======================================================================== */
-  renderUserMaster() {
+  renderUserMaster(opts = {}) {
+    const isEmployeeMaster = Boolean(opts.isEmployeeMaster || (typeof window !== 'undefined' && window.location && window.location.hash && window.location.hash.startsWith('#/hr-employees')));
+    const title = opts.title || (isEmployeeMaster ? 'Employee Master' : 'User Master');
+    const entityLabel = opts.entityLabel || (isEmployeeMaster ? 'Employees' : 'Users');
+    const registerBtnText = opts.registerBtnText || (isEmployeeMaster ? '+ Register New Employee' : '+ Register New User');
+
     let users = window.DB.getAll('users') || [];
     const roles = window.DB.getAll('roles') || [];
     const plants = window.DB.getAll('plants') || [];
     const allOrgs = window.DB.getAll('organizations') || [];
+    const hrEmps = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_employees') || []) : [];
+
+    // Ensure bidirectional parity: synthesize any employee in hr_employees missing in users
+    hrEmps.forEach(emp => {
+      const exists = users.some(u => 
+        (u.employee_id && (u.employee_id === emp.employee_code || u.employee_id === emp.id)) ||
+        (u.id && (u.id === emp.user_id || u.id === emp.id || u.id === emp.employee_code))
+      );
+      if (!exists) {
+        const generatedUserId = emp.user_id || `USR-${(emp.employee_code || 'EMP').replace(/[^0-9]/g, '') || Math.floor(100 + Math.random() * 900)}`;
+        const synthUser = {
+          id: generatedUserId,
+          employee_id: emp.employee_code || emp.id,
+          employee_name: emp.full_name,
+          first_name: emp.first_name || (emp.full_name ? emp.full_name.split(' ')[0] : ''),
+          middle_name: emp.middle_name || '',
+          last_name: emp.last_name || (emp.full_name ? emp.full_name.split(' ').slice(1).join(' ') : ''),
+          display_name: emp.full_name,
+          full_name: emp.full_name,
+          photo: emp.photo || emp.avatar_url || null,
+          avatar_url: emp.photo || emp.avatar_url || null,
+          user_type: emp.user_type || 'Employee',
+          designation: emp.designation || 'Staff Member',
+          department: emp.department || 'General Operations',
+          specialty: emp.specialty || '',
+          mobile_number: emp.mobile_number || emp.phone || emp.mobile || '',
+          phone: emp.mobile_number || emp.phone || emp.mobile || '',
+          email: emp.email || '',
+          status: (emp.status === 'Active' || emp.status === 'ACTIVE') ? 'ACTIVE' : (emp.status === 'Inactive' ? 'INACTIVE' : 'ACTIVE'),
+          gender: emp.gender || 'Female',
+          national_id_masked: emp.national_id_masked || '',
+          driving_licence_no: emp.driving_licence_no || '',
+          licence_expiry: emp.licence_expiry || '',
+          employment_type: emp.employment_type || 'Full-Time',
+          probation_end_date: emp.probation_end_date || '',
+          reporting_manager_id: emp.reporting_manager_id || '',
+          delegate_user_id: emp.delegate_user_id || '',
+          shift_id: emp.shift_id || 'SHIFT-GEN',
+          weekly_off_mode: emp.weekly_off_mode || 'FIXED',
+          weekly_off_days: emp.weekly_off_days || ['Sunday'],
+          kiosk_pin: emp.kiosk_pin || '1234',
+          ot_eligible: emp.ot_eligible !== false,
+          test_drive_authorized: Boolean(emp.test_drive_authorized),
+          username: (emp.employee_code || emp.full_name || 'USER').toUpperCase().replace(/[^A-Z0-9]/g, ''),
+          primary_role: emp.primary_role || 'ROLE-TECHNICIAN',
+          plant_id: emp.plant_id || 'PLANT-01',
+          assigned_plants: emp.plant_id ? [emp.plant_id] : ['PLANT-01'],
+          assigned_stores: ['ALL'],
+          created_at: emp.created_at || new Date().toISOString()
+        };
+        users.push(synthUser);
+        try {
+          window.DB.upsert('users', synthUser);
+        } catch (_) {}
+      }
+    });
+
+    // Also enrich user records with HR fields if present in hr_employees
+    users.forEach(u => {
+      const matchEmp = hrEmps.find(e => 
+        (u.employee_id && (e.employee_code === u.employee_id || e.id === u.employee_id)) ||
+        (e.user_id && e.user_id === u.id)
+      );
+      if (matchEmp) {
+        if (!u.employee_id) u.employee_id = matchEmp.employee_code || matchEmp.id;
+        if (!u.employee_name) u.employee_name = matchEmp.full_name;
+        if (!u.photo && matchEmp.photo) u.photo = matchEmp.photo;
+        if (!u.avatar_url && matchEmp.avatar_url) u.avatar_url = matchEmp.avatar_url;
+        if (!u.gender && matchEmp.gender) u.gender = matchEmp.gender;
+        if (!u.designation && matchEmp.designation) u.designation = matchEmp.designation;
+        if (!u.department && matchEmp.department) u.department = matchEmp.department;
+      }
+    });
 
     // Filter by search across all 14 fields
     if (this.searchTerm) {
@@ -591,9 +628,9 @@ window.UserManagementModule = {
           <div style="display: flex; align-items: center; gap: 8px;">
             <div style="font-weight: 700; font-size: 13.5px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
               <span style="color: var(--primary-400);">👤</span>
-              <span>User Master</span>
+              <span>${title}</span>
             </div>
-            <span class="badge badge-primary" style="font-size: 11px; padding: 2px 7px; border-radius: 10px;">${totalRecords} Users</span>
+            <span class="badge badge-primary" style="font-size: 11px; padding: 2px 7px; border-radius: 10px;">${totalRecords} ${entityLabel}</span>
           </div>
 
           <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
@@ -602,7 +639,7 @@ window.UserManagementModule = {
               <input 
                 type="text" 
                 class="form-control form-control-sm" 
-                placeholder="Search user, name, staff ID, dept..." 
+                placeholder="${isEmployeeMaster ? 'Search employee, name, staff ID, dept...' : 'Search user, name, staff ID, dept...'}" 
                 value="${this.searchTerm}" 
                 oninput="window.UserManagementModule.setSearch(this.value)" 
                 style="width: 210px; height: 28px; font-size: 11.5px; padding: 2px 8px;"
@@ -618,6 +655,8 @@ window.UserManagementModule = {
               <option value="Admin" ${this.userTypeFilter === 'Admin' ? 'selected' : ''}>Admins</option>
               <option value="Employee" ${this.userTypeFilter === 'Employee' ? 'selected' : ''}>Employees</option>
               <option value="Technician" ${this.userTypeFilter === 'Technician' ? 'selected' : ''}>Technicians</option>
+              <option value="Supervisor" ${this.userTypeFilter === 'Supervisor' ? 'selected' : ''}>Supervisors</option>
+              <option value="Manager" ${this.userTypeFilter === 'Manager' ? 'selected' : ''}>Managers</option>
               <option value="Other" ${this.userTypeFilter === 'Other' ? 'selected' : ''}>Other</option>
             </select>
 
@@ -632,9 +671,9 @@ window.UserManagementModule = {
               <option value="TERMINATED" ${this.statusFilter === 'TERMINATED' ? 'selected' : ''}>Terminated</option>
             </select>
 
-            <!-- Register User Action -->
+            <!-- Register Action -->
             <button class="btn btn-primary btn-sm" onclick="window.UserManagementModule.showCreateUserModal()" style="height: 28px; font-size: 11.5px; padding: 0 10px; display: flex; align-items: center; gap: 4px; white-space: nowrap;">
-              <span>+ Register New User</span>
+              <span>${registerBtnText}</span>
             </button>
           </div>
         </div>
@@ -654,13 +693,14 @@ window.UserManagementModule = {
           <table class="data-table user-master-table">
             <thead>
               <tr>
-                <th style="width: 21%;">User Profile / Display Name</th>
-                <th style="width: 12%;">User ID / Staff Link</th>
-                <th style="width: 17%;">Designation & Department</th>
-                <th style="width: 15%;">Contact Details</th>
-                <th style="width: 14%;">Role & Facility</th>
-                <th style="width: 7%;">Status</th>
-                <th style="width: 14%; min-width: 185px; text-align: right;">Actions</th>
+                <th style="width: 19%;">User Profile / Display Name</th>
+                <th style="width: 11%;">User ID / Staff Link</th>
+                <th style="width: 15%;">Designation & Department</th>
+                <th style="width: 13%;">Contact Details</th>
+                <th style="width: 13%;">Role & Facility</th>
+                <th style="width: 10%; text-align: center;">Face Biometric</th>
+                <th style="width: 6%;">Status</th>
+                <th style="width: 13%; min-width: 250px; text-align: right;">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -699,6 +739,12 @@ window.UserManagementModule = {
                     break;
                   case 'Admin':
                     userTypeBadge = '<span class="badge" style="background: rgba(99, 102, 241, 0.15); color: #a5b4fc; border: 1px solid rgba(99, 102, 241, 0.3); font-size: 10px; font-weight: 600;">Admin</span>';
+                    break;
+                  case 'Supervisor':
+                    userTypeBadge = '<span class="badge" style="background: rgba(14, 165, 233, 0.15); color: #38bdf8; border: 1px solid rgba(14, 165, 233, 0.3); font-size: 10px; font-weight: 600;">Supervisor</span>';
+                    break;
+                  case 'Manager':
+                    userTypeBadge = '<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 10px; font-weight: 600;">Manager</span>';
                     break;
                   case 'Other':
                     userTypeBadge = '<span class="badge" style="background: rgba(168, 85, 247, 0.15); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.3); font-size: 10px; font-weight: 600;">Other</span>';
@@ -742,7 +788,11 @@ window.UserManagementModule = {
                   <tr>
                     <td>
                       <div style="display: flex; align-items: center; gap: 8px;">
-                        <div class="user-avatar" style="width: 28px; height: 28px; font-size: 10.5px; background: linear-gradient(135deg, var(--primary-600), var(--primary-800)); flex-shrink: 0; border-radius: 50%; font-weight: 700; display: flex; align-items: center; justify-content: center; color: #fff;">${initials}</div>
+                        ${(u.photo || u.avatar_url) ? `
+                          <img src="${u.photo || u.avatar_url}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 1.5px solid rgba(99, 102, 241, 0.4); box-shadow: 0 1px 3px rgba(0,0,0,0.2);" alt="${displayName}" />
+                        ` : `
+                          <div class="user-avatar" style="width: 28px; height: 28px; font-size: 10.5px; background: linear-gradient(135deg, var(--primary-600), var(--primary-800)); flex-shrink: 0; border-radius: 50%; font-weight: 700; display: flex; align-items: center; justify-content: center; color: #fff;">${initials}</div>
+                        `}
                         <div style="min-width: 0;">
                           <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
                             <span style="font-weight: 700; color: var(--text-primary); font-size: 12.5px;">${displayName}</span>
@@ -806,6 +856,10 @@ window.UserManagementModule = {
                       </div>
                     </td>
 
+                    <td class="text-center" style="vertical-align: middle;">
+                      ${this.renderFaceBiometricBadge(u)}
+                    </td>
+
                     <td>
                       ${statusBadge}
                       ${u.must_change_password ? `
@@ -820,6 +874,14 @@ window.UserManagementModule = {
 
                     <td class="text-right">
                       <div style="display: flex; align-items: center; justify-content: flex-end; gap: 4px; white-space: nowrap;">
+                        <button class="btn btn-primary btn-xs" onclick="window.UserManagementModule.openFaceEnrollment('${u.id}')" title="Face Biometric Enrollment & Verification" style="height: 24px; padding: 0 6px; font-size: 10.5px; background: linear-gradient(135deg, #4f46e5, #6366f1); border-color: #6366f1; display: inline-flex; align-items: center; gap: 3px;">
+                          🪪 Face
+                        </button>
+
+                        <button class="btn btn-outline btn-xs" onclick="window.UserManagementModule.showUserDocumentsModal('${u.id}')" title="Upload & View Identity / Compliance Documents" style="height: 24px; padding: 0 6px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 3px;">
+                          Docs
+                        </button>
+
                         <button class="btn btn-primary btn-xs" onclick="window.State.switchSimulatedUser('${u.id}')" title="Simulate Login as ${u.username}" style="height: 24px; padding: 0 6px; font-size: 10.5px;">
                           🎭 Login
                         </button>
@@ -854,8 +916,8 @@ window.UserManagementModule = {
               }).join('')}
               ${visibleUsers.length === 0 ? `
                 <tr>
-                  <td colspan="7" class="text-center" style="padding: 30px; color: var(--text-muted); font-size: 12px;">
-                    No system users found matching the query "${this.searchTerm}".
+                  <td colspan="8" class="text-center" style="padding: 30px; color: var(--text-muted); font-size: 12px;">
+                    No ${isEmployeeMaster ? 'employees' : 'system users'} found matching the query "${this.searchTerm}".
                   </td>
                 </tr>
               ` : ''}
@@ -939,12 +1001,7 @@ window.UserManagementModule = {
 
   goToPage(page) {
     this.currentPage = Math.max(1, Number(page) || 1);
-    const content = document.getElementById('user-mgmt-content');
-    if (content) {
-      content.innerHTML = this.renderActiveSubModule();
-    } else {
-      this.render();
-    }
+    this.refreshUi();
     const container = document.getElementById('user-table-scroll-container');
     if (container) container.scrollTop = 0;
   },
@@ -952,12 +1009,7 @@ window.UserManagementModule = {
   setPageSize(size) {
     this.pageSize = Number(size) || 10;
     this.currentPage = 1;
-    const content = document.getElementById('user-mgmt-content');
-    if (content) {
-      content.innerHTML = this.renderActiveSubModule();
-    } else {
-      this.render();
-    }
+    this.refreshUi();
     const container = document.getElementById('user-table-scroll-container');
     if (container) container.scrollTop = 0;
   },
@@ -965,22 +1017,28 @@ window.UserManagementModule = {
   setSearch(val) {
     this.searchTerm = val;
     this.currentPage = 1;
-    const content = document.getElementById('user-mgmt-content');
-    if (content) content.innerHTML = this.renderActiveSubModule();
+    this.refreshUi();
+    setTimeout(() => {
+      const searchInputs = document.querySelectorAll('input[oninput*="setSearch"]');
+      if (searchInputs.length > 0) {
+        const input = searchInputs[searchInputs.length - 1];
+        input.focus();
+        const len = input.value.length;
+        input.setSelectionRange(len, len);
+      }
+    }, 10);
   },
 
   setStatusFilter(val) {
     this.statusFilter = val;
     this.currentPage = 1;
-    const content = document.getElementById('user-mgmt-content');
-    if (content) content.innerHTML = this.renderActiveSubModule();
+    this.refreshUi();
   },
 
   setUserTypeFilter(val) {
     this.userTypeFilter = val;
     this.currentPage = 1;
-    const content = document.getElementById('user-mgmt-content');
-    if (content) content.innerHTML = this.renderActiveSubModule();
+    this.refreshUi();
   },
 
   // Lock user account
@@ -994,7 +1052,7 @@ window.UserManagementModule = {
     });
     window.DB.logAudit('USER_LOCKED', 'Security', userId, `Administrator manually locked account for ${user.username}`);
     window.State.showToast(`User ${user.username} has been locked.`, 'warning');
-    this.render();
+    this.refreshUi();
   },
 
   // Unlock user account
@@ -1008,7 +1066,7 @@ window.UserManagementModule = {
     });
     window.DB.logAudit('USER_UNLOCKED', 'Security', userId, `Administrator unlocked account for ${user.username}`);
     window.State.showToast(`User ${user.username} unlocked successfully.`, 'success');
-    this.render();
+    this.refreshUi();
   },
 
   // Toggle user active / inactive status
@@ -1017,9 +1075,14 @@ window.UserManagementModule = {
     if (!user) return;
     const newStatus = user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     window.DB.update('users', userId, { status: newStatus });
+    const allEmps = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_employees') || []) : [];
+    const matchEmp = allEmps.find(e => e.user_id === userId || (user.employee_id && (e.employee_code === user.employee_id || e.id === user.employee_id)));
+    if (matchEmp) {
+      window.DB.update('hr_employees', matchEmp.id, { status: newStatus === 'ACTIVE' ? 'Active' : 'Inactive' });
+    }
     window.DB.logAudit('USER_STATUS_CHANGE', 'Security', userId, `User status updated to ${newStatus} for ${user.username}`);
     window.State.showToast(`User ${user.username} status set to ${newStatus}.`, 'success');
-    this.render();
+    this.refreshUi();
   },
 
   // Delete user account permanently with cascade across related modules
@@ -1051,6 +1114,12 @@ window.UserManagementModule = {
       window.DB.delete('users', userId);
     }
 
+    const allEmps = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_employees') || []) : [];
+    const matchEmp = allEmps.find(e => e.user_id === userId || (user.employee_id && (e.employee_code === user.employee_id || e.id === user.employee_id)));
+    if (matchEmp && typeof window.DB.delete === 'function') {
+      window.DB.delete('hr_employees', matchEmp.id);
+    }
+
     window.DB.logAudit('USER_DELETED', 'Security', userId, `Permanently deleted user account ${userName} (${userId})`);
     window.State.showToast(`User "${userName}" deleted successfully from system and all related screens.`, 'success');
 
@@ -1060,7 +1129,7 @@ window.UserManagementModule = {
     if (window.State && typeof window.State.notify === 'function') {
       window.State.notify();
     }
-    this.render();
+    this.refreshUi();
   },
 
   // ==========================================================================
@@ -1079,7 +1148,8 @@ window.UserManagementModule = {
 
     const users = (window.DB && typeof window.DB.getAll === 'function') ? window.DB.getAll('users') : [];
     const employees = (window.DB && typeof window.DB.getAll === 'function') ? window.DB.getAll('employees') : [];
-    const emp = users.find(u => u.id === empId || u.employee_id === empId) || employees.find(e => e.id === empId || e.employee_id === empId);
+    const hrEmployees = (window.DB && typeof window.DB.getAll === 'function') ? window.DB.getAll('hr_employees') : [];
+    const emp = users.find(u => u.id === empId || u.employee_id === empId) || hrEmployees.find(e => e.id === empId || e.employee_code === empId) || employees.find(e => e.id === empId || e.employee_id === empId);
     if (!emp) return;
 
     const setVal = (id, val) => {
@@ -1087,7 +1157,7 @@ window.UserManagementModule = {
       if (el) el.value = val || '';
     };
 
-    const resolvedEmpId = emp.employee_id || emp.id || '';
+    const resolvedEmpId = emp.employee_id || emp.employee_code || emp.id || '';
     const resolvedFullName = emp.full_name || emp.employee_name || `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || emp.username || '';
     const resolvedFirstName = emp.first_name || (resolvedFullName ? resolvedFullName.split(' ')[0] : '');
     const resolvedLastName = emp.last_name || (resolvedFullName ? resolvedFullName.split(' ').slice(1).join(' ') : '');
@@ -1105,6 +1175,31 @@ window.UserManagementModule = {
     const cleanEmpMobile = (emp.mobile_number || emp.phone || '').replace(/\D/g, '').slice(-10);
     setVal('new-user-mobile', cleanEmpMobile);
     setVal('new-user-email', emp.email || '');
+
+    // Parity HR Fields auto-population
+    setVal('new-user-gender', emp.gender || 'Male');
+    setVal('new-user-employmenttype', emp.employment_type || 'Full-Time');
+    setVal('new-user-probationend', emp.probation_end_date || '');
+    setVal('new-user-reportingmanager', emp.reporting_manager_id || emp.reporting_manager || '');
+    setVal('new-user-delegate', emp.delegate_user_id || '');
+    setVal('new-user-shift', emp.shift_id || 'SHIFT-GEN');
+    setVal('new-user-womode', emp.weekly_off_mode || 'FIXED');
+    setVal('new-user-woday', (Array.isArray(emp.weekly_off_days) ? emp.weekly_off_days[0] : emp.weekly_off_days) || 'Sunday');
+    setVal('new-user-kioskpin', emp.kiosk_pin || '1234');
+    setVal('new-user-dl', emp.driving_licence_no || '');
+    setVal('new-user-dlexp', emp.licence_expiry || '');
+    setVal('new-user-natid', emp.national_id_masked || '');
+    const otEl = document.getElementById('new-user-ot');
+    if (otEl) otEl.checked = emp.ot_eligible !== false;
+    const tdEl = document.getElementById('new-user-td');
+    if (tdEl) tdEl.checked = Boolean(emp.test_drive_authorized);
+
+    // Profile Photo auto-population
+    if (emp.photo || emp.avatar_url) {
+      this.setProfilePhotoPreview('new-user', emp.photo || emp.avatar_url);
+    } else {
+      this.clearProfilePhoto('new-user');
+    }
 
     // Department match
     const deptEl = document.getElementById('new-user-department');
@@ -1176,6 +1271,353 @@ window.UserManagementModule = {
       const combined = `${first} ${middle ? middle + ' ' : ''}${last}`.trim();
       displayEl.value = combined;
     }
+  },
+
+  renderFaceBiometricBadge(u) {
+    if (!u) return '<span class="badge badge-subtle">—</span>';
+    let prof = null;
+    if (window.HrEngine && typeof window.HrEngine.getEmployeeFaceProfile === 'function') {
+      prof = window.HrEngine.getEmployeeFaceProfile(u.id) || 
+             (u.employee_id ? window.HrEngine.getEmployeeFaceProfile(u.employee_id) : null);
+    }
+    if (prof && prof.status === 'ACTIVE') {
+      return '<span class="badge badge-success" style="font-size: 10px; padding: 2px 6px;">Face Active</span>';
+    }
+    if (prof && prof.status === 'PENDING_APPROVAL') {
+      return '<span class="badge badge-warning" style="font-size: 10px; padding: 2px 6px;">Pending Approval</span>';
+    }
+    return '<span class="badge" style="background: rgba(239, 68, 68, 0.12); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.25); font-size: 10px; padding: 2px 6px;">Not Enrolled</span>';
+  },
+
+  openFaceEnrollment(userId) {
+    const user = (window.DB && typeof window.DB.getById === 'function') ? window.DB.getById('users', userId) : null;
+    if (!user) {
+      if (window.State && window.State.showToast) window.State.showToast('User not found.', 'error');
+      return;
+    }
+    const allEmps = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_employees') || []) : [];
+    let emp = allEmps.find(e => e.user_id === userId || (user.employee_id && (e.employee_code === user.employee_id || e.id === user.employee_id)));
+    if (!emp) {
+      emp = {
+        id: user.employee_id || `EMP-${user.id.replace('USR-', '')}`,
+        employee_code: user.employee_id || `EMP-${user.id.replace('USR-', '')}`,
+        user_id: user.id,
+        full_name: user.full_name || user.display_name || user.name || user.username,
+        first_name: user.first_name || '',
+        middle_name: user.middle_name || '',
+        last_name: user.last_name || '',
+        mobile_number: user.mobile_number || user.phone || '',
+        email: user.email || '',
+        plant_id: user.plant_id || 'PLANT-01',
+        designation: user.designation || 'Staff',
+        department: user.department || 'Operations',
+        driving_licence_no: user.driving_licence_no || '',
+        licence_expiry: user.licence_expiry || '',
+        national_id_masked: user.national_id_masked || '',
+        documents: Array.isArray(user.documents) ? user.documents : [],
+        status: user.status === 'ACTIVE' ? 'Active' : 'Inactive'
+      };
+      if (window.DB && window.DB.upsert) window.DB.upsert('hr_employees', emp);
+    }
+    if (window.HrBiometricUI && typeof window.HrBiometricUI.openFaceEnrollModal === 'function') {
+      window.HrBiometricUI.openFaceEnrollModal(emp.id);
+    } else {
+      if (window.State && window.State.showToast) window.State.showToast('Face biometric engine is initializing. Please wait.', 'warning');
+    }
+  },
+
+  showUserDocumentsModal(userId) {
+    const user = (window.DB && typeof window.DB.getById === 'function') ? window.DB.getById('users', userId) : null;
+    if (!user) {
+      if (window.State && window.State.showToast) window.State.showToast('User not found.', 'error');
+      return;
+    }
+    const allEmps = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_employees') || []) : [];
+    let emp = allEmps.find(e => e.user_id === userId || (user.employee_id && (e.employee_code === user.employee_id || e.id === user.employee_id)));
+    if (!emp) {
+      emp = {
+        id: user.employee_id || `EMP-${user.id.replace('USR-', '')}`,
+        employee_code: user.employee_id || `EMP-${user.id.replace('USR-', '')}`,
+        user_id: user.id,
+        full_name: user.full_name || user.display_name || user.name || user.username,
+        first_name: user.first_name || '',
+        middle_name: user.middle_name || '',
+        last_name: user.last_name || '',
+        mobile_number: user.mobile_number || user.phone || '',
+        email: user.email || '',
+        plant_id: user.plant_id || 'PLANT-01',
+        designation: user.designation || 'Staff',
+        department: user.department || 'Operations',
+        driving_licence_no: user.driving_licence_no || '',
+        licence_expiry: user.licence_expiry || '',
+        national_id_masked: user.national_id_masked || '',
+        documents: Array.isArray(user.documents) ? user.documents : [],
+        status: user.status === 'ACTIVE' ? 'Active' : 'Inactive'
+      };
+      if (window.DB && window.DB.upsert) window.DB.upsert('hr_employees', emp);
+    }
+    if (window.HrModule && typeof window.HrModule.showProtectedDocumentsModal === 'function') {
+      window.HrModule.showProtectedDocumentsModal(emp.id);
+    } else {
+      if (window.State && window.State.showToast) window.State.showToast('Document module is initializing.', 'warning');
+    }
+  },
+
+  // ==========================================================================
+  // PROFILE PHOTO CAPTURE & UPLOAD (OPTIONAL / NON-MANDATORY)
+  // ==========================================================================
+
+  openPhotoCaptureModal(prefix = 'new-user') {
+    this._activePhotoCapturePrefix = prefix;
+    this._capturedPhotoDataUrl = null;
+
+    let overlay = document.getElementById('profile-photo-capture-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'profile-photo-capture-overlay';
+      document.body.appendChild(overlay);
+    }
+    overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px); z-index: 100050; display: flex; align-items: center; justify-content: center; padding: 16px;';
+    overlay.innerHTML = `
+      <div style="background: var(--bg-surface, #1e293b); border: 1px solid var(--border-light, #334155); border-radius: 12px; width: 100%; max-width: 440px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4); overflow: hidden; display: flex; flex-direction: column;">
+        <div style="padding: 12px 16px; border-bottom: 1px solid var(--border-subtle, rgba(255,255,255,0.08)); display: flex; align-items: center; justify-content: space-between;">
+          <div style="font-weight: 700; font-size: 13.5px; color: var(--text-primary, #fff); display: flex; align-items: center; gap: 8px;">
+            <span>📸</span> Live Camera — Profile Photo
+          </div>
+          <button type="button" class="btn btn-ghost btn-xs" onclick="window.UserManagementModule.closePhotoCaptureModal()" style="font-size: 14px; padding: 2px 6px; line-height: 1;">✕</button>
+        </div>
+        <div style="padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px;">
+          <div style="font-size: 11.5px; color: var(--text-secondary, #94a3b8); text-align: center;">
+            Position face inside the frame. Photo is <strong>optional / non-mandatory</strong>.
+          </div>
+
+          <!-- Video / Snapshot Viewport -->
+          <div style="position: relative; width: 300px; height: 260px; border-radius: 8px; overflow: hidden; background: #000; border: 2px solid var(--border-subtle, #334155); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+            <video id="profile-photo-video" autoplay playsinline muted style="width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);"></video>
+            <img id="profile-photo-snapshot" src="" style="width: 100%; height: 100%; object-fit: cover; display: none; position: absolute; top:0; left:0;" alt="Snapshot" />
+            
+            <!-- Oval Face Guide Overlay -->
+            <div id="profile-photo-guide" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 140px; height: 175px; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.7); pointer-events: none; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.4);"></div>
+
+            <!-- Status Indicator -->
+            <div id="profile-photo-status" style="position: absolute; bottom: 8px; left: 8px; right: 8px; text-align: center; font-size: 10.5px; color: #fff; background: rgba(0,0,0,0.7); padding: 3px 8px; border-radius: 4px;">
+              Connecting camera...
+            </div>
+          </div>
+
+          <!-- Camera Controls -->
+          <div style="display: flex; gap: 8px; justify-content: center; width: 100%;" id="profile-photo-controls">
+            <button type="button" id="btn-take-photo" class="btn btn-primary" onclick="window.UserManagementModule._takePhotoSnapshot()" style="padding: 6px 14px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #4f46e5, #6366f1); border-color: #6366f1;">
+              📸 Take Snapshot
+            </button>
+            <button type="button" id="btn-retake-photo" class="btn btn-secondary" onclick="window.UserManagementModule._retakePhoto()" style="padding: 6px 14px; font-size: 12px; display: none;">
+              ↺ Retake
+            </button>
+            <button type="button" id="btn-use-photo" class="btn btn-success" onclick="window.UserManagementModule._applyPhotoSnapshot()" style="padding: 6px 14px; font-size: 12px; display: none; background: #10b981; border-color: #10b981;">
+              ✓ Use This Photo
+            </button>
+          </div>
+
+          <!-- Fallback Upload Link in Modal -->
+          <div style="font-size: 11px; color: var(--text-muted, #94a3b8); text-align: center; border-top: 1px dashed var(--border-subtle, rgba(255,255,255,0.08)); padding-top: 8px; width: 100%;">
+            <span>No camera detected? </span>
+            <a href="javascript:void(0)" onclick="const f = document.getElementById('${prefix}-photo-file'); if (f) f.click(); window.UserManagementModule.closePhotoCaptureModal();" style="color: var(--primary-400, #818cf8); text-decoration: underline; font-weight: 600;">
+              Upload an image file instead
+            </a>
+          </div>
+        </div>
+        <div style="padding: 10px 16px; background: rgba(0,0,0,0.15); border-top: 1px solid var(--border-subtle, rgba(255,255,255,0.08)); display: flex; justify-content: flex-end;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.UserManagementModule.closePhotoCaptureModal()">Cancel</button>
+        </div>
+      </div>
+    `;
+
+    // Start live camera stream
+    setTimeout(async () => {
+      const videoEl = document.getElementById('profile-photo-video');
+      const statusEl = document.getElementById('profile-photo-status');
+      if (!videoEl) return;
+      try {
+        let stream = null;
+        if (window.HrFaceGeo && typeof window.HrFaceGeo.openFrontCamera === 'function') {
+          const res = await window.HrFaceGeo.openFrontCamera(videoEl);
+          if (res.ok) stream = res.stream;
+          else throw new Error(res.error || 'Failed to initialize front camera.');
+        } else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+          });
+          videoEl.srcObject = stream;
+          await videoEl.play().catch(() => {});
+        } else {
+          throw new Error('Camera capture not supported by browser.');
+        }
+        this._activePhotoCameraStream = stream;
+        if (statusEl) statusEl.textContent = '● Camera live — click "Take Snapshot"';
+      } catch (camErr) {
+        if (statusEl) {
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = camErr.message || 'Camera permission denied or camera unavailable.';
+        }
+        const snapBtn = document.getElementById('btn-take-photo');
+        if (snapBtn) snapBtn.disabled = true;
+      }
+    }, 150);
+  },
+
+  _takePhotoSnapshot() {
+    const videoEl = document.getElementById('profile-photo-video');
+    const snapImg = document.getElementById('profile-photo-snapshot');
+    const guideEl = document.getElementById('profile-photo-guide');
+    const statusEl = document.getElementById('profile-photo-status');
+    const takeBtn = document.getElementById('btn-take-photo');
+    const retakeBtn = document.getElementById('btn-retake-photo');
+    const useBtn = document.getElementById('btn-use-photo');
+
+    if (!videoEl || videoEl.videoWidth === 0) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 300;
+    canvas.height = 300;
+    const ctx = canvas.getContext('2d');
+
+    const vw = videoEl.videoWidth;
+    const vh = videoEl.videoHeight;
+    const size = Math.min(vw, vh);
+    const sx = (vw - size) / 2;
+    const sy = (vh - size) / 2;
+
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(videoEl, sx, sy, size, size, 0, 0, canvas.width, canvas.height);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+    this._capturedPhotoDataUrl = dataUrl;
+
+    if (snapImg) {
+      snapImg.src = dataUrl;
+      snapImg.style.display = 'block';
+    }
+    if (guideEl) guideEl.style.display = 'none';
+    if (videoEl) videoEl.style.display = 'none';
+
+    if (takeBtn) takeBtn.style.display = 'none';
+    if (retakeBtn) retakeBtn.style.display = 'inline-flex';
+    if (useBtn) useBtn.style.display = 'inline-flex';
+    if (statusEl) statusEl.textContent = 'Snapshot captured. Use this photo or retake.';
+  },
+
+  _retakePhoto() {
+    this._capturedPhotoDataUrl = null;
+    const videoEl = document.getElementById('profile-photo-video');
+    const snapImg = document.getElementById('profile-photo-snapshot');
+    const guideEl = document.getElementById('profile-photo-guide');
+    const statusEl = document.getElementById('profile-photo-status');
+    const takeBtn = document.getElementById('btn-take-photo');
+    const retakeBtn = document.getElementById('btn-retake-photo');
+    const useBtn = document.getElementById('btn-use-photo');
+
+    if (snapImg) { snapImg.style.display = 'none'; snapImg.src = ''; }
+    if (videoEl) videoEl.style.display = 'block';
+    if (guideEl) guideEl.style.display = 'block';
+
+    if (takeBtn) takeBtn.style.display = 'inline-flex';
+    if (retakeBtn) retakeBtn.style.display = 'none';
+    if (useBtn) useBtn.style.display = 'none';
+    if (statusEl) statusEl.textContent = '● Camera live — click "Take Snapshot"';
+  },
+
+  _applyPhotoSnapshot() {
+    const prefix = this._activePhotoCapturePrefix || 'new-user';
+    const dataUrl = this._capturedPhotoDataUrl;
+    if (!dataUrl) return;
+
+    this.setProfilePhotoPreview(prefix, dataUrl);
+    this.closePhotoCaptureModal();
+    if (window.State && window.State.showToast) {
+      window.State.showToast('Profile photo captured successfully.', 'success');
+    }
+  },
+
+  closePhotoCaptureModal() {
+    if (this._activePhotoCameraStream) {
+      try {
+        this._activePhotoCameraStream.getTracks().forEach(t => t.stop());
+      } catch (_) {}
+      this._activePhotoCameraStream = null;
+    }
+    this._capturedPhotoDataUrl = null;
+    const overlay = document.getElementById('profile-photo-capture-overlay');
+    if (overlay) overlay.remove();
+  },
+
+  setProfilePhotoPreview(prefix, dataUrl) {
+    const hiddenData = document.getElementById(`${prefix}-photo-data`);
+    const imgEl = document.getElementById(`${prefix}-photo-img`);
+    const placeholderEl = document.getElementById(`${prefix}-photo-placeholder`);
+    const clearBtn = document.getElementById(`${prefix}-photo-clear-btn`);
+
+    if (hiddenData) hiddenData.value = dataUrl || '';
+    if (imgEl) {
+      if (dataUrl) {
+        imgEl.src = dataUrl;
+        imgEl.style.display = 'block';
+      } else {
+        imgEl.src = '';
+        imgEl.style.display = 'none';
+      }
+    }
+    if (placeholderEl) {
+      placeholderEl.style.display = dataUrl ? 'none' : 'inline';
+    }
+    if (clearBtn) {
+      clearBtn.style.display = dataUrl ? 'inline-block' : 'none';
+    }
+  },
+
+  handlePhotoFileUpload(input, prefix = 'new-user') {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
+      if (window.State && window.State.showToast) window.State.showToast('Allowed formats: JPEG, PNG, WEBP', 'error');
+      input.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      if (window.State && window.State.showToast) window.State.showToast('Photo must be smaller than 5 MB.', 'error');
+      input.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const rawData = e.target.result;
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 300;
+        canvas.height = 300;
+        const ctx = canvas.getContext('2d');
+        const minDim = Math.min(img.width, img.height);
+        const sx = (img.width - minDim) / 2;
+        const sy = (img.height - minDim) / 2;
+        ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, 300, 300);
+        const compressedData = canvas.toDataURL('image/jpeg', 0.88);
+        this.setProfilePhotoPreview(prefix, compressedData);
+        if (window.State && window.State.showToast) window.State.showToast('Photo uploaded and formatted.', 'success');
+      };
+      img.src = rawData;
+    };
+    reader.readAsDataURL(file);
+    input.value = '';
+  },
+
+  clearProfilePhoto(prefix = 'new-user') {
+    this.setProfilePhotoPreview(prefix, null);
+    const fileInput = document.getElementById(`${prefix}-photo-file`);
+    if (fileInput) fileInput.value = '';
   },
 
   // ==========================================================================
@@ -1778,6 +2220,9 @@ window.UserManagementModule = {
 
     // Trigger auto-username and password update
     this.onBranchOrJoiningDateChange(prefix);
+
+    // Dynamically filter and refresh store access list based on assigned facilities
+    this.refreshStoresForFacilityChange(prefix);
   },
 
   getSelectedFacilityIds(prefix) {
@@ -1814,6 +2259,134 @@ window.UserManagementModule = {
   // ==========================================================================
   // STORE SELECTOR (STORE MASTER SCOPING & MULTI-STORE ACCESS)
   // ==========================================================================
+
+  isStoreInFacility(store, facilityId) {
+    if (!store || !facilityId) return false;
+    if (facilityId === 'ALL') return true;
+
+    // Check direct plant_id or facility_id matches
+    if (store.plant_id === facilityId || store.facility_id === facilityId) return true;
+
+    // Check array or JSON facility_ids
+    if (Array.isArray(store.facility_ids)) {
+      if (store.facility_ids.includes(facilityId)) return true;
+    } else if (typeof store.facility_ids === 'string') {
+      try {
+        const parsed = JSON.parse(store.facility_ids);
+        if (Array.isArray(parsed) && parsed.includes(facilityId)) return true;
+      } catch (_) {
+        if (store.facility_ids.includes(facilityId)) return true;
+      }
+    }
+
+    // Match by plant id, code, or name across plants master
+    const allPlants = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('plants') || []) : [];
+    const targetPlant = allPlants.find(p => p.id === facilityId || p.code === facilityId || p.name === facilityId);
+    if (targetPlant) {
+      if (store.plant_id === targetPlant.id || store.facility_id === targetPlant.id) return true;
+      if (targetPlant.code && (store.plant_id === targetPlant.code || store.facility_id === targetPlant.code)) return true;
+      if (targetPlant.name && (store.plant_id === targetPlant.name || store.facility_id === targetPlant.name)) return true;
+      if (Array.isArray(store.facility_ids)) {
+        if (store.facility_ids.includes(targetPlant.id) || (targetPlant.code && store.facility_ids.includes(targetPlant.code))) return true;
+      }
+    }
+
+    return false;
+  },
+
+  getStoresForFacilities(facilityIds = ['ALL']) {
+    const allStores = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : [];
+    if (!facilityIds || facilityIds.length === 0 || facilityIds.includes('ALL')) {
+      return allStores;
+    }
+    return allStores.filter(store => {
+      return facilityIds.some(fid => this.isStoreInFacility(store, fid));
+    });
+  },
+
+  getAvailableStoresForPrefix(prefix) {
+    const assignedPlantIds = this.getSelectedFacilityIds ? this.getSelectedFacilityIds(prefix) : [];
+    const facilityCheckboxes = document.querySelectorAll(`.${prefix}-individual-facility-checkbox`);
+    if (facilityCheckboxes.length > 0 && assignedPlantIds.length === 0) {
+      return [];
+    }
+    if (!assignedPlantIds || assignedPlantIds.length === 0) {
+      const hiddenPlant = document.getElementById(`${prefix}-plant`)?.value;
+      if (hiddenPlant && hiddenPlant !== 'ALL') return this.getStoresForFacilities([hiddenPlant]);
+      return (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : [];
+    }
+    return this.getStoresForFacilities(assignedPlantIds);
+  },
+
+  renderStoreListHtml(prefix, stores = [], activeStoreIds = [], isAllSelected = false) {
+    if (!stores || stores.length === 0) {
+      return `
+        <div style="padding: 12px; font-size: 11px; color: var(--text-muted); text-align: center; background: rgba(255,255,255,0.02); border-radius: 4px; border: 1px dashed var(--border-subtle, #e2e8f0);">
+          No stores linked to the selected facility.
+        </div>
+      `;
+    }
+    return stores.map(s => {
+      const isChecked = isAllSelected || activeStoreIds.includes(s.id);
+      const plant = (window.DB && typeof window.DB.getById === 'function') ? window.DB.getById('plants', s.plant_id || s.facility_id) : null;
+      return `
+        <label 
+          class="store-option-item" 
+          id="${prefix}-store-label-${s.id}"
+          data-store-name="${(s.name || '').toLowerCase()}"
+          data-store-code="${(s.code || '').toLowerCase()}"
+          style="display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; cursor: pointer; margin: 0; transition: background 0.15s; background: ${isChecked ? 'rgba(99, 102, 241, 0.08)' : 'transparent'}; font-size: 11px; color: var(--text-primary); user-select: none;"
+        >
+          <input 
+            type="checkbox" 
+            id="${prefix}-store-opt-${s.id}" 
+            class="${prefix}-store-checkbox ${prefix}-individual-store-checkbox" 
+            value="${s.id}" 
+            ${isChecked ? 'checked' : ''} 
+            onchange="window.UserManagementModule.onStoreCheckboxChange('${prefix}')"
+            style="cursor: pointer; width: 14px; height: 14px; accent-color: var(--primary-500, #4f46e5); margin: 0;"
+          />
+          <div style="flex: 1; min-width: 0;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+              <span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏬 ${s.name}</span>
+              <span class="badge badge-subtle" style="font-size: 9px; padding: 0 4px; font-family: var(--font-mono);">${s.code || s.id}</span>
+            </div>
+            ${plant ? `<div style="font-size: 9.5px; color: var(--text-muted);">${plant.name}</div>` : ''}
+          </div>
+        </label>
+      `;
+    }).join('');
+  },
+
+  refreshStoresForFacilityChange(prefix) {
+    const listContainer = document.getElementById(`${prefix}-store-list-container`);
+    if (!listContainer) return;
+
+    // Get eligible stores for currently selected facility/facilities
+    const eligibleStores = this.getAvailableStoresForPrefix(prefix);
+    const eligibleStoreIds = eligibleStores.map(s => s.id);
+
+    // Retrieve currently selected store IDs
+    const allOpt = document.getElementById(`${prefix}-store-opt-ALL`);
+    const wasAll = allOpt ? allOpt.checked : false;
+    const currentChecked = Array.from(document.querySelectorAll(`.${prefix}-individual-store-checkbox:checked`)).map(cb => cb.value);
+
+    // Retain only valid stores belonging to the now-active facility
+    let remaining = currentChecked.filter(id => eligibleStoreIds.includes(id));
+    let isAll = wasAll;
+    if (isAll || remaining.length === 0 || remaining.length >= eligibleStores.length) {
+      isAll = true;
+      remaining = [...eligibleStoreIds];
+    }
+
+    if (allOpt) allOpt.checked = isAll;
+
+    // Re-render individual store checkboxes
+    listContainer.innerHTML = this.renderStoreListHtml(prefix, eligibleStores, remaining, isAll);
+
+    // Update UI components (trigger text, badge, hidden input, chips)
+    this.updateStoreUi(prefix);
+  },
 
   getUserAssignedStores(user) {
     if (!user) return ['ALL'];
@@ -1942,36 +2515,7 @@ window.UserManagementModule = {
 
           <!-- Individual Store Checkbox Buttons -->
           <div id="${prefix}-store-list-container" style="display: flex; flex-direction: column; gap: 4px;">
-            ${stores.map(s => {
-              const isChecked = isAllSelected || activeStoreIds.includes(s.id);
-              const plant = window.DB && typeof window.DB.getById === 'function' ? window.DB.getById('plants', s.plant_id || s.facility_id) : null;
-              return `
-                <label 
-                  class="store-option-item" 
-                  id="${prefix}-store-label-${s.id}"
-                  data-store-name="${(s.name || '').toLowerCase()}"
-                  data-store-code="${(s.code || '').toLowerCase()}"
-                  style="display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; cursor: pointer; margin: 0; transition: background 0.15s; background: ${isChecked ? 'rgba(99, 102, 241, 0.08)' : 'transparent'}; font-size: 11px; color: var(--text-primary); user-select: none;"
-                >
-                  <input 
-                    type="checkbox" 
-                    id="${prefix}-store-opt-${s.id}" 
-                    class="${prefix}-store-checkbox ${prefix}-individual-store-checkbox" 
-                    value="${s.id}" 
-                    ${isChecked ? 'checked' : ''} 
-                    onchange="window.UserManagementModule.onStoreCheckboxChange('${prefix}')"
-                    style="cursor: pointer; width: 14px; height: 14px; accent-color: var(--primary-500, #4f46e5); margin: 0;"
-                  />
-                  <div style="flex: 1; min-width: 0;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-                      <span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏬 ${s.name}</span>
-                      <span class="badge badge-subtle" style="font-size: 9px; padding: 0 4px; font-family: var(--font-mono);">${s.code || s.id}</span>
-                    </div>
-                    ${plant ? `<div style="font-size: 9.5px; color: var(--text-muted);">${plant.name}</div>` : ''}
-                  </div>
-                </label>
-              `;
-            }).join('')}
+            ${this.renderStoreListHtml(prefix, stores, activeStoreIds, isAllSelected)}
           </div>
 
           <!-- Bottom Close Bar -->
@@ -2080,7 +2624,7 @@ window.UserManagementModule = {
   },
 
   updateStoreUi(prefix) {
-    const stores = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : [];
+    const stores = this.getAvailableStoresForPrefix ? this.getAvailableStoresForPrefix(prefix) : ((window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : []);
     const allOpt = document.getElementById(`${prefix}-store-opt-ALL`);
     const individualCheckboxes = Array.from(document.querySelectorAll(`.${prefix}-individual-store-checkbox`));
 
@@ -2112,13 +2656,21 @@ window.UserManagementModule = {
       } else {
         triggerLabel = `${activeStoreIds.length} Stores Selected`;
       }
+    } else {
+      if (stores.length === 0) {
+        triggerLabel = 'No Stores for Facility';
+      } else if (stores.length === 1) {
+        triggerLabel = `${stores[0].name} (${stores[0].code || stores[0].id})`;
+      } else {
+        triggerLabel = `All Stores (${stores.length} Stores)`;
+      }
     }
     const triggerEl = document.getElementById(`${prefix}-store-trigger-text`);
     if (triggerEl) triggerEl.innerText = `🏬 ${triggerLabel}`;
 
     // Update hidden input
     const hiddenStoreInput = document.getElementById(`${prefix}-store`);
-    const primaryStoreId = isAllChecked ? 'ALL' : (activeStoreIds[0] || '');
+    const primaryStoreId = isAllChecked ? (stores[0]?.id || 'ALL') : (activeStoreIds[0] || (stores[0]?.id || ''));
     if (hiddenStoreInput) {
       hiddenStoreInput.value = primaryStoreId;
     }
@@ -2139,7 +2691,7 @@ window.UserManagementModule = {
   getSelectedStoreIds(prefix) {
     const allOpt = document.getElementById(`${prefix}-store-opt-ALL`);
     const individualCheckboxes = Array.from(document.querySelectorAll(`.${prefix}-individual-store-checkbox`));
-    const stores = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : [];
+    const stores = this.getAvailableStoresForPrefix ? this.getAvailableStoresForPrefix(prefix) : ((window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : []);
 
     if (allOpt && allOpt.checked) {
       return ['ALL', ...stores.map(s => s.id)];
@@ -2150,13 +2702,13 @@ window.UserManagementModule = {
       return ['ALL', ...checkedIds];
     }
     if (checkedIds.length === 0) {
-      return ['ALL'];
+      return stores.length > 0 ? [stores[0].id] : ['ALL'];
     }
     return checkedIds;
   },
 
   setSelectedStores(prefix, storeIds = []) {
-    const stores = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : [];
+    const stores = this.getAvailableStoresForPrefix ? this.getAvailableStoresForPrefix(prefix) : ((window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : []);
     const isAll = storeIds.includes('ALL') || (stores.length > 0 && storeIds.length > 0 && stores.every(s => storeIds.includes(s.id)));
 
     const allOpt = document.getElementById(`${prefix}-store-opt-ALL`);
@@ -2970,6 +3522,10 @@ window.UserManagementModule = {
     const departments = window.DB.getAll('departments') || [];
     const stores = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : [];
     const userMasterList = (window.DB && typeof window.DB.getAll === 'function') ? window.DB.getAll('users') : [];
+    const hrEmployees = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_employees') || []) : [];
+    const shifts = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_shifts') || []) : [];
+    const uniqueShifts = shifts.filter((s, i, a) => a.findIndex(x => (x.base_shift_id || x.id) === (s.base_shift_id || s.id)) === i);
+    const allStaffList = hrEmployees.length ? hrEmployees : (window.DB.getAll('employees') || userMasterList || []);
 
     // Calculate next sequential User ID
     const users = userMasterList;
@@ -2992,18 +3548,27 @@ window.UserManagementModule = {
             <div style="width: 32px; height: 32px; border-radius: var(--radius-sm); background: rgba(99, 102, 241, 0.15); display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--primary-400);">🔗</div>
             <div>
               <div style="font-weight: 700; font-size: 12.5px; color: var(--primary-300); display: flex; align-items: center; gap: 6px;">
-                <span>Link with User Master</span>
+                <span>Link with Employee Master / User Master</span>
                 <span class="badge badge-primary" style="font-size: 9.5px; padding: 2px 6px;">Auto-Populate</span>
               </div>
-              <div style="font-size: 11px; color: var(--text-muted);">Select existing user from User Master to auto-fill linked master identity, role, department & contact fields</div>
+              <div style="font-size: 11px; color: var(--text-muted);">Select existing employee or user to auto-fill identity, role, department, HR details & credentials</div>
             </div>
           </div>
           <div style="flex: 1; max-width: 480px; min-width: 260px;">
             <select id="new-user-employee-select" class="form-control" style="height: 28px; font-size: 11.5px; padding: 3px 8px; border-color: rgba(99, 102, 241, 0.4);" onchange="window.UserManagementModule.onEmployeeSelect(this.value)">
-              <option value="">-- Choose User from User Master to Auto-populate --</option>
-              ${userMasterList.map(u => `
-                <option value="${u.id}">${u.employee_id ? `${u.employee_id}: ` : `${u.id}: `}${u.full_name || u.display_name || u.username} (${u.user_type || 'User'}${u.designation ? ` - ${u.designation}` : (u.department ? ` - ${u.department}` : '')})</option>
-              `).join('')}
+              <option value="">-- Choose Employee / User to Auto-populate --</option>
+              ${hrEmployees.length > 0 ? `
+                <optgroup label="HR Employee Master (${hrEmployees.length})">
+                  ${hrEmployees.map(e => `
+                    <option value="${e.id}">${e.employee_code || e.id}: ${e.full_name || `${e.first_name || ''} ${e.last_name || ''}`.trim()} (${e.designation || e.department || 'Employee'})</option>
+                  `).join('')}
+                </optgroup>
+              ` : ''}
+              <optgroup label="Existing Users (${userMasterList.length})">
+                ${userMasterList.map(u => `
+                  <option value="${u.id}">${u.employee_id ? `${u.employee_id}: ` : `${u.id}: `}${u.full_name || u.display_name || u.username} (${u.user_type || 'User'}${u.designation ? ` - ${u.designation}` : (u.department ? ` - ${u.department}` : '')})</option>
+                `).join('')}
+              </optgroup>
               <option value="CUSTOM">+ Enter Custom User / Independent Link</option>
             </select>
           </div>
@@ -3012,12 +3577,40 @@ window.UserManagementModule = {
         <!-- 3-Column Zero-Scroll Dashboard Layout (Right Column: Login & Credentials Master) -->
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: stretch;">
           
-          <!-- COLUMN 1: User Identity & Names (Fields 1-7) -->
+          <!-- COLUMN 1: User Identity & Names -->
           <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 4px;">
               <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
                 <span>👤</span> 1. Identity & Name Master
               </span>
+            </div>
+
+            <!-- Profile Photo (Optional / Non-Mandatory) -->
+            <div style="background: rgba(99, 102, 241, 0.04); border: 1px dashed rgba(99, 102, 241, 0.35); border-radius: var(--radius-sm); padding: 5px 8px; display: flex; align-items: center; gap: 10px;">
+              <div id="new-user-photo-preview-wrap" style="position: relative; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, var(--primary-700), var(--primary-900)); flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 2px solid rgba(99, 102, 241, 0.4); box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
+                <img id="new-user-photo-img" src="" style="width: 100%; height: 100%; object-fit: cover; display: none;" alt="Profile Photo" />
+                <span id="new-user-photo-placeholder" style="font-size: 18px; color: #a5b4fc;">👤</span>
+              </div>
+              <input type="hidden" id="new-user-photo-data" value="" />
+              
+              <div style="flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px;">
+                  <span style="font-size: 10px; font-weight: 700; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.3px;">Profile Photo</span>
+                  <span class="badge badge-subtle" style="font-size: 8.5px; padding: 0 4px; color: var(--text-muted);">Non-Mandatory</span>
+                </div>
+                <div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-primary btn-xs" onclick="window.UserManagementModule.openPhotoCaptureModal('new-user')" style="height: 20px; font-size: 9.5px; padding: 0 6px; display: inline-flex; align-items: center; gap: 3px; background: linear-gradient(135deg, #4f46e5, #6366f1); border-color: #6366f1;">
+                    📸 Capture
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-xs" onclick="document.getElementById('new-user-photo-file').click()" style="height: 20px; font-size: 9.5px; padding: 0 6px; display: inline-flex; align-items: center; gap: 3px;">
+                    📁 Upload
+                  </button>
+                  <button type="button" id="new-user-photo-clear-btn" class="btn btn-ghost btn-xs" onclick="window.UserManagementModule.clearProfilePhoto('new-user')" style="height: 20px; font-size: 9.5px; padding: 0 4px; color: #ef4444; display: none;" title="Remove Photo">
+                    ✕
+                  </button>
+                  <input type="file" id="new-user-photo-file" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="window.UserManagementModule.handlePhotoFileUpload(this, 'new-user')" />
+                </div>
+              </div>
             </div>
 
             <!-- Field 1: User ID -->
@@ -3031,14 +3624,14 @@ window.UserManagementModule = {
             <div>
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Employee ID <span style="color: var(--color-danger)">*</span></label>
               <input type="text" id="new-user-empid" class="form-control" placeholder="e.g. EMP-9042" value="${nextSuggestedEmpId}" required style="height: 24px; font-size: 11px; padding: 2px 6px; font-family: var(--font-mono);" />
-              <small style="font-size: 9px; color: var(--text-muted); line-height: 1;">Link with User Master</small>
+              <small style="font-size: 9px; color: var(--text-muted); line-height: 1;">Link with Employee Master</small>
             </div>
 
             <!-- Field 3: Employee Name -->
             <div>
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Employee Name <span style="color: var(--color-danger)">*</span></label>
-              <input type="text" id="new-user-empname" class="form-control" placeholder="Full legal name from User Master" required style="height: 24px; font-size: 11px; padding: 2px 6px;" />
-              <small style="font-size: 9px; color: var(--text-muted); line-height: 1;">Auto-populated from User Master</small>
+              <input type="text" id="new-user-empname" class="form-control" placeholder="Full legal name from Employee Master" required style="height: 24px; font-size: 11px; padding: 2px 6px;" />
+              <small style="font-size: 9px; color: var(--text-muted); line-height: 1;">Auto-populated from Employee Master</small>
             </div>
 
             <!-- Fields 4 & 5: First & Middle Name (2 compact columns) -->
@@ -3057,18 +3650,44 @@ window.UserManagementModule = {
             <div>
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Last Name <span style="color: var(--color-danger)">*</span></label>
               <input type="text" id="new-user-lastname" class="form-control" placeholder="Last / surname" required style="height: 24px; font-size: 11px; padding: 2px 6px;" oninput="window.UserManagementModule.autoUpdateDisplayName('new-user')" />
-              <small style="font-size: 9px; color: var(--text-muted); line-height: 1;">Last / surname</small>
             </div>
 
             <!-- Field 7: Display Name -->
             <div>
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Display Name</label>
               <input type="text" id="new-user-displayname" class="form-control" placeholder="Name shown in application" style="height: 24px; font-size: 11px; padding: 2px 6px; font-weight: 500;" />
-              <small style="font-size: 9px; color: var(--text-muted); line-height: 1;">Name shown in application</small>
+            </div>
+
+            <!-- Gender -->
+            <div>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Gender (Leave Eligibility)</label>
+              <select id="new-user-gender" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                <option value="Male" selected>Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <!-- Masked National ID -->
+            <div>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">ID Number (Stored Masked)</label>
+              <input type="text" id="new-user-natid" class="form-control" placeholder="Last 4 digits shown only" style="height: 24px; font-size: 11px; padding: 2px 6px; font-family: var(--font-mono);" />
+            </div>
+
+            <!-- Driving Licence # and Expiry Date -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Driving Licence # (GAR-05)</label>
+                <input type="text" id="new-user-dl" class="form-control" placeholder="e.g. MH14-DL-202601" style="height: 24px; font-size: 11px; padding: 2px 6px; font-family: var(--font-mono);" />
+              </div>
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Licence Expiry Date</label>
+                <input type="date" id="new-user-dlexp" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;" />
+              </div>
             </div>
           </div>
 
-          <!-- COLUMN 2: Professional, HR & Contact Details (Fields 8-13) -->
+          <!-- COLUMN 2: Professional, HR & Contact Details -->
           <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 4px;">
               <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
@@ -3083,6 +3702,8 @@ window.UserManagementModule = {
                 <option value="Employee" selected>Employee</option>
                 <option value="Admin">Admin</option>
                 <option value="Technician">Technician</option>
+                <option value="Supervisor">Supervisor</option>
+                <option value="Manager">Manager</option>
                 <option value="Other">Other</option>
               </select>
             </div>
@@ -3119,27 +3740,64 @@ window.UserManagementModule = {
               <input type="text" id="new-user-specialty" class="form-control" placeholder="e.g. Inventory Logistics, Enterprise Architecture" style="height: 24px; font-size: 11px; padding: 2px 6px;" />
             </div>
 
-            <!-- Field 12: Mobile Number (Strict 10 Digits) -->
+            <!-- Employment Type -->
+            <div>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Employment Type</label>
+              <select id="new-user-employmenttype" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                <option value="Full-Time" selected>Full-Time</option>
+                <option value="Part-Time">Part-Time</option>
+                <option value="Contract">Contract</option>
+                <option value="Apprentice">Apprentice</option>
+                <option value="Trainee">Trainee</option>
+                <option value="Helper">Helper</option>
+                <option value="Daily-Wage">Daily-Wage</option>
+                <option value="Intern">Intern</option>
+                <option value="Probationary">Probationary</option>
+              </select>
+            </div>
+
+            <!-- Joining Date & Probation End Date -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Joining Date <span style="color: var(--color-danger)">*</span></label>
+                <input type="date" id="new-user-joiningdate" class="form-control" value="2026-06-15" required style="height: 24px; font-size: 11px; padding: 2px 6px; font-weight: 500;" onchange="window.UserManagementModule.onBranchOrJoiningDateChange('new-user')" />
+              </div>
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Probation End Date</label>
+                <input type="date" id="new-user-probationend" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;" />
+              </div>
+            </div>
+
+            <!-- Mobile Number (Strict 10 Digits) & Email ID -->
             <div>
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Mobile Number <span style="color: var(--color-danger)">*</span></label>
               <input type="tel" id="new-user-mobile" class="form-control" placeholder="98XXXXXXXX" maxlength="10" minlength="10" pattern="[0-9]{10}" required style="height: 24px; font-size: 11px; padding: 2px 6px; font-family: var(--font-mono);" oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 10)" />
             </div>
 
-            <!-- Field 13: Email ID -->
             <div>
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Email ID <span style="color: var(--color-danger)">*</span></label>
               <input type="email" id="new-user-email" class="form-control" placeholder="official.user@apexind.com" required style="height: 24px; font-size: 11px; padding: 2px 6px;" />
             </div>
 
-            <!-- Field: Joining Date (Derives Joining Year for Username) -->
+            <!-- Reporting Manager & Delegate -->
             <div>
-              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Employee Joining Date <span style="color: var(--color-danger)">*</span></label>
-              <input type="date" id="new-user-joiningdate" class="form-control" value="2026-06-15" required style="height: 24px; font-size: 11px; padding: 2px 6px; font-weight: 500;" onchange="window.UserManagementModule.onBranchOrJoiningDateChange('new-user')" />
-              <small style="font-size: 9px; color: var(--text-muted); line-height: 1;">Joining Year used in username (e.g. 2026)</small>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Reporting Manager</label>
+              <select id="new-user-reportingmanager" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                <option value="">-- Top Level / None --</option>
+                ${allStaffList.map(m => `<option value="${m.id}">${m.full_name || m.employee_name || m.name || m.username} (${m.employee_code || m.employee_id || m.id})</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Leave / Absence Delegate</label>
+              <select id="new-user-delegate" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                <option value="">-- Auto Resolve Chain --</option>
+                ${allStaffList.map(m => `<option value="${m.id}">${m.full_name || m.employee_name || m.name || m.username}</option>`).join('')}
+              </select>
             </div>
           </div>
 
-          <!-- COLUMN 3 (RIGHT SIDE): Security, Credentials & RBAC (Login Master) -->
+          <!-- COLUMN 3 (RIGHT SIDE): Security, Credentials, Shifts & RBAC (Login Master) -->
           <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 4px;">
               <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
@@ -3187,24 +3845,72 @@ window.UserManagementModule = {
               </small>
             </div>
 
-            <!-- Field 14: Status -->
+            <!-- Field 14: Status & Primary Role (2 compact cols) -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Status <span style="color: var(--color-danger)">*</span></label>
+                <select id="new-user-status" class="form-control" required style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                  <option value="ACTIVE" selected>● Active</option>
+                  <option value="INACTIVE">○ Inactive</option>
+                  <option value="LOCKED">🔒 Locked</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Primary Role <span style="color: var(--color-danger)">*</span></label>
+                <select id="new-user-role" class="form-control" required style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                  ${roles.map(r => `
+                    <option value="${r.id}" ${r.id === 'ROLE-USER' ? 'selected' : ''}>${r.name} (${r.code})</option>
+                  `).join('')}
+                </select>
+              </div>
+            </div>
+
+            <!-- Default Shift -->
             <div>
-              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Status <span style="color: var(--color-danger)">*</span></label>
-              <select id="new-user-status" class="form-control" required style="height: 24px; font-size: 11px; padding: 2px 6px;">
-                <option value="ACTIVE" selected>● Active</option>
-                <option value="INACTIVE">○ Inactive</option>
-                <option value="LOCKED">🔒 Locked</option>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Default Shift</label>
+              <select id="new-user-shift" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                ${uniqueShifts.map(s => `
+                  <option value="${s.id}">${s.name || s.shift_name} (${s.code || s.id})</option>
+                `).join('')}
               </select>
             </div>
 
-            <!-- Primary Role -->
+            <!-- Weekly Off Mode & Day (2 compact cols) -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Weekly Off Mode</label>
+                <select id="new-user-womode" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                  <option value="FIXED" selected>Fixed</option>
+                  <option value="ROTATING">Rotating</option>
+                  <option value="ALTERNATE_SAT">Alt Sat + Sun</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Weekly Off Day</label>
+                <select id="new-user-woday" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                  ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(d => `
+                    <option value="${d}" ${d === 'Sunday' ? 'selected' : ''}>${d}</option>
+                  `).join('')}
+                </select>
+              </div>
+            </div>
+
+            <!-- Kiosk Punch PIN -->
             <div>
-              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Primary Role <span style="color: var(--color-danger)">*</span></label>
-              <select id="new-user-role" class="form-control" required style="height: 24px; font-size: 11px; padding: 2px 6px;">
-                ${roles.map(r => `
-                  <option value="${r.id}" ${r.id === 'ROLE-USER' ? 'selected' : ''}>${r.name} (${r.code})</option>
-                `).join('')}
-              </select>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Kiosk Punch PIN (4-6 digits)</label>
+              <input type="text" id="new-user-kioskpin" class="form-control" value="1234" maxlength="6" style="height: 24px; font-size: 11px; padding: 2px 6px; font-family: var(--font-mono);" />
+            </div>
+
+            <!-- Checkboxes: Overtime Eligible & Test Drive Authorized -->
+            <div style="display: flex; gap: 12px; align-items: center; padding: 4px 6px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-light); border-radius: var(--radius-sm); margin-top: 1px;">
+              <label style="display: flex; align-items: center; gap: 4px; font-size: 10.5px; cursor: pointer; margin: 0;">
+                <input type="checkbox" id="new-user-ot" checked />
+                <span>Overtime Eligible</span>
+              </label>
+              <label style="display: flex; align-items: center; gap: 4px; font-size: 10.5px; cursor: pointer; margin: 0;">
+                <input type="checkbox" id="new-user-td" />
+                <span>Test Drive Auth</span>
+              </label>
             </div>
 
             <!-- Temporary Password (System-Generated with Configurable Policy) -->
@@ -3267,16 +3973,24 @@ window.UserManagementModule = {
 
     const footerHtml = `
       <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;"></div>
+        <div style="font-size: 11px; display: flex; align-items: center; gap: 8px;">
+          <button type="button" class="btn btn-outline btn-xs" onclick="window.UserManagementModule.showUserDocumentsModal('${user.id}')" style="height: 26px; padding: 0 10px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+            📄 Manage Documents
+          </button>
+          <button type="button" class="btn btn-primary btn-xs" onclick="window.UserManagementModule.openFaceEnrollment('${user.id}')" style="height: 26px; padding: 0 10px; font-size: 11px; font-weight: 600; background: linear-gradient(135deg, #4f46e5, #6366f1); border-color: #6366f1; display: inline-flex; align-items: center; gap: 4px;">
+            🪪 Face Biometric
+          </button>
+        </div>
         <div style="display: flex; gap: 10px;">
           <button type="button" class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-          <button type="button" class="btn btn-primary" onclick="window.UserManagementModule.submitCreateUser()">Register User</button>
+          <button type="button" class="btn btn-primary" onclick="window.UserManagementModule.submitCreateUser()">${(typeof window !== 'undefined' && window.location && window.location.hash && window.location.hash.startsWith('#/hr-employees')) ? 'Register Employee' : 'Register User'}</button>
         </div>
       </div>
     `;
 
+    const isHrPage = (typeof window !== 'undefined' && window.location && window.location.hash && window.location.hash.startsWith('#/hr-employees'));
     window.State.showModal({
-      title: '➕ Register New User',
+      title: isHrPage ? '➕ Register New Employee' : '➕ Register New User',
       contentHtml: contentHtml,
       footerHtml: footerHtml,
       maxWidth: '96vw',
@@ -3286,6 +4000,7 @@ window.UserManagementModule = {
     setTimeout(() => {
       this.onBranchOrJoiningDateChange('new-user');
       this.generateDefaultPassword('new-user', true);
+      this.refreshStoresForFacilityChange('new-user');
     }, 50);
   },
 
@@ -3311,9 +4026,14 @@ window.UserManagementModule = {
     const assignedPlants = this.getSelectedFacilityIds ? this.getSelectedFacilityIds('new-user') : [(document.getElementById('new-user-plant')?.value || 'ALL')];
     const plantId = assignedPlants.includes('ALL') ? 'ALL' : (assignedPlants[0] || 'ALL');
     const twoFactor = document.getElementById('new-user-2fa')?.checked ?? true;
-    const assignedStores = this.getSelectedStoreIds ? this.getSelectedStoreIds('new-user') : ['ALL'];
-    const allStoresList = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : [];
-    const primaryStoreId = assignedStores.includes('ALL') ? (allStoresList[0]?.id || 'WH-PUN-MAIN') : (assignedStores[0] || 'WH-PUN-MAIN');
+    const eligibleStores = this.getStoresForFacilities ? this.getStoresForFacilities(assignedPlants) : [];
+    const eligibleStoreIds = eligibleStores.map(s => s.id);
+    const rawAssignedStores = this.getSelectedStoreIds ? this.getSelectedStoreIds('new-user') : ['ALL'];
+    let assignedStores = rawAssignedStores.filter(id => id === 'ALL' || eligibleStoreIds.includes(id));
+    if (assignedStores.length === 0 || assignedStores.includes('ALL')) {
+      assignedStores = eligibleStoreIds.length > 0 ? ['ALL', ...eligibleStoreIds] : ['ALL'];
+    }
+    const primaryStoreId = assignedStores.find(id => id !== 'ALL') || eligibleStores[0]?.id || 'WH-002';
 
     if (!assignedPlants || assignedPlants.length === 0) {
       window.State.showToast('Please select at least one assigned branch/facility.', 'error');
@@ -3431,6 +4151,23 @@ window.UserManagementModule = {
     const passwordHash = this.hashPassword(rawPassword, salt);
     const mustChangePwd = document.getElementById('new-user-must-change-pwd')?.checked ?? true;
 
+    // Parity HR Fields
+    const gender = (document.getElementById('new-user-gender')?.value || 'Male').trim();
+    const nationalIdMasked = (document.getElementById('new-user-natid')?.value || '').trim();
+    const drivingLicenceNo = (document.getElementById('new-user-dl')?.value || '').trim();
+    const licenceExpiry = (document.getElementById('new-user-dlexp')?.value || '').trim();
+    const employmentType = (document.getElementById('new-user-employmenttype')?.value || 'Full-Time').trim();
+    const probationEndDate = (document.getElementById('new-user-probationend')?.value || '').trim();
+    const reportingManagerId = (document.getElementById('new-user-reportingmanager')?.value || '').trim();
+    const delegateUserId = (document.getElementById('new-user-delegate')?.value || '').trim();
+    const shiftId = (document.getElementById('new-user-shift')?.value || 'SHIFT-GEN').trim();
+    const weeklyOffMode = (document.getElementById('new-user-womode')?.value || 'FIXED').trim();
+    const weeklyOffDay = (document.getElementById('new-user-woday')?.value || 'Sunday').trim();
+    const kioskPin = (document.getElementById('new-user-kioskpin')?.value || '1234').trim();
+    const otEligible = document.getElementById('new-user-ot')?.checked !== false;
+    const testDriveAuth = Boolean(document.getElementById('new-user-td')?.checked);
+    const photoData = (document.getElementById('new-user-photo-data')?.value || '').trim();
+
     const newUser = {
       id: userId,
       employee_id: employeeId,
@@ -3440,6 +4177,8 @@ window.UserManagementModule = {
       last_name: lastName,
       display_name: displayName,
       full_name: displayName || `${firstName} ${lastName}`.trim(),
+      photo: photoData || null,
+      avatar_url: photoData || null,
       user_type: userType,
       designation: designation,
       department: department,
@@ -3448,6 +4187,23 @@ window.UserManagementModule = {
       phone: cleanMobileNumber,
       email: email,
       status: status,
+
+      // Parity HR Attributes
+      gender: gender,
+      national_id_masked: nationalIdMasked,
+      driving_licence_no: drivingLicenceNo,
+      licence_expiry: licenceExpiry,
+      employment_type: employmentType,
+      probation_end_date: probationEndDate,
+      reporting_manager_id: reportingManagerId,
+      reporting_manager: reportingManagerId || 'Pravin Patil',
+      delegate_user_id: delegateUserId,
+      shift_id: shiftId,
+      weekly_off_mode: weeklyOffMode,
+      weekly_off_days: [weeklyOffDay],
+      kiosk_pin: kioskPin,
+      ot_eligible: otEligible,
+      test_drive_authorized: testDriveAuth,
 
       // Security & RBAC Configuration
       username: userVal.formatted,
@@ -3459,7 +4215,6 @@ window.UserManagementModule = {
       warehouse_id: primaryStoreId,
       assigned_stores: assignedStores,
       assigned_warehouses: assignedStores,
-      reporting_manager: 'Pravin Patil',
       joining_date: joiningDate,
       effective_from: joiningDate,
       effective_to: '2030-12-31',
@@ -3479,6 +4234,52 @@ window.UserManagementModule = {
 
     window.DB.insert('users', newUser);
     this.syncUserWarehouseAccess(userId, assignedStores);
+
+    // Two-way synchronization: Immediately upsert into HR Employee Master (hr_employees)
+    const hrEmps = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_employees') || []) : [];
+    const matchEmp = hrEmps.find(e => e.employee_code === employeeId || e.id === employeeId || e.user_id === userId);
+    const empData = {
+      id: matchEmp ? matchEmp.id : `EMP-${Date.now()}`,
+      employee_code: employeeId,
+      user_id: userId,
+      full_name: newUser.full_name,
+      first_name: firstName,
+      middle_name: middleName,
+      last_name: lastName,
+      user_type: userType,
+      mobile: cleanMobileNumber,
+      phone: cleanMobileNumber,
+      email: email,
+      gender: gender,
+      employment_type: employmentType,
+      plant_id: plantId === 'ALL' ? 'PLANT-01' : plantId,
+      department: department,
+      designation: designation,
+      specialty: specialty,
+      join_date: joiningDate,
+      probation_end_date: probationEndDate,
+      status: status === 'ACTIVE' ? 'Active' : (status === 'INACTIVE' ? 'Inactive' : status),
+      reporting_manager_id: reportingManagerId,
+      delegate_user_id: delegateUserId,
+      primary_role: roleId,
+      shift_id: shiftId,
+      weekly_off_mode: weeklyOffMode,
+      weekly_off_days: [weeklyOffDay],
+      kiosk_pin: kioskPin,
+      driving_licence_no: drivingLicenceNo,
+      licence_expiry: licenceExpiry,
+      national_id_masked: nationalIdMasked,
+      ot_eligible: otEligible,
+      test_drive_authorized: testDriveAuth,
+      photo: photoData || null,
+      avatar_url: photoData || null,
+      updated_at: new Date().toISOString()
+    };
+    window.DB.upsert('hr_employees', empData);
+    if (typeof window.DB._syncHrCollectionRecord === 'function') {
+      window.DB._syncHrCollectionRecord('hr_employees', empData, matchEmp ? 'PUT' : 'POST');
+    }
+
     if (window.DB && typeof window.DB.syncUserToBackend === 'function') {
       try {
         await window.DB.syncUserToBackend(newUser, 'POST');
@@ -3489,7 +4290,7 @@ window.UserManagementModule = {
     window.DB.logAudit('USER_CREATED', 'Security', userId, `User ${displayName} (${userId}) registered with username ${userVal.formatted} and system-generated temporary password`);
     window.State.closeModal();
     window.State.showToast(`User ${displayName} (${userId}) registered successfully!`, 'success');
-    this.render();
+    this.refreshUi();
 
     // Show Secure Credentials Handover Modal
     this.showCredentialsHandoverModal({
@@ -3507,7 +4308,7 @@ window.UserManagementModule = {
     });
   },
 
-  // Modal: Edit User Details (14 Core Fields)
+  // Modal: Edit User Details (14 Core Fields + HR Parity)
   showEditUserModal(userId) {
     const user = window.DB.getById('users', userId);
     if (!user) return;
@@ -3515,20 +4316,75 @@ window.UserManagementModule = {
     const roles = window.DB.getAll('roles') || [];
     const plants = (window.DB && typeof window.DB.getActivePlants === 'function') ? window.DB.getActivePlants() : (window.DB.getAll('plants') || []);
     const departments = window.DB.getAll('departments') || [];
-    const stores = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : [];
-    const assignedStores = this.getUserAssignedStores(user);
+    const assignedPlants = this.getUserAssignedPlants ? this.getUserAssignedPlants(user) : [(user.plant_id || 'PLANT-01')];
+    const stores = this.getStoresForFacilities ? this.getStoresForFacilities(assignedPlants) : ((window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : []);
+    const rawAssignedStores = this.getUserAssignedStores(user);
+    const storeIds = stores.map(s => s.id);
+    let assignedStores = rawAssignedStores.filter(id => id === 'ALL' || storeIds.includes(id));
+    if (assignedStores.length === 0) {
+      assignedStores = storeIds.length > 0 ? ['ALL', ...storeIds] : ['ALL'];
+    }
+    const hrEmployees = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_employees') || []) : [];
+    const linkedEmp = hrEmployees.find(e => e.user_id === user.id || (user.employee_id && (e.employee_code === user.employee_id || e.id === user.employee_id))) || {};
+    const shifts = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_shifts') || []) : [];
+    const uniqueShifts = shifts.filter((s, i, a) => a.findIndex(x => (x.base_shift_id || x.id) === (s.base_shift_id || s.id)) === i);
+    const allStaffList = hrEmployees.length ? hrEmployees : (window.DB.getAll('users') || []);
+
+    const userGender = user.gender || linkedEmp.gender || 'Male';
+    const userNatId = user.national_id_masked || linkedEmp.national_id_masked || '';
+    const userDl = user.driving_licence_no || linkedEmp.driving_licence_no || '';
+    const userDlExp = user.licence_expiry || linkedEmp.licence_expiry || '';
+    const userEmpType = user.employment_type || linkedEmp.employment_type || 'Full-Time';
+    const userProbation = user.probation_end_date || linkedEmp.probation_end_date || '';
+    const userMgr = user.reporting_manager_id || linkedEmp.reporting_manager_id || '';
+    const userDelegate = user.delegate_user_id || linkedEmp.delegate_user_id || '';
+    const userShift = user.shift_id || linkedEmp.shift_id || 'SHIFT-GEN';
+    const userWoMode = user.weekly_off_mode || linkedEmp.weekly_off_mode || 'FIXED';
+    const userWoDay = (user.weekly_off_days ? (Array.isArray(user.weekly_off_days) ? user.weekly_off_days[0] : user.weekly_off_days) : (linkedEmp.weekly_off_days ? (Array.isArray(linkedEmp.weekly_off_days) ? linkedEmp.weekly_off_days[0] : linkedEmp.weekly_off_days) : 'Sunday')) || 'Sunday';
+    const userKioskPin = user.kiosk_pin || linkedEmp.kiosk_pin || '1234';
+    const userOtEligible = user.ot_eligible !== undefined ? user.ot_eligible !== false : (linkedEmp.ot_eligible !== false);
+    const userTestDrive = user.test_drive_authorized !== undefined ? Boolean(user.test_drive_authorized) : Boolean(linkedEmp.test_drive_authorized);
+    const userPhoto = user.photo || user.avatar_url || linkedEmp.photo || linkedEmp.avatar_url || '';
 
     const contentHtml = `
       <form id="edit-user-form" onsubmit="event.preventDefault(); window.UserManagementModule.submitEditUser('${user.id}');" style="display: flex; flex-direction: column; gap: 12px;">
         <!-- 3-Column Zero-Scroll Dashboard Layout (Right Column: Login & Credentials Master) -->
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: stretch;">
           
-          <!-- COLUMN 1: User Identity & Names (Fields 1-7) -->
+          <!-- COLUMN 1: User Identity & Names -->
           <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 4px;">
               <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
                 <span>👤</span> 1. Identity & Name Master
               </span>
+            </div>
+
+            <!-- Profile Photo (Optional / Non-Mandatory) -->
+            <div style="background: rgba(99, 102, 241, 0.04); border: 1px dashed rgba(99, 102, 241, 0.35); border-radius: var(--radius-sm); padding: 5px 8px; display: flex; align-items: center; gap: 10px;">
+              <div id="edit-user-photo-preview-wrap" style="position: relative; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, var(--primary-700), var(--primary-900)); flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 2px solid rgba(99, 102, 241, 0.4); box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
+                <img id="edit-user-photo-img" src="${userPhoto}" style="width: 100%; height: 100%; object-fit: cover; display: ${userPhoto ? 'block' : 'none'};" alt="Profile Photo" />
+                <span id="edit-user-photo-placeholder" style="font-size: 18px; color: #a5b4fc; display: ${userPhoto ? 'none' : 'inline'};">👤</span>
+              </div>
+              <input type="hidden" id="edit-user-photo-data" value="${userPhoto}" />
+              
+              <div style="flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px;">
+                  <span style="font-size: 10px; font-weight: 700; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.3px;">Profile Photo</span>
+                  <span class="badge badge-subtle" style="font-size: 8.5px; padding: 0 4px; color: var(--text-muted);">Non-Mandatory</span>
+                </div>
+                <div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-primary btn-xs" onclick="window.UserManagementModule.openPhotoCaptureModal('edit-user')" style="height: 20px; font-size: 9.5px; padding: 0 6px; display: inline-flex; align-items: center; gap: 3px; background: linear-gradient(135deg, #4f46e5, #6366f1); border-color: #6366f1;">
+                    📸 Capture
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-xs" onclick="document.getElementById('edit-user-photo-file').click()" style="height: 20px; font-size: 9.5px; padding: 0 6px; display: inline-flex; align-items: center; gap: 3px;">
+                    📁 Upload
+                  </button>
+                  <button type="button" id="edit-user-photo-clear-btn" class="btn btn-ghost btn-xs" onclick="window.UserManagementModule.clearProfilePhoto('edit-user')" style="height: 20px; font-size: 9.5px; padding: 0 4px; color: #ef4444; display: ${userPhoto ? 'inline-block' : 'none'};" title="Remove Photo">
+                    ✕
+                  </button>
+                  <input type="file" id="edit-user-photo-file" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="window.UserManagementModule.handlePhotoFileUpload(this, 'edit-user')" />
+                </div>
+              </div>
             </div>
 
             <!-- Field 1: User ID (Read-only identifier) -->
@@ -3573,9 +4429,50 @@ window.UserManagementModule = {
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Display Name</label>
               <input type="text" id="edit-user-displayname" class="form-control" value="${user.display_name || user.full_name || user.username}" style="height: 24px; font-size: 11px; padding: 2px 6px; font-weight: 500;" />
             </div>
+
+            <!-- Gender -->
+            <div>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Gender (Leave Eligibility)</label>
+              <select id="edit-user-gender" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                <option value="Male" ${userGender === 'Male' ? 'selected' : ''}>Male</option>
+                <option value="Female" ${userGender === 'Female' ? 'selected' : ''}>Female</option>
+                <option value="Other" ${userGender === 'Other' ? 'selected' : ''}>Other</option>
+              </select>
+            </div>
+
+            <!-- Masked National ID -->
+            <div>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">ID Number (Stored Masked)</label>
+              <input type="text" id="edit-user-natid" class="form-control" value="${userNatId}" placeholder="Last 4 digits shown only" style="height: 24px; font-size: 11px; padding: 2px 6px; font-family: var(--font-mono);" />
+            </div>
+
+            <!-- Driving Licence # and Expiry Date -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Driving Licence # (GAR-05)</label>
+                <input type="text" id="edit-user-dl" class="form-control" value="${userDl}" placeholder="e.g. MH14-DL-202601" style="height: 24px; font-size: 11px; padding: 2px 6px; font-family: var(--font-mono);" />
+              </div>
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Licence Expiry Date</label>
+                <input type="date" id="edit-user-dlexp" class="form-control" value="${userDlExp}" style="height: 24px; font-size: 11px; padding: 2px 6px;" />
+              </div>
+            </div>
+
+            <!-- Identity & Sensitive Documents (Aadhaar, PAN, DL, Certificates) -->
+            <div style="background: rgba(99, 102, 241, 0.05); border: 1px dashed rgba(99, 102, 241, 0.35); border-radius: var(--radius-sm); padding: 6px 8px; margin-top: 2px; display: flex; align-items: center; justify-content: space-between;">
+              <div>
+                <div style="font-size: 10.5px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 4px;">
+                  <span>📁</span> <span>Identity & HR Documents</span>
+                </div>
+                <div style="font-size: 9.5px; color: var(--text-muted);">Aadhaar Card, PAN, Driving Licence, etc.</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-xs" onclick="window.UserManagementModule.showUserDocumentsModal('${user.id}')" style="height: 22px; font-size: 10px; padding: 0 8px; font-weight: 600;">
+                📄 Upload / Manage Docs
+              </button>
+            </div>
           </div>
 
-          <!-- COLUMN 2: Professional & HR Details (Fields 8-13) -->
+          <!-- COLUMN 2: Professional & HR Details -->
           <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 4px;">
               <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
@@ -3587,10 +4484,9 @@ window.UserManagementModule = {
             <div>
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">User Type <span style="color: var(--color-danger)">*</span></label>
               <select id="edit-user-usertype" class="form-control" required style="height: 24px; font-size: 11px; padding: 2px 6px;" onchange="window.UserManagementModule.onUserTypeChange(this.value, 'edit-user')">
-                <option value="Employee" ${user.user_type === 'Employee' ? 'selected' : ''}>Employee</option>
-                <option value="Admin" ${user.user_type === 'Admin' ? 'selected' : ''}>Admin</option>
-                <option value="Technician" ${user.user_type === 'Technician' ? 'selected' : ''}>Technician</option>
-                <option value="Other" ${user.user_type === 'Other' ? 'selected' : ''}>Other</option>
+                ${['Employee', 'Admin', 'Technician', 'Supervisor', 'Manager', 'Other'].map(t => `
+                  <option value="${t}" ${user.user_type === t ? 'selected' : ''}>${t}</option>
+                `).join('')}
               </select>
             </div>
 
@@ -3626,27 +4522,62 @@ window.UserManagementModule = {
               <input type="text" id="edit-user-specialty" class="form-control" value="${user.specialty || ''}" placeholder="e.g. Inventory Logistics, Enterprise Architecture" style="height: 24px; font-size: 11px; padding: 2px 6px;" />
             </div>
 
-            <!-- Field 12: Mobile Number (Strict 10 Digits) -->
+            <!-- Employment Type -->
+            <div>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Employment Type</label>
+              <select id="edit-user-employmenttype" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                ${['Full-Time', 'Part-Time', 'Contract', 'Apprentice', 'Trainee', 'Helper', 'Daily-Wage', 'Intern', 'Probationary'].map(t => `
+                  <option value="${t}" ${userEmpType === t ? 'selected' : ''}>${t}</option>
+                `).join('')}
+              </select>
+            </div>
+
+            <!-- Joining Date & Probation End Date -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Joining Date <span style="color: var(--color-danger)">*</span></label>
+                <input type="date" id="edit-user-joiningdate" class="form-control" value="${user.joining_date || user.effective_from || '2026-06-15'}" required style="height: 24px; font-size: 11px; padding: 2px 6px; font-weight: 500;" onchange="window.UserManagementModule.onBranchOrJoiningDateChange('edit-user', '${user.id}')" />
+              </div>
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Probation End Date</label>
+                <input type="date" id="edit-user-probationend" class="form-control" value="${userProbation}" style="height: 24px; font-size: 11px; padding: 2px 6px;" />
+              </div>
+            </div>
+
+            <!-- Mobile Number & Email ID -->
             <div>
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Mobile Number <span style="color: var(--color-danger)">*</span></label>
               <input type="tel" id="edit-user-mobile" class="form-control" value="${(user.mobile_number || user.phone || '').replace(/\\D/g, '').slice(-10)}" maxlength="10" minlength="10" pattern="[0-9]{10}" placeholder="98XXXXXXXX" required style="height: 24px; font-size: 11px; padding: 2px 6px; font-family: var(--font-mono);" oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 10)" />
             </div>
 
-            <!-- Field 13: Email ID -->
             <div>
               <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Email ID <span style="color: var(--color-danger)">*</span></label>
               <input type="email" id="edit-user-email" class="form-control" value="${user.email || ''}" required style="height: 24px; font-size: 11px; padding: 2px 6px;" />
             </div>
 
-            <!-- Field: Joining Date -->
+            <!-- Reporting Manager & Delegate -->
             <div>
-              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Employee Joining Date <span style="color: var(--color-danger)">*</span></label>
-              <input type="date" id="edit-user-joiningdate" class="form-control" value="${user.joining_date || user.effective_from || '2026-06-15'}" required style="height: 24px; font-size: 11px; padding: 2px 6px; font-weight: 500;" onchange="window.UserManagementModule.onBranchOrJoiningDateChange('edit-user', '${user.id}')" />
-              <small style="font-size: 9px; color: var(--text-muted); line-height: 1;">Joining Year for username sequence</small>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Reporting Manager</label>
+              <select id="edit-user-reportingmanager" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                <option value="">-- Top Level / None --</option>
+                ${allStaffList.filter(m => m.id !== user.id).map(m => `
+                  <option value="${m.id}" ${userMgr === m.id ? 'selected' : ''}>${m.full_name || m.employee_name || m.name || m.username} (${m.employee_code || m.employee_id || m.id})</option>
+                `).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Leave / Absence Delegate</label>
+              <select id="edit-user-delegate" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                <option value="">-- Auto Resolve Chain --</option>
+                ${allStaffList.filter(m => m.id !== user.id).map(m => `
+                  <option value="${m.id}" ${userDelegate === m.id ? 'selected' : ''}>${m.full_name || m.employee_name || m.name || m.username}</option>
+                `).join('')}
+              </select>
             </div>
           </div>
 
-          <!-- COLUMN 3 (RIGHT SIDE): Security, Credentials & RBAC (Login Master) -->
+          <!-- COLUMN 3 (RIGHT SIDE): Security, Credentials, Shift & RBAC (Login Master) -->
           <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 4px;">
               <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
@@ -3741,31 +4672,79 @@ window.UserManagementModule = {
               <div id="edit-user-pwd-feedback" style="margin-top: 2px;"></div>
             </div>
 
-            <!-- Field 14: Status -->
-            <div>
-              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Status <span style="color: var(--color-danger)">*</span></label>
-              <select id="edit-user-status" class="form-control" required style="height: 24px; font-size: 11px; padding: 2px 6px;">
-                <option value="ACTIVE" ${user.status === 'ACTIVE' ? 'selected' : ''}>● Active</option>
-                <option value="INACTIVE" ${user.status === 'INACTIVE' ? 'selected' : ''}>○ Inactive</option>
-                <option value="LOCKED" ${user.status === 'LOCKED' ? 'selected' : ''}>🔒 Locked</option>
-                <option value="SUSPENDED" ${user.status === 'SUSPENDED' ? 'selected' : ''}>⏸️ Suspended</option>
-                <option value="EXPIRED" ${user.status === 'EXPIRED' ? 'selected' : ''}>⏳ Expired</option>
-                <option value="TERMINATED" ${user.status === 'TERMINATED' ? 'selected' : ''}>✖ Terminated</option>
-              </select>
+            <!-- Field 14: Status & Primary Role (2 compact cols) -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Status <span style="color: var(--color-danger)">*</span></label>
+                <select id="edit-user-status" class="form-control" required style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                  <option value="ACTIVE" ${user.status === 'ACTIVE' ? 'selected' : ''}>● Active</option>
+                  <option value="INACTIVE" ${user.status === 'INACTIVE' ? 'selected' : ''}>○ Inactive</option>
+                  <option value="LOCKED" ${user.status === 'LOCKED' ? 'selected' : ''}>🔒 Locked</option>
+                  <option value="SUSPENDED" ${user.status === 'SUSPENDED' ? 'selected' : ''}>⏸️ Suspended</option>
+                  <option value="EXPIRED" ${user.status === 'EXPIRED' ? 'selected' : ''}>⏳ Expired</option>
+                  <option value="TERMINATED" ${user.status === 'TERMINATED' ? 'selected' : ''}>✖ Terminated</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Primary Role</label>
+                <select id="edit-user-role" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                  ${roles.map(r => `
+                    <option value="${r.id}" ${r.id === user.primary_role ? 'selected' : ''}>${r.name}</option>
+                  `).join('')}
+                </select>
+              </div>
             </div>
 
-            <!-- Primary Role -->
+            <!-- Default Shift -->
             <div>
-              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Primary Role</label>
-              <select id="edit-user-role" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
-                ${roles.map(r => `
-                  <option value="${r.id}" ${r.id === user.primary_role ? 'selected' : ''}>${r.name}</option>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Default Shift</label>
+              <select id="edit-user-shift" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                ${uniqueShifts.map(s => `
+                  <option value="${s.id}" ${userShift === s.id ? 'selected' : ''}>${s.name || s.shift_name} (${s.code || s.id})</option>
                 `).join('')}
               </select>
             </div>
 
+            <!-- Weekly Off Mode & Day (2 compact cols) -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Weekly Off Mode</label>
+                <select id="edit-user-womode" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                  <option value="FIXED" ${userWoMode === 'FIXED' ? 'selected' : ''}>Fixed</option>
+                  <option value="ROTATING" ${userWoMode === 'ROTATING' ? 'selected' : ''}>Rotating</option>
+                  <option value="ALTERNATE_SAT" ${userWoMode === 'ALTERNATE_SAT' ? 'selected' : ''}>Alt Sat + Sun</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Weekly Off Day</label>
+                <select id="edit-user-woday" class="form-control" style="height: 24px; font-size: 11px; padding: 2px 6px;">
+                  ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(d => `
+                    <option value="${d}" ${userWoDay === d ? 'selected' : ''}>${d}</option>
+                  `).join('')}
+                </select>
+              </div>
+            </div>
+
+            <!-- Kiosk Punch PIN -->
+            <div>
+              <label class="form-label" style="font-size: 10px; margin-bottom: 1px;">Kiosk Punch PIN (4-6 digits)</label>
+              <input type="text" id="edit-user-kioskpin" class="form-control" value="${userKioskPin}" maxlength="6" style="height: 24px; font-size: 11px; padding: 2px 6px; font-family: var(--font-mono);" />
+            </div>
+
+            <!-- Checkboxes: Overtime Eligible & Test Drive Authorized -->
+            <div style="display: flex; gap: 12px; align-items: center; padding: 4px 6px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-light); border-radius: var(--radius-sm); margin-top: 1px;">
+              <label style="display: flex; align-items: center; gap: 4px; font-size: 10.5px; cursor: pointer; margin: 0;">
+                <input type="checkbox" id="edit-user-ot" ${userOtEligible ? 'checked' : ''} />
+                <span>Overtime Eligible</span>
+              </label>
+              <label style="display: flex; align-items: center; gap: 4px; font-size: 10.5px; cursor: pointer; margin: 0;">
+                <input type="checkbox" id="edit-user-td" ${userTestDrive ? 'checked' : ''} />
+                <span>Test Drive Auth</span>
+              </label>
+            </div>
+
             <!-- 2FA Checkbox -->
-            <div style="padding: 6px 8px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); margin-top: 2px;">
+            <div style="padding: 4px 6px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); margin-top: 2px;">
               <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 10.5px; margin: 0;">
                 <input type="checkbox" id="edit-user-2fa" ${user.two_factor_enabled ? 'checked' : ''} />
                 <span>Enforce Two-Factor Authentication (2FA)</span>
@@ -3790,7 +4769,14 @@ window.UserManagementModule = {
 
     const footerHtml = `
       <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;"></div>
+        <div style="font-size: 11px; display: flex; align-items: center; gap: 8px;">
+          <button type="button" class="btn btn-outline btn-xs" onclick="window.UserManagementModule.showUserDocumentsModal('${user.id}')" style="height: 26px; padding: 0 10px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+            📄 Manage Documents
+          </button>
+          <button type="button" class="btn btn-primary btn-xs" onclick="window.UserManagementModule.openFaceEnrollment('${user.id}')" style="height: 26px; padding: 0 10px; font-size: 11px; font-weight: 600; background: linear-gradient(135deg, #4f46e5, #6366f1); border-color: #6366f1; display: inline-flex; align-items: center; gap: 4px;">
+            🪪 Face Biometric
+          </button>
+        </div>
         <div style="display: flex; gap: 10px;">
           <button class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
           <button class="btn btn-primary" onclick="window.UserManagementModule.submitEditUser('${user.id}')">Save Changes</button>
@@ -3798,8 +4784,9 @@ window.UserManagementModule = {
       </div>
     `;
 
+    const isHrEdit = (typeof window !== 'undefined' && window.location && window.location.hash && window.location.hash.startsWith('#/hr-employees'));
     window.State.showModal({
-      title: `✏️ Edit User: ${user.display_name || user.full_name || user.username}`,
+      title: isHrEdit ? `✏️ Edit Employee: ${user.display_name || user.full_name || user.username}` : `✏️ Edit User: ${user.display_name || user.full_name || user.username}`,
       contentHtml: contentHtml,
       footerHtml: footerHtml,
       maxWidth: '96vw',
@@ -3808,6 +4795,7 @@ window.UserManagementModule = {
 
     setTimeout(() => {
       this.onUsernameInput('edit-user', user.id);
+      this.refreshStoresForFacilityChange('edit-user');
     }, 50);
   },
 
@@ -3829,9 +4817,14 @@ window.UserManagementModule = {
     const assignedPlants = this.getSelectedFacilityIds ? this.getSelectedFacilityIds('edit-user') : [(document.getElementById('edit-user-plant')?.value || 'ALL')];
     const plantId = assignedPlants.includes('ALL') ? 'ALL' : (assignedPlants[0] || 'ALL');
     const twoFa = document.getElementById('edit-user-2fa')?.checked ?? true;
-    const assignedStores = this.getSelectedStoreIds ? this.getSelectedStoreIds('edit-user') : ['ALL'];
-    const allStoresList = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('warehouses') || []) : [];
-    const primaryStoreId = assignedStores.includes('ALL') ? (allStoresList[0]?.id || 'WH-PUN-MAIN') : (assignedStores[0] || 'WH-PUN-MAIN');
+    const eligibleStores = this.getStoresForFacilities ? this.getStoresForFacilities(assignedPlants) : [];
+    const eligibleStoreIds = eligibleStores.map(s => s.id);
+    const rawAssignedStores = this.getSelectedStoreIds ? this.getSelectedStoreIds('edit-user') : ['ALL'];
+    let assignedStores = rawAssignedStores.filter(id => id === 'ALL' || eligibleStoreIds.includes(id));
+    if (assignedStores.length === 0 || assignedStores.includes('ALL')) {
+      assignedStores = eligibleStoreIds.length > 0 ? ['ALL', ...eligibleStoreIds] : ['ALL'];
+    }
+    const primaryStoreId = assignedStores.find(id => id !== 'ALL') || eligibleStores[0]?.id || 'WH-002';
 
     if (!assignedPlants || assignedPlants.length === 0) {
       window.State.showToast('Please select at least one assigned branch/facility.', 'error');
@@ -3841,6 +4834,23 @@ window.UserManagementModule = {
     const joiningDate = (document.getElementById('edit-user-joiningdate')?.value || '').trim();
     const rawUsername = (document.getElementById('edit-user-username')?.value || '').trim();
     const username = rawUsername;
+
+    // Parity HR Fields
+    const gender = (document.getElementById('edit-user-gender')?.value || 'Male').trim();
+    const nationalIdMasked = (document.getElementById('edit-user-natid')?.value || '').trim();
+    const drivingLicenceNo = (document.getElementById('edit-user-dl')?.value || '').trim();
+    const licenceExpiry = (document.getElementById('edit-user-dlexp')?.value || '').trim();
+    const employmentType = (document.getElementById('edit-user-employmenttype')?.value || 'Full-Time').trim();
+    const probationEndDate = (document.getElementById('edit-user-probationend')?.value || '').trim();
+    const reportingManagerId = (document.getElementById('edit-user-reportingmanager')?.value || '').trim();
+    const delegateUserId = (document.getElementById('edit-user-delegate')?.value || '').trim();
+    const shiftId = (document.getElementById('edit-user-shift')?.value || 'SHIFT-GEN').trim();
+    const weeklyOffMode = (document.getElementById('edit-user-womode')?.value || 'FIXED').trim();
+    const weeklyOffDay = (document.getElementById('edit-user-woday')?.value || 'Sunday').trim();
+    const kioskPin = (document.getElementById('edit-user-kioskpin')?.value || '1234').trim();
+    const otEligible = document.getElementById('edit-user-ot')?.checked !== false;
+    const testDriveAuth = Boolean(document.getElementById('edit-user-td')?.checked);
+    const photoData = (document.getElementById('edit-user-photo-data')?.value || '').trim();
 
     const cleanEditMobile = mobileNumber.replace(/\D/g, '');
     if (!employeeId || !employeeName || !firstName || !lastName || !userType || !designation || !department || !cleanEditMobile || !email || !status) {
@@ -3914,6 +4924,26 @@ window.UserManagementModule = {
       phone: cleanEditMobile,
       email: email,
       status: status,
+
+      // Parity HR Attributes
+      gender: gender,
+      national_id_masked: nationalIdMasked,
+      driving_licence_no: drivingLicenceNo,
+      licence_expiry: licenceExpiry,
+      employment_type: employmentType,
+      probation_end_date: probationEndDate,
+      reporting_manager_id: reportingManagerId,
+      reporting_manager: reportingManagerId || 'Pravin Patil',
+      delegate_user_id: delegateUserId,
+      shift_id: shiftId,
+      weekly_off_mode: weeklyOffMode,
+      weekly_off_days: [weeklyOffDay],
+      kiosk_pin: kioskPin,
+      ot_eligible: otEligible,
+      test_drive_authorized: testDriveAuth,
+      photo: photoData || null,
+      avatar_url: photoData || null,
+
       primary_role: roleId,
       primary_role_id: roleId,
       plant_id: plantId,
@@ -3937,6 +4967,52 @@ window.UserManagementModule = {
         window.DB.update('users', userId, payload);
       }
 
+      // Two-way synchronization: Immediately update HR Employee Master (hr_employees)
+      const hrEmps = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('hr_employees') || []) : [];
+      const matchEmp = hrEmps.find(e => e.user_id === userId || (employeeId && (e.employee_code === employeeId || e.id === employeeId)));
+      if (matchEmp) {
+        const empUpdates = {
+          employee_code: employeeId,
+          full_name: payload.full_name,
+          first_name: firstName,
+          middle_name: middleName,
+          last_name: lastName,
+          user_type: userType,
+          mobile: cleanEditMobile,
+          phone: cleanEditMobile,
+          email: email,
+          gender: gender,
+          employment_type: employmentType,
+          plant_id: plantId,
+          department: department,
+          designation: designation,
+          specialty: specialty,
+          join_date: joiningDate || matchEmp.join_date,
+          probation_end_date: probationEndDate,
+          status: status === 'ACTIVE' ? 'Active' : (status === 'INACTIVE' ? 'Inactive' : status),
+          reporting_manager_id: reportingManagerId,
+          delegate_user_id: delegateUserId,
+          primary_role: roleId,
+          shift_id: shiftId,
+          weekly_off_mode: weeklyOffMode,
+          weekly_off_days: [weeklyOffDay],
+          kiosk_pin: kioskPin,
+          driving_licence_no: drivingLicenceNo,
+          licence_expiry: licenceExpiry,
+          national_id_masked: nationalIdMasked,
+          ot_eligible: otEligible,
+          test_drive_authorized: testDriveAuth,
+          photo: photoData || null,
+          avatar_url: photoData || null,
+          user_id: userId,
+          updated_at: new Date().toISOString()
+        };
+        window.DB.update('hr_employees', matchEmp.id, empUpdates);
+        if (typeof window.DB._syncHrCollectionRecord === 'function') {
+          window.DB._syncHrCollectionRecord('hr_employees', { ...matchEmp, ...empUpdates }, 'PUT');
+        }
+      }
+
       if (window.App && typeof window.App.filterSidebarByPermissions === 'function') {
         window.App.filterSidebarByPermissions();
       }
@@ -3950,7 +5026,7 @@ window.UserManagementModule = {
       window.DB.logAudit('USER_UPDATED', 'Security', userId, auditDesc);
       window.State.closeModal();
       window.State.showToast(newPwd ? 'User credentials and profile updated successfully in database.' : 'User profile updated successfully in database.', 'success');
-      this.render();
+      this.refreshUi();
     })();
   },
 
@@ -4179,7 +5255,7 @@ window.UserManagementModule = {
       window.DB.logAudit('PASSWORD_RESET', 'Security', userId, `Administrator initiated password reset for user ${user.username}. Force change: ${forceChange}, Unlocked: ${unlockAccount}`);
       window.State.closeModal();
       window.State.showToast(`Password for ${user.username} reset successfully in database.`, 'success');
-      this.render();
+      this.refreshUi();
 
       // Show credentials handover modal
       this.showCredentialsHandoverModal({
@@ -4280,7 +5356,7 @@ window.UserManagementModule = {
                             ${window.AppIcons ? window.AppIcons.svgEdit : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>'}
                           </button>
                         ` : ''}
-                        <button class="btn btn-secondary btn-sm" style="height: 26px; padding: 2px 7px; font-size: 11px;" onclick="window.UserManagementModule.switchTab('USER_ROLE_MAP')" title="View assigned users">
+                        <button class="btn btn-secondary btn-sm" style="height: 26px; padding: 2px 7px; font-size: 11px;" onclick="window.UserManagementModule.switchTab('USERS')" title="View assigned users">
                           👥 Users
                         </button>
                         ${r.id !== 'ROLE-ADMIN' ? `
@@ -4290,7 +5366,19 @@ window.UserManagementModule = {
                             ${window.AppIcons ? window.AppIcons.svgLock(isActive) : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>'}
                           </button>
                         ` : ''}
-                        ${isAssigned ? `
+                        ${isAdmin ? `
+                          <span class="btn-disabled-wrapper" 
+                                style="display: inline-flex; cursor: not-allowed;" 
+                                onclick="window.State.showToast('System Administrator (ROLE-ADMIN) cannot be deleted.', 'warning')" 
+                                title="System Administrator (ROLE-ADMIN) cannot be deleted.">
+                            <button class="btn btn-icon btn-sm btn-disabled-blurred" 
+                                    disabled 
+                                    style="opacity: 0.35; filter: grayscale(100%); cursor: not-allowed; pointer-events: none;" 
+                                    tabindex="-1">
+                              ${window.AppIcons ? window.AppIcons.svgDelete : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>'}
+                            </button>
+                          </span>
+                        ` : (isAssigned ? `
                           <span class="btn-disabled-wrapper" 
                                 style="display: inline-flex; cursor: not-allowed;" 
                                 onclick="window.UserManagementModule.warnRoleAssigned('${r.id}')" 
@@ -4309,7 +5397,7 @@ window.UserManagementModule = {
                                   title="Delete role ${r.name}">
                             ${window.AppIcons ? window.AppIcons.svgDelete : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>'}
                           </button>
-                        `}
+                        `)}
                       </div>
                     </td>
                   </tr>
@@ -4324,30 +5412,8 @@ window.UserManagementModule = {
 
   isRoleAssigned(role) {
     if (!role) return false;
-    const roleId = typeof role === 'string' ? role : role.id;
-    const roleObj = typeof role === 'object' ? role : (window.DB.getById('roles', roleId) || {});
-    const roleCode = roleObj.code;
-
-    const users = window.DB.getAll('users') || [];
-    const hasAssignedUser = users.some(u => {
-      if (!u) return false;
-      if (u.primary_role === roleId || u.primary_role_id === roleId) return true;
-      if (roleCode && (u.primary_role === roleCode || u.primary_role_id === roleCode)) return true;
-      if (Array.isArray(u.secondary_roles)) {
-        if (u.secondary_roles.includes(roleId) || (roleCode && u.secondary_roles.includes(roleCode))) return true;
-      }
-      if (Array.isArray(u.assigned_roles)) {
-        if (u.assigned_roles.includes(roleId) || (roleCode && u.assigned_roles.includes(roleCode))) return true;
-      }
-      if (Array.isArray(u.roles)) {
-        if (u.roles.includes(roleId) || (roleCode && u.roles.includes(roleCode))) return true;
-      }
-      return false;
-    });
-
-    if (hasAssignedUser) return true;
-    if (typeof roleObj.user_count === 'number' && roleObj.user_count > 0) return true;
-    return false;
+    const assignedUsers = this.getAssignedUsersForRole(role);
+    return Array.isArray(assignedUsers) && assignedUsers.length > 0;
   },
 
   getAssignedUsersForRole(role) {
@@ -4698,14 +5764,6 @@ window.UserManagementModule = {
           window.DB.update('approval_authorities', a.id, { role_id: newCode });
         }
       });
-
-      // 4. Approval Delegations cascade
-      const allDelegations = window.DB.getAll('approval_delegations') || [];
-      allDelegations.forEach(d => {
-        if (d.role_id === oldCode) {
-          window.DB.update('approval_delegations', d.id, { role_id: newCode });
-        }
-      });
     }
 
     if (window.DB.syncRoleToBackend) {
@@ -4719,12 +5777,13 @@ window.UserManagementModule = {
   },
 
   deleteRole(roleId) {
-    if (roleId === 'ROLE-ADMIN') {
-      window.State.showToast('This role is assigned to one or more users. Please deactivate the role instead.', 'warning');
-      return;
-    }
     const role = window.DB.getById('roles', roleId);
     if (!role) return;
+
+    if (role.id === 'ROLE-ADMIN' || role.code === 'SYSTEM_ADMIN' || (role.name && role.name.toLowerCase() === 'system administrator')) {
+      window.State.showToast('System Administrator (ROLE-ADMIN) cannot be deleted.', 'warning');
+      return;
+    }
 
     // Check if role is assigned to any user
     if (this.isRoleAssigned(role)) {
@@ -4761,6 +5820,14 @@ window.UserManagementModule = {
     { code: 'FINAL_BILLS', name: 'Final Bills & GST Invoices', category: 'Billing & Job Card', categoryIcon: '🧾', route: '#/final-bills', description: 'Official tax invoice generation, payment settlement and GST compliance' },
     { code: 'VEHICLE_DELIVERY', name: 'Vehicle Delivery & Gate Pass', category: 'Billing & Job Card', categoryIcon: '🧾', route: '#/vehicle-delivery', description: 'Quality inspection sign-off, delivery handover checklist and exit gate pass' },
     { code: 'CHANGE_NEXT_SERVICE_DATE', name: 'Change Next Service Date', category: 'Billing & Job Card', categoryIcon: '📅', route: '#/vehicle-delivery', description: 'Permission to edit vehicle next servicing due date and sync to Bill UI & Print' },
+    { code: 'CUSTOMER_WRITE_OFF', name: 'Customer Outstanding Write-Off', category: 'Billing & Job Card', categoryIcon: '✂️', route: '#/customer-billing', description: 'Bad debt and authorized settlement adjustments, ledger mapping & voucher audit' },
+    { code: 'WRITE_OFF_APPROVE', name: 'Authorize Customer Write-Off', category: 'Billing & Job Card', categoryIcon: '🛡️', route: '#/customer-billing', description: 'Management authorization of customer write-offs and ledger posting' },
+    { code: 'WRITE_OFF_REVERSE', name: 'Customer Write-Off Reversal', category: 'Billing & Job Card', categoryIcon: '↩️', route: '#/customer-billing', description: 'Maker-checker reversal of posted write-off vouchers and balance reinstatement' },
+    { code: 'ADVANCE_COLLECT', name: 'Collect Customer Advance', category: 'Billing & Job Card', categoryIcon: '💳', route: '#/customer-billing', description: 'Record customer advance payments across cash/UPI/card with receipt voucher generation' },
+    { code: 'ADVANCE_ADJUST', name: 'Adjust Customer Advance', category: 'Billing & Job Card', categoryIcon: '⚖️', route: '#/customer-billing', description: 'FIFO adjustment and settlement of customer advances against final bills' },
+    { code: 'ADVANCE_REFUND_REQUEST', name: 'Request Advance Refund', category: 'Billing & Job Card', categoryIcon: '💸', route: '#/customer-billing', description: 'Maker request for unused or excess advance refunds' },
+    { code: 'ADVANCE_REFUND_APPROVE', name: 'Authorize Advance Refund', category: 'Billing & Job Card', categoryIcon: '🛡️', route: '#/customer-billing', description: 'Management checker authorization of advance refunds and payout vouchers' },
+    { code: 'ADVANCE_CANCEL', name: 'Cancel Advance Receipt', category: 'Billing & Job Card', categoryIcon: '🚫', route: '#/customer-billing', description: 'Management authorization to void unused advance receipts' },
 
     // 3. Customer Relationship (CRM)
     { code: 'CUSTOMER_REMINDERS', name: 'Customer Relationship (CRM)', category: 'Customer Relationship (CRM)', categoryIcon: '💬', route: '#/reminder-dashboard', description: 'Automated two-wheeler service reminders, CRM notifications and customer engagement' },
@@ -4780,9 +5847,6 @@ window.UserManagementModule = {
     { code: 'STORE_VEHICLE_COMPAT', name: 'Vehicle Model Compatibility', category: 'Item Master Setup', categoryIcon: '📦', route: '#/vehicle-compatibility', description: 'Two-wheeler model compatibility rules (Activa, Pulsar, Splendor, Jupiter)' },
     { code: 'UOM_MASTER', name: 'UOM Master (Units & Conversion)', category: 'Item Master Setup', categoryIcon: '📦', route: '#/uom-master', description: 'Primary and secondary units of measurement with precision conversions' },
     { code: 'HSN_MASTER', name: 'HSN / SAC Code Master', category: 'Item Master Setup', categoryIcon: '📦', route: '#/hsn-master', description: 'Harmonized system of nomenclature and GST taxation slabs' },
-    { code: 'STORE_TX_PHYSICAL_COUNT', name: 'Physical Stock Count', category: 'Item Master Setup', categoryIcon: '📦', route: '#/stock-counts', description: 'Freeze snapshot, tag counts & physical variance reconciliation' },
-    { code: 'STORE_TX_WARRANTY_RETURN', name: 'Warranty Parts Return', category: 'Item Master Setup', categoryIcon: '📦', route: '#/warranty-scrap', description: 'Receive replaced warranty defective items with OEM claim tracking' },
-    { code: 'STORE_INVENTORY_RULES', name: 'Inventory Rules & Policies', category: 'Item Master Setup', categoryIcon: '📦', route: '#/inventory-rules', description: 'Min/Max levels, reorder thresholds, negative stock prevention & alerts' },
     { code: 'STORE_STOCK_LEDGER', name: 'Multi-Store Stock Ledger', category: 'Item Master Setup', categoryIcon: '📦', route: '#/stock-ledger', description: 'Multi-facility real-time perpetual ledger, FIFO batch tracking & valuation' },
 
     // 4. Store Master Setup
@@ -4793,36 +5857,20 @@ window.UserManagementModule = {
     { code: 'BIN_MASTER', name: 'Bin Master', category: 'Store Master Setup', categoryIcon: '🏬', route: '#/bins', description: 'Granular bin addresses, pick zones and capacity management' },
 
     // 5. Procurement Lifecycle
-    { code: 'PLANNING', name: 'MRP & Purchase Planning', category: 'Procurement', categoryIcon: '🛒', route: '#/purchase-planning', description: 'Demand-driven reorder levels, safety stock triggers & MRP engine' },
-    { code: 'REQUISITIONS', name: 'Purchase Requisitions (PR)', category: 'Procurement', categoryIcon: '🛒', route: '#/requisitions', description: 'Indent requisition generation, budget verification & PR approvals' },
     { code: 'ORDERS', name: 'Purchase Orders (PO)', category: 'Procurement', categoryIcon: '🛒', route: '#/orders', description: 'Vendor contract POs, multi-level authorizations, delivery schedules' },
     { code: 'GRN', name: 'Goods Receipt Notes (GRN)', category: 'Procurement', categoryIcon: '🛒', route: '#/grn', description: 'Gate receipt logging, weighbridge verification & inward docket' },
     { code: 'SUPPLIER_MASTER', name: 'Supplier & Vendor Master', category: 'Procurement', categoryIcon: '🛒', route: '#/suppliers', description: 'Approved supplier and vendor profiles, payment terms, and SRM catalogs' },
+    { code: 'RETURNS', name: 'Return to Vendor (RTV) & Purchase Returns', category: 'Procurement', categoryIcon: '🛒', route: '#/returns', description: 'Vendor return requests, approval limits, physical dispatch challans, Goods-in-Transit clearing & credit note / replacement settlements' },
 
-    // 6. Quality & Storage
-    { code: 'QUALITY', name: 'Quality Inspection (QA/QC)', category: 'Quality & Storage', categoryIcon: '🔬', route: '#/quality', description: 'Inward QA parameter testing, COA verification & rejection sampling' },
-    { code: 'PUTAWAY', name: 'Directed Putaway & Bins', category: 'Quality & Storage', categoryIcon: '🔬', route: '#/putaway', description: 'Automated bin allocation, ABC zone distribution & putaway tasks' },
-    { code: 'WAREHOUSE_MAP', name: 'Warehouse Visualizer (2D)', category: 'Quality & Storage', categoryIcon: '🔬', route: '#/warehouse-map', description: 'Visual 2D rack layout, bin occupancy heatmap & aisle navigation' },
+    // 6. Inventory Management
+    { code: 'INVENTORY', name: 'Stock Balances', category: 'Inventory Management', categoryIcon: '🏬', route: '#/inventory', description: 'Perpetual multi-facility ledger, batch balances, stock valuation & reorder status' },
+    { code: 'ADJUSTMENTS', name: 'Stock Adjustment', category: 'Inventory Management', categoryIcon: '🏬', route: '#/adjustments', description: 'Audited stock quantity adjustments, count variance reconciliation, damage scrap & approved ledger corrections' },
+    { code: 'OPENING_BALANCE', name: 'Opening Balance', category: 'Inventory Management', categoryIcon: '🏬', route: '#/opening-balance', description: 'Initial baseline stock upload, opening balance batches & inventory reconciliation' },
+    { code: 'TRANSFERS', name: 'Stock Transfer', category: 'Inventory Management', categoryIcon: '🏬', route: '#/transfers', description: 'Multi-plant stock dispatch, inter-store transfer orders & transit tracking' },
+    { code: 'RECEIVE_TRANSFERS', name: 'Receive Stock Transfer', category: 'Inventory Management', categoryIcon: '🏬', route: '#/receive-transfers', description: 'Inward receipt of stock transfers, quantity verification, bin putaway & GRN reconciliation' },
 
-    // 7. Inventory & Logistics
-    { code: 'INVENTORY', name: 'Stock Balances', category: 'Inventory & Logistics', categoryIcon: '🏬', route: '#/inventory', description: 'Perpetual multi-facility ledger, batch balances, stock valuation & reorder status' },
-    { code: 'OPENING_BALANCE', name: 'Opening Balance', category: 'Inventory & Logistics', categoryIcon: '🏬', route: '#/opening-balance', description: 'Initial baseline stock upload, opening balance batches & inventory reconciliation' },
-    { code: 'TRANSFERS', name: 'Stock Transfer', category: 'Inventory & Logistics', categoryIcon: '🏬', route: '#/transfers', description: 'Multi-plant stock dispatch, inter-store transfer orders & transit tracking' },
-    { code: 'RECEIVE_TRANSFERS', name: 'Receive Stock Transfer', category: 'Inventory & Logistics', categoryIcon: '🏬', route: '#/receive-transfers', description: 'Inward receipt of stock transfers, quantity verification, bin putaway & GRN reconciliation' },
-
-    // 8. Manufacturing
-    { code: 'PRODUCTION', name: 'Production Work Orders', category: 'Manufacturing', categoryIcon: '⚙️', route: '#/production', description: 'Shop-floor WIP tracking, material consumption & batch completion' },
-    { code: 'BOM', name: 'Bills of Materials (BOM)', category: 'Manufacturing', categoryIcon: '⚙️', route: '#/production', description: 'Multi-level engineering BOM recipes, scrap factors & revision control' },
-
-    // 9. Outbound Logistics
-    { code: 'DISPATCH', name: 'Dispatch & Gate Passes', category: 'Outbound Logistics', categoryIcon: '📤', route: '#/dispatch', description: 'Pick-pack-ship lifecycle, e-Way bill issuance & gate pass clearance' },
-    { code: 'RETURNS', name: 'Reverse Logistics & RMA', category: 'Outbound Logistics', categoryIcon: '📤', route: '#/returns', description: 'Customer return authorisations, RMA testing & credit reconciliation' },
-
-    // 10. Control & Governance
-    { code: 'ADJUSTMENTS', name: 'Cycle Counts & Adjustments', category: 'Control & Audits', categoryIcon: '🛡️', route: '#/adjustments', description: 'Periodic physical cycle counts, write-offs & variance approvals' },
-    { code: 'REPORTS', name: 'Executive MIS Reports', category: 'Control & Audits', categoryIcon: '🛡️', route: '#/reports', description: 'Procurement trends, inventory aging, turnover ratios & valuation' },
-    { code: 'MASTERS', name: 'Master Data Configuration', category: 'Control & Audits', categoryIcon: '🛡️', route: '#/masters', description: 'Item masters, supplier catalogs, plant/warehouse master hierarchies' },
-    { code: 'AUDIT', name: 'System Audit Trail Log', category: 'Control & Audits', categoryIcon: '🛡️', route: '#/audit', description: 'Immutable transaction ledger, security timestamps & actor logs' },
+    // 10. MIS Reports
+    { code: 'REPORTS', name: 'Executive MIS Reports', category: 'MIS Reports', categoryIcon: '📊', route: '#/reports', description: 'Procurement trends, inventory aging, turnover ratios & valuation' },
 
     // 11. Organization & Facility Setup
     { code: 'COMMON_MASTER', name: 'Common Master', category: 'Organization & Facility Setup', categoryIcon: '🏢', route: '#/common-master', description: 'Country, State, District, City, Pin Code & lookup dictionaries' },
@@ -4844,17 +5892,30 @@ window.UserManagementModule = {
     { code: 'ROLE_MASTER', name: 'Role Master', category: 'Security Suite', categoryIcon: '👥', route: '#/roles', description: 'Standardized enterprise roles, authority scope & assignment counts' },
     { code: 'PERMISSIONS', name: 'Permission Master', category: 'Security Suite', categoryIcon: '👥', route: '#/permissions', description: 'Sub-module rights assignment matrix, granular capability controls' },
     { code: 'ROLE_PERM_MAP', name: 'Role-Permission Matrix', category: 'Security Suite', categoryIcon: '👥', route: '#/role-permissions', description: 'Cross-functional role rights matrix with 15 granular actions' },
-    { code: 'USER_ROLE_MAP', name: 'User-Role Mapping', category: 'Security Suite', categoryIcon: '👥', route: '#/user-roles', description: 'Primary role assignment, secondary delegations & role transitions' },
-    { code: 'SOD_RULES', name: 'Segregation of Duties (SoD)', category: 'Security Suite', categoryIcon: '👥', route: '#/sod-rules', description: 'Toxic role combination conflict checks & compliance rules' },
     { code: 'APPROVAL_LIMITS', name: 'Approval Limits & Authority', category: 'Security Suite', categoryIcon: '👥', route: '#/approval-authorities', description: 'Financial threshold ceilings for PR/PO/Adjustment authorization' },
-    { code: 'DELEGATIONS', name: 'Delegations & Temp Access', category: 'Security Suite', categoryIcon: '👥', route: '#/delegations', description: 'Out-of-office delegation windows & temporary privilege handovers' },
-    { code: 'ACCESS_REQUESTS', name: 'Access Request Workflow', category: 'Security Suite', categoryIcon: '👥', route: '#/access-requests', description: 'Self-service role & facility elevation requests with dual-approval' },
     { code: 'PASSWORD_POLICY', name: 'Password Policy Config', category: 'Security Suite', categoryIcon: '👥', route: '#/password-policy', description: 'Complexity rules, expiration cycles, 2FA MFA mandates' },
     { code: 'LOGIN_SECURITY', name: 'Login Security & Lockouts', category: 'Security Suite', categoryIcon: '👥', route: '#/login-security', description: 'Brute-force lockout thresholds, session timeouts & IP allowlisting' },
     { code: 'SESSIONS', name: 'Live User Sessions', category: 'Security Suite', categoryIcon: '👥', route: '#/sessions', description: 'Concurrent active web sessions & emergency remote revocation' },
     { code: 'LOGIN_HISTORY', name: 'Authentication History', category: 'Security Suite', categoryIcon: '👥', route: '#/login-history', description: 'Full historical audit of successful & failed login attempts' },
     { code: 'ACCESS_REPORTS', name: 'Periodic Access Reviews', category: 'Security Suite', categoryIcon: '👥', route: '#/access-reports', description: 'Quarterly compliance access certifications & privileged user logs' },
-    { code: 'USER_ACTIVITY', name: 'Security Audit Trail', category: 'Security Suite', categoryIcon: '👥', route: '#/user-activity', description: 'Tamper-evident record of all RBAC modifications & admin actions' }
+    { code: 'USER_ACTIVITY', name: 'Security Audit Trail', category: 'Security Suite', categoryIcon: '👥', route: '#/user-activity', description: 'Tamper-evident record of all RBAC modifications & admin actions' },
+
+    // 14. Human Resources (HR) Suite (BRD v1.0)
+    { code: 'HR_DASHBOARD', name: 'HR Dashboard', category: 'Human Resources (HR)', categoryIcon: '📊', route: '#/hr-dashboard', description: 'Live employee presence, approvals inbox, anomaly alerts & licence expiries' },
+    { code: 'HR_EMPLOYEES', name: 'Employee Master', category: 'Human Resources (HR)', categoryIcon: '👤', route: '#/hr-employees', description: 'Employee profiles, Kiosk PINs, reporting lines, licences & User links' },
+    { code: 'HR_ATTENDANCE_PUNCH', name: 'Attendance Punch & Kiosk', category: 'Human Resources (HR)', categoryIcon: '⏱️', route: '#/hr-attendance', description: 'Server-timestamped Web Punch, shared Branch Kiosk & break logging' },
+    { code: 'HR_BIOMETRICS', name: 'Face & Geofence Attendance', category: 'Human Resources (HR)', categoryIcon: '🪪', route: '#/hr-biometrics', description: 'Facial recognition model enrollment, geofence polygon boundaries & audit' },
+    { code: 'HR_DAILY_REGISTER', name: 'Daily Attendance Register', category: 'Human Resources (HR)', categoryIcon: '📋', route: '#/hr-register', description: 'Shift-aware working hours, late/early flags & leave conflict resolution' },
+    { code: 'HR_SHIFTS_ROSTERS', name: 'Shifts & Weekly-Off Rosters', category: 'Human Resources (HR)', categoryIcon: '🔄', route: '#/hr-shifts', description: 'Effective-dated versioned shift timings & rotating off-day rosters' },
+    { code: 'HR_CORRECTIONS', name: 'Corrections, Manual & On-Duty', category: 'Human Resources (HR)', categoryIcon: '✏️', route: '#/hr-corrections', description: 'Audited correction requests, authorized manual attendance & on-duty travel' },
+    { code: 'HR_LEAVE', name: 'Leave Management & Comp-Off', category: 'Human Resources (HR)', categoryIcon: '🏖️', route: '#/hr-leave', description: 'Leave applications, balance reservation, cancellations, policies & comp-off' },
+    { code: 'HR_OVERTIME', name: 'Overtime Management', category: 'Human Resources (HR)', categoryIcon: '⚡', route: '#/hr-overtime', description: 'Pre-approved & post-punch overtime authorization with daily/monthly caps' },
+    { code: 'HR_MONTH_CLOSE', name: 'Monthly Lock & Payroll Export', category: 'Human Resources (HR)', categoryIcon: '🔒', route: '#/hr-monthly-close', description: 'Pay period validations, lock/reopen governance & versioned CSV export' },
+    { code: 'HR_SEPARATION', name: 'Separation & Exit Clearance', category: 'Human Resources (HR)', categoryIcon: '🚪', route: '#/hr-separation', description: '3-dept exit clearance checklist & automatic login revocation' },
+    { code: 'HR_REPORTS', name: 'HR & Statutory Reports', category: 'Human Resources (HR)', categoryIcon: '📈', route: '#/hr-reports', description: 'Anomaly control reports, overtime caps & statutory registers' },
+    { code: 'HR_POLICY_CONFIG', name: 'HR Policies & Privacy', category: 'Human Resources (HR)', categoryIcon: '⚙️', route: '#/hr-policies', description: 'Auto-close, break deduction, geofence, payroll cycle & SoD policies' },
+    { code: 'HR_DOCUMENT_VIEW', name: 'HR Sensitive Documents Access', category: 'Human Resources (HR)', categoryIcon: '🗂️', route: '#/hr-employees', description: 'Audited permission to view identity & medical documents within branch' },
+    { code: 'HR_SELF_APPROVE', name: 'HR Self-Approval Override (Off Default)', category: 'Human Resources (HR)', categoryIcon: '⚠️', route: '#/hr-corrections', description: 'Explicit flag controlling self-approval of HR requests (disabled by default)' }
   ],
 
   coreRights: [
@@ -4885,11 +5946,6 @@ window.UserManagementModule = {
     let entry = list.find(rp => rp.role_id === roleId && rp.perm_code === subModuleCode);
     if (!entry) {
       const aliasMap = {
-        'PLANNING': 'REQUISITIONS',
-        'WAREHOUSE_MAP': 'PUTAWAY',
-        'BOM': 'PRODUCTION',
-        'QA_INSPECTION': 'QUALITY',
-        'QUARANTINE': 'QUALITY',
         'AUDIT': 'REPORTS',
         'SEC_DASHBOARD': 'USER_MANAGEMENT',
         'USER_MASTER': 'USER_MANAGEMENT',
@@ -4897,11 +5953,7 @@ window.UserManagementModule = {
         'ROLE_MASTER': 'USER_MANAGEMENT',
         'PERMISSIONS': 'USER_MANAGEMENT',
         'ROLE_PERM_MAP': 'USER_MANAGEMENT',
-        'USER_ROLE_MAP': 'USER_MANAGEMENT',
-        'SOD_RULES': 'USER_MANAGEMENT',
         'APPROVAL_LIMITS': 'USER_MANAGEMENT',
-        'DELEGATIONS': 'USER_MANAGEMENT',
-        'ACCESS_REQUESTS': 'USER_MANAGEMENT',
         'PASSWORD_POLICY': 'USER_MANAGEMENT',
         'LOGIN_SECURITY': 'USER_MANAGEMENT',
         'SESSIONS': 'USER_MANAGEMENT',
@@ -4912,7 +5964,6 @@ window.UserManagementModule = {
         // Store & Inventory aliases
         'STORE_MASTER': 'MASTERS',
         'STORE_VEHICLE_COMPAT': 'MASTERS',
-        'STORE_TX_PR': 'REQUISITIONS',
         'STORE_TX_PO': 'ORDERS',
         'STORE_TX_GRN': 'GRN',
         'STORE_TX_PURCHASE_RETURN': 'RETURNS',
@@ -4921,19 +5972,12 @@ window.UserManagementModule = {
         'STORE_TX_JOB_CARD_ISSUE': 'INVENTORY',
         'STORE_TX_JOB_CARD_RETURN': 'RETURNS',
         'STORE_TX_STOCK_ADJUSTMENT': 'ADJUSTMENTS',
-        'STORE_TX_PHYSICAL_COUNT': 'ADJUSTMENTS',
         'STORE_TX_STOCK_RESERVATION': 'INVENTORY',
-        'STORE_TX_WALK_IN_SALE': 'DISPATCH',
-        'STORE_TX_COUNTER_SALE': 'DISPATCH',
+        'STORE_TX_WALK_IN_SALE': 'CUSTOMER_BILLING',
+        'STORE_TX_COUNTER_SALE': 'CUSTOMER_BILLING',
         'STORE_TX_SALES_RETURN': 'RETURNS',
-        'STORE_TX_WARRANTY_RETURN': 'RETURNS',
-        'STORE_TX_SCRAP_DISPOSAL': 'ADJUSTMENTS',
         'STORE_TX_INTER_BRANCH': 'TRANSFERS',
-        'STORE_TX_BIN_TRANSFER': 'PUTAWAY',
         'STORE_TX_OPENING_STOCK': 'INVENTORY',
-        'STORE_TX_QUARANTINE': 'QUALITY',
-        'STORE_TX_QUALITY_INSP': 'QUALITY',
-        'STORE_INVENTORY_RULES': 'MASTERS',
         'STORE_STOCK_LEDGER': 'INVENTORY',
         'OPENING_BALANCE': 'INVENTORY',
         'RECEIVE_TRANSFERS': 'TRANSFERS',
@@ -4948,6 +5992,14 @@ window.UserManagementModule = {
         'FINAL_BILLS': 'INVENTORY',
         'VEHICLE_DELIVERY': 'INVENTORY',
         'CHANGE_NEXT_SERVICE_DATE': 'VEHICLE_DELIVERY',
+        'CUSTOMER_WRITE_OFF': 'INVENTORY',
+        'WRITE_OFF_APPROVE': 'INVENTORY',
+        'WRITE_OFF_REVERSE': 'INVENTORY',
+        'ADVANCE_COLLECT': 'INVENTORY',
+        'ADVANCE_ADJUST': 'INVENTORY',
+        'ADVANCE_REFUND_REQUEST': 'INVENTORY',
+        'ADVANCE_REFUND_APPROVE': 'INVENTORY',
+        'ADVANCE_CANCEL': 'INVENTORY',
         // Item Master Setup aliases
         'ITEM_DASHBOARD': 'MASTERS',
         'ITEM_MASTER': 'MASTERS',
@@ -5043,13 +6095,13 @@ window.UserManagementModule = {
       'Item Master Setup',
       'Store Master Setup',
       'Procurement',
-      'Quality & Storage',
-      'Inventory & Logistics',
+      'Inventory Management',
       'Manufacturing',
       'Outbound Logistics',
       'Control & Audits',
       'Organization & Facility Setup',
-      'Security Suite'
+      'Security Suite',
+      'Human Resources (HR)'
     ];
     const catSet = new Set(defaultCategories);
     (this.subModulesCatalog || []).forEach(sm => { if (sm.category) catSet.add(sm.category); });
@@ -5225,13 +6277,13 @@ window.UserManagementModule = {
       'Item Master Setup',
       'Store Master Setup',
       'Procurement',
-      'Quality & Storage',
-      'Inventory & Logistics',
+      'Inventory Management',
       'Manufacturing',
       'Outbound Logistics',
       'Control & Audits',
       'Organization & Facility Setup',
-      'Security Suite'
+      'Security Suite',
+      'Human Resources (HR)'
     ];
     const catSet = new Set(defaultCategories);
     (this.subModulesCatalog || []).forEach(sm => { if (sm.category) catSet.add(sm.category); });
@@ -5252,13 +6304,30 @@ window.UserManagementModule = {
     return `
       <div class="content-card">
         <!-- Main Header & Role Selector Ribbon -->
-        <div class="card-header" style="flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle);">
-          <div class="card-title" style="display: flex; align-items: center; gap: 10px;">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary-400)" stroke-width="2">
-              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
-            </svg>
-            <div>
-              <span style="font-size: 15px; font-weight: 700; color: var(--text-primary);">${contextTab === 'PERMISSIONS' ? 'Permission Master' : 'Permissions Matrix'}</span>
+        <div class="card-header" style="flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+            <div class="card-title" style="display: flex; align-items: center; gap: 10px;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary-400)" stroke-width="2">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+              </svg>
+              <div>
+                <span style="font-size: 15px; font-weight: 700; color: var(--text-primary); white-space: nowrap;">${contextTab === 'PERMISSIONS' ? 'Permission Master' : 'Permissions Matrix'}</span>
+              </div>
+            </div>
+
+            <!-- Search Input -->
+            <div style="position: relative; width: 250px;">
+              <input 
+                type="text" 
+                class="form-control form-control-sm" 
+                placeholder="Search sub-modules by name..."
+                value="${this.permSearchTerm || ''}"
+                oninput="window.UserManagementModule.searchSubModules(this.value)"
+                id="submodule-perm-search-input"
+                style="padding-left: 32px !important; padding-right: ${this.permSearchTerm ? '26px' : '10px'} !important; border-radius: var(--radius-pill); height: 32px;"
+              />
+              <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; opacity: 0.6; pointer-events: none;">🔍</span>
+              ${this.permSearchTerm ? `<button type="button" onclick="var inp=document.getElementById('submodule-perm-search-input'); if(inp){ inp.value=''; window.UserManagementModule.searchSubModules(''); inp.focus(); }" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 13px;">✕</button>` : ''}
             </div>
           </div>
 
@@ -5273,7 +6342,7 @@ window.UserManagementModule = {
               </button>
             ` : ''}
 
-            <label style="font-size: 12.5px; font-weight: 700; color: var(--text-secondary);">Target Role:</label>
+            <label style="font-size: 12.5px; font-weight: 700; color: var(--text-secondary); white-space: nowrap;">Target Role:</label>
             <select 
               class="form-control form-control-sm" 
               style="width: 250px; font-weight: 600; background: var(--bg-surface); border-color: var(--primary-500); cursor: pointer;"
@@ -5313,40 +6382,23 @@ window.UserManagementModule = {
           </div>
         </div>
 
-        <!-- Search Bar & Category Filter Pills (Zero Numbers) -->
-        <div style="padding: 10px 16px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
-            <div style="position: relative; min-width: 240px; max-width: 320px;">
-              <input 
-                type="text" 
-                class="form-control form-control-sm" 
-                placeholder="Search sub-modules by name or code..."
-                value="${this.permSearchTerm || ''}"
-                oninput="window.UserManagementModule.searchSubModules(this.value)"
-                id="submodule-perm-search-input"
-                style="padding-left: 32px !important; padding-right: ${this.permSearchTerm ? '26px' : '10px'} !important; border-radius: var(--radius-pill);"
-              />
-              <span style="position: absolute; left: 9px; top: 7px; font-size: 12px; opacity: 0.6;">🔍</span>
-              ${this.permSearchTerm ? `<button type="button" onclick="var inp=document.getElementById('submodule-perm-search-input'); if(inp){ inp.value=''; window.UserManagementModule.searchSubModules(''); inp.focus(); }" style="position: absolute; right: 8px; top: 6px; background: none; border: none; color: var(--text-muted); cursor: pointer;">✕</button>` : ''}
-            </div>
-
-            <!-- Category Pills (Zero Numbers) -->
-            <div class="perm-cat-pills" style="margin-left: 6px; display: flex; flex-wrap: wrap; gap: 4px;">
+        <!-- Category Filter Pills -->
+        <div style="padding: 10px 16px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
+          <div class="perm-cat-pills" style="display: flex; flex-wrap: wrap; gap: 4px;">
+            <button 
+              class="perm-cat-pill ${this.permCategoryFilter === 'ALL' ? 'active' : ''}" 
+              onclick="window.UserManagementModule.filterSubModulesByCategory('ALL')"
+            >
+              All
+            </button>
+            ${categories.map(cat => `
               <button 
-                class="perm-cat-pill ${this.permCategoryFilter === 'ALL' ? 'active' : ''}" 
-                onclick="window.UserManagementModule.filterSubModulesByCategory('ALL')"
+                class="perm-cat-pill ${this.permCategoryFilter === cat ? 'active' : ''}" 
+                onclick="window.UserManagementModule.filterSubModulesByCategory('${cat}')"
               >
-                All
+                ${cat}
               </button>
-              ${categories.map(cat => `
-                <button 
-                  class="perm-cat-pill ${this.permCategoryFilter === cat ? 'active' : ''}" 
-                  onclick="window.UserManagementModule.filterSubModulesByCategory('${cat}')"
-                >
-                  ${cat}
-                </button>
-              `).join('')}
-            </div>
+            `).join('')}
           </div>
         </div>
 
@@ -5743,420 +6795,6 @@ window.UserManagementModule = {
 
 
   /* ========================================================================
-     6. USER-ROLE MAPPING (SUB-MODULE 6)
-     ======================================================================== */
-  renderUserRoleMapping() {
-    const users = window.DB.getAll('users') || [];
-    const roles = window.DB.getAll('roles') || [];
-
-    return `
-      <div class="content-card">
-        <div class="card-header">
-          <div class="card-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary-400)" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span>User-Role Assignment Mapping</span>
-          </div>
-        </div>
-
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>User Account</th>
-                <th>Username</th>
-                <th>Primary Role (Governing Policy)</th>
-                <th>Additional Delegated Roles</th>
-                <th class="text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${users.map(u => {
-                const primaryRole = roles.find(r => r.id === u.primary_role) || { name: u.primary_role };
-                const secondaryRoles = (u.secondary_roles || []).map(rId => roles.find(r => r.id === rId)).filter(Boolean);
-
-                return `
-                  <tr>
-                    <td>
-                      <div style="font-weight: 600; color: var(--text-primary); font-size: 13px;">${u.full_name || u.username}</div>
-                      <div style="font-size: 11px; color: var(--text-muted);">${u.email}</div>
-                    </td>
-                    <td>
-                      <span style="font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--primary-300);">${u.username}</span>
-                    </td>
-                    <td>
-                      <span class="badge badge-primary" style="font-weight: 700;">
-                        👑 ${primaryRole.name}
-                      </span>
-                    </td>
-                    <td>
-                      ${secondaryRoles.length > 0 ? secondaryRoles.map(sr => `
-                        <span class="badge badge-subtle" style="margin-right: 4px;">${sr.name}</span>
-                      `).join('') : '<span style="font-size: 12px; color: var(--text-muted);">None (Primary only)</span>'}
-                    </td>
-                    <td class="text-right">
-                      <button class="btn btn-secondary btn-xs" onclick="window.UserManagementModule.showAssignRolesModal('${u.id}')">
-                        ⚡ Modify Roles
-                      </button>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  },
-
-  showAssignRolesModal(userId) {
-    const user = window.DB.getById('users', userId);
-    if (!user) return;
-    const roles = window.DB.getAll('roles') || [];
-
-    const contentHtml = `
-      <div>
-        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
-          Assign roles for <strong>${user.full_name || user.username}</strong> (${user.username}).
-        </p>
-
-        <div class="form-group">
-          <label class="form-label">Primary Role</label>
-          <select id="user-primary-role-select" class="form-control">
-            ${roles.map(r => `
-              <option value="${r.id}" ${r.id === user.primary_role ? 'selected' : ''}>${r.name}</option>
-            `).join('')}
-          </select>
-        </div>
-
-        <div class="form-group" style="margin-top: 16px;">
-          <label class="form-label">Secondary / Delegated Roles</label>
-          <div style="display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; padding: 8px; background: rgba(255, 255, 255, 0.02); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-            ${roles.map(r => `
-              <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;">
-                <input type="checkbox" class="secondary-role-chk" value="${r.id}" ${(user.secondary_roles || []).includes(r.id) ? 'checked' : ''} />
-                <span>${r.name} (${r.code})</span>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-    `;
-
-    window.State.showModal({
-      title: `👑 Modify Roles: ${user.username}`,
-      contentHtml: contentHtml,
-      footerHtml: `
-        <button class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="window.UserManagementModule.submitAssignRoles('${user.id}')">Save Role Assignment</button>
-      `,
-      maxWidth: '500px'
-    });
-  },
-
-  submitAssignRoles(userId) {
-    const primaryRole = document.getElementById('user-primary-role-select').value;
-    const chks = document.querySelectorAll('.secondary-role-chk:checked');
-    const secondaryRoles = Array.from(chks).map(c => c.value).filter(r => r !== primaryRole);
-
-    // Segregation of Duties Conflict Validation (BRD §13, §33, §43)
-    if (window.State.validateSoDConflict) {
-      const allRoles = [primaryRole, ...secondaryRoles];
-      const conflict = window.State.validateSoDConflict(allRoles);
-      if (conflict) {
-        if (!confirm(`⚠️ Segregation of Duties (SoD) Conflict Detected:\n\nRule: ${conflict.rule.rule_code} - ${conflict.rule.description}\nSeverity: ${conflict.rule.severity}\n\nAssigning both roles violates organizational governance policies.\n\nDo you still wish to proceed with this assignment?`)) {
-          return;
-        }
-      }
-    }
-
-    window.DB.update('users', userId, {
-      primary_role: primaryRole,
-      secondary_roles: secondaryRoles
-    });
-
-    window.DB.logAudit('USER_ROLE_ASSIGNED', 'Security', userId, `Updated roles for user ${userId}: Primary ${primaryRole}, Secondary: ${secondaryRoles.join(', ')}`);
-    window.State.closeModal();
-    window.State.showToast('Role assignments updated successfully.', 'success');
-    this.render();
-  },
-
-  /* ========================================================================
-     9. SEGREGATION OF DUTIES (SOD) RULES (BRD §13, §33)
-     ======================================================================== */
-  renderSoDRules() {
-    const sodRules = window.DB.getAll('sod_rules') || [];
-
-    return `
-      <div class="content-card">
-        <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
-          <div class="card-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary-400)" stroke-width="2"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"/><path d="M18 8h4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4"/><circle cx="8" cy="12" r="2"/></svg>
-            <span>Segregation of Duties (SoD) Governance Rules</span>
-            <span class="badge badge-primary" style="margin-left: 8px;">${sodRules.length} Enterprise Rules</span>
-          </div>
-
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button class="btn btn-secondary btn-sm" onclick="window.UserManagementModule.scanForSoDViolations()">
-              🔍 Run Enterprise SoD Scan
-            </button>
-            <button class="btn btn-primary btn-sm" onclick="window.UserManagementModule.showCreateSoDRuleModal()">
-              <span>+ Add SoD Conflict Rule</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="alert alert-info" style="margin-bottom: 20px; font-size: 13px;">
-          <strong>Segregation of Duties (SoD) Policy (BRD §13):</strong> Prevents malicious or erroneous transactions by ensuring 
-          the same user cannot perform conflicting operational activities (e.g. Creator cannot Approve own Purchase Order or Stock Adjustment).
-        </div>
-
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Rule Code</th>
-                <th>Conflict Description</th>
-                <th>Conflicting Function A</th>
-                <th>Conflicting Function B</th>
-                <th>Severity</th>
-                <th>Enforcement Status</th>
-                <th class="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${sodRules.map((rule, idx) => {
-                let sevBadge = 'badge-info';
-                if (rule.severity === 'CRITICAL') sevBadge = 'badge-danger';
-                else if (rule.severity === 'HIGH') sevBadge = 'badge-warning';
-
-                return `
-                  <tr>
-                    <td>
-                      <span style="font-family: var(--font-mono); font-weight: 700; color: var(--primary-300);">${rule.rule_code || rule.code || `SOD-00${idx+1}`}</span>
-                    </td>
-                    <td>
-                      <strong style="color: var(--text-primary); font-size: 13px;">${rule.description || rule.rule_name}</strong>
-                      <div style="font-size: 11px; color: var(--text-muted);">${rule.mitigation || 'Zero tolerance policy enforced.'}</div>
-                    </td>
-                    <td>
-                      <span class="badge badge-subtle" style="font-family: var(--font-mono); font-size: 11px;">
-                        ${rule.conflicting_function_a || rule.function_a || 'PO_CREATE'}
-                      </span>
-                    </td>
-                    <td>
-                      <span class="badge badge-subtle" style="font-family: var(--font-mono); font-size: 11px;">
-                        ${rule.conflicting_function_b || rule.function_b || 'PO_APPROVE'}
-                      </span>
-                    </td>
-                    <td>
-                      <span class="badge ${sevBadge}" style="font-weight: 700;">${rule.severity}</span>
-                    </td>
-                    <td>
-                      <label class="switch" style="transform: scale(0.8); margin: 0;">
-                        <input type="checkbox" ${rule.status === 'ACTIVE' ? 'checked' : ''} onchange="window.UserManagementModule.toggleSoDRule('${rule.id || rule.rule_code}', this.checked)" />
-                        <span class="slider round"></span>
-                      </label>
-                      <span style="font-size: 11.5px; margin-left: 6px; color: ${rule.status === 'ACTIVE' ? 'var(--color-success)' : 'var(--text-muted)'}; font-weight: 600;">
-                        ${rule.status === 'ACTIVE' ? 'ACTIVE' : 'DISABLED'}
-                      </span>
-                    </td>
-                    <td class="text-right">
-                      <button class="btn btn-danger btn-xs" onclick="window.UserManagementModule.deleteSoDRule('${rule.id || rule.rule_code}')">
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  },
-
-  scanForSoDViolations() {
-    const users = window.DB.getAll('users') || [];
-    const roles = window.DB.getAll('roles') || [];
-    const sodRules = (window.DB.getAll('sod_rules') || []).filter(r => r.status === 'ACTIVE');
-
-    const violations = [];
-
-    users.forEach(user => {
-      const userRoleIds = [user.primary_role, ...(user.secondary_roles || [])].filter(Boolean);
-      const userRoles = userRoleIds.map(rid => roles.find(r => r.id === rid)).filter(Boolean);
-
-      sodRules.forEach(rule => {
-        const hasA = userRoles.some(r => r.code === rule.conflicting_role_a || (r.permissions && r.permissions.includes(rule.conflicting_function_a)));
-        const hasB = userRoles.some(r => r.code === rule.conflicting_role_b || (r.permissions && r.permissions.includes(rule.conflicting_function_b)));
-
-        if ((rule.conflicting_role_a && rule.conflicting_role_b && 
-             userRoleIds.includes(rule.conflicting_role_a) && userRoleIds.includes(rule.conflicting_role_b)) ||
-            (hasA && hasB)) {
-          violations.push({
-            user: user,
-            rule: rule,
-            conflict: `${rule.conflicting_function_a || rule.conflicting_role_a} &bull; ${rule.conflicting_function_b || rule.conflicting_role_b}`,
-            severity: rule.severity
-          });
-        }
-      });
-    });
-
-    if (violations.length === 0) {
-      window.State.showModal({
-        title: '⚖️ Enterprise SoD Violation Scan Results',
-        contentHtml: `
-          <div style="text-align: center; padding: 24px;">
-            <div style="font-size: 48px; margin-bottom: 12px;">✅</div>
-            <h3 style="color: var(--color-success); margin-bottom: 8px;">Enterprise Governance Clean</h3>
-            <p style="color: var(--text-secondary); font-size: 13.5px; max-width: 440px; margin: 0 auto;">
-              Scanned <strong>${users.length}</strong> user accounts across <strong>${sodRules.length}</strong> active Segregation of Duties policy rules. 
-              <strong>0 conflicting role or permission assignments detected.</strong>
-            </p>
-          </div>
-        `,
-        footerHtml: '<button class="btn btn-primary" onclick="window.State.closeModal()">Dismiss</button>',
-        maxWidth: '500px'
-      });
-    } else {
-      window.State.showModal({
-        title: '⚠️ Enterprise SoD Conflicts Detected',
-        contentHtml: `
-          <div style="padding: 10px;">
-            <p style="color: var(--color-danger); font-weight: 600; margin-bottom: 12px;">
-              Found ${violations.length} segregation of duties violation(s) requiring immediate resolution:
-            </p>
-            <table class="data-table" style="font-size: 12px;">
-              <thead>
-                <tr>
-                  <th>User</th>
-                  <th>Conflicting Functions</th>
-                  <th>Severity</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${violations.map(v => `
-                  <tr>
-                    <td><strong>${v.user.full_name || v.user.username}</strong> (${v.user.username})</td>
-                    <td>${v.conflict}</td>
-                    <td><span class="badge badge-danger">${v.severity}</span></td>
-                    <td>
-                      <button class="btn btn-secondary btn-xs" onclick="window.State.closeModal(); window.UserManagementModule.showAssignRolesModal('${v.user.id}');">Resolve</button>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        `,
-        footerHtml: '<button class="btn btn-secondary" onclick="window.State.closeModal()">Close</button>',
-        maxWidth: '650px'
-      });
-    }
-  },
-
-  toggleSoDRule(ruleId, isChecked) {
-    const rules = window.DB.data.sod_rules || [];
-    const rule = rules.find(r => r.id === ruleId || r.rule_code === ruleId);
-    if (rule) {
-      rule.status = isChecked ? 'ACTIVE' : 'INACTIVE';
-      window.DB.saveData();
-      window.State.showToast(`SoD Rule ${rule.rule_code || ruleId} ${isChecked ? 'activated' : 'disabled'}.`, 'info');
-    }
-  },
-
-  deleteSoDRule(ruleId) {
-    if (!confirm('Are you sure you want to delete this SoD Rule?')) return;
-    window.DB.data.sod_rules = (window.DB.data.sod_rules || []).filter(r => r.id !== ruleId && r.rule_code !== ruleId);
-    window.DB.saveData();
-    window.DB.logAudit('SOD_RULE_DELETED', 'Security', ruleId, `Deleted SoD rule ${ruleId}`);
-    window.State.showToast('SoD Rule deleted.', 'warning');
-    this.render();
-  },
-
-  showCreateSoDRuleModal() {
-    const contentHtml = `
-      <form id="create-sod-form" onsubmit="event.preventDefault(); window.UserManagementModule.submitCreateSoDRule();">
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-          <div class="form-group">
-            <label class="form-label">Rule Code <span style="color:var(--color-danger)">*</span></label>
-            <input type="text" id="sod-code" class="form-control" placeholder="e.g. SOD-006" value="SOD-${String((window.DB.getAll('sod_rules')||[]).length+1).padStart(3,'0')}" required />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Severity Level <span style="color:var(--color-danger)">*</span></label>
-            <select id="sod-sev" class="form-control" required>
-              <option value="CRITICAL">CRITICAL (Zero Tolerance / Immediate Block)</option>
-              <option value="HIGH" selected>HIGH (Requires Executive Waiver)</option>
-              <option value="MEDIUM">MEDIUM (Requires Dual Sign-off)</option>
-            </select>
-          </div>
-          <div class="form-group" style="grid-column: span 2;">
-            <label class="form-label">Rule Description <span style="color:var(--color-danger)">*</span></label>
-            <input type="text" id="sod-desc" class="form-control" placeholder="e.g. Dispatch Officer cannot create Sales Return" required />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Conflicting Activity A <span style="color:var(--color-danger)">*</span></label>
-            <input type="text" id="sod-func-a" class="form-control" placeholder="e.g. DISPATCH_CREATE" required />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Conflicting Activity B <span style="color:var(--color-danger)">*</span></label>
-            <input type="text" id="sod-func-b" class="form-control" placeholder="e.g. SALES_RETURN_APPROVE" required />
-          </div>
-          <div class="form-group" style="grid-column: span 2;">
-            <label class="form-label">Mitigation / Compliance Requirement</label>
-            <input type="text" id="sod-mitigation" class="form-control" placeholder="Activities must be assigned to different organizational reporting lines." />
-          </div>
-        </div>
-      </form>
-    `;
-
-    window.State.showModal({
-      title: '⚖️ Add Segregation of Duties (SoD) Rule',
-      contentHtml: contentHtml,
-      footerHtml: `
-        <button class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="window.UserManagementModule.submitCreateSoDRule()">Save SoD Rule</button>
-      `,
-      maxWidth: '600px'
-    });
-  },
-
-  submitCreateSoDRule() {
-    const code = document.getElementById('sod-code').value.trim();
-    const desc = document.getElementById('sod-desc').value.trim();
-    const sev = document.getElementById('sod-sev').value;
-    const funcA = document.getElementById('sod-func-a').value.trim();
-    const funcB = document.getElementById('sod-func-b').value.trim();
-    const mit = document.getElementById('sod-mitigation').value.trim();
-
-    if (!code || !desc || !funcA || !funcB) {
-      window.State.showToast('Please fill out all required fields.', 'error');
-      return;
-    }
-
-    const newRule = {
-      id: code,
-      rule_code: code,
-      description: desc,
-      conflicting_function_a: funcA,
-      conflicting_function_b: funcB,
-      severity: sev,
-      mitigation: mit,
-      status: 'ACTIVE'
-    };
-
-    if (!window.DB.data.sod_rules) window.DB.data.sod_rules = [];
-    window.DB.data.sod_rules.push(newRule);
-    window.DB.saveData();
-    window.DB.logAudit('SOD_RULE_CREATED', 'Security', code, `Configured SoD rule ${code}: ${desc}`);
-    window.State.closeModal();
-    window.State.showToast(`SoD Rule ${code} created successfully.`, 'success');
-    this.render();
-  },
-
-  /* ========================================================================
      10. AMOUNT-BASED APPROVAL AUTHORITIES (BRD §14, §15)
      ======================================================================== */
   renderApprovalAuthorities() {
@@ -6175,11 +6813,6 @@ window.UserManagementModule = {
           <button class="btn btn-primary btn-sm" onclick="window.UserManagementModule.showCreateApprovalLimitModal()">
             <span>+ Configure Approval Limit</span>
           </button>
-        </div>
-
-        <div class="alert alert-info" style="margin-bottom: 20px; font-size: 13px;">
-          <strong>BRD §15 Tiered Financial Limits:</strong> Authorizations are governed by transaction currency amount:
-          Tier 1 (Up to ₹10,000) &bull; Tier 2 (₹10,001 - ₹1,00,000) &bull; Tier 3 (₹1,00,001 - ₹10,00,000) &bull; Tier 4 (Above ₹10,00,000).
         </div>
 
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
@@ -6256,7 +6889,6 @@ window.UserManagementModule = {
                 <select id="sim-type-select" class="form-control form-control-sm">
                   <option value="PURCHASE_ORDER">Purchase Order</option>
                   <option value="STOCK_ADJUSTMENT">Stock Adjustment</option>
-                  <option value="PURCHASE_REQUISITION">Purchase Requisition</option>
                   <option value="CAPITAL_EXPENDITURE">Capital Expenditure</option>
                 </select>
               </div>
@@ -6348,7 +6980,6 @@ window.UserManagementModule = {
           <select id="auth-type" class="form-control" required>
             <option value="PURCHASE_ORDER">Purchase Order (PO)</option>
             <option value="STOCK_ADJUSTMENT">Stock Adjustment</option>
-            <option value="PURCHASE_REQUISITION">Purchase Requisition (PR)</option>
             <option value="CAPITAL_EXPENDITURE">Capital Expenditure</option>
           </select>
         </div>
@@ -6415,512 +7046,106 @@ window.UserManagementModule = {
   },
 
   /* ========================================================================
-     11. APPROVAL DELEGATIONS & TEMPORARY PERMISSIONS (BRD §21, §22)
-     ======================================================================== */
-  renderDelegations() {
-    const delegations = window.DB.getAll('approval_delegations') || [];
-    const users = window.DB.getAll('users') || [];
-
-    return `
-      <div class="content-card">
-        <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
-          <div class="card-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary-400)" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span>Approval Delegation & Temporary Access (BRD §21, §22)</span>
-            <span class="badge badge-primary" style="margin-left: 8px;">${delegations.length} Records</span>
-          </div>
-
-          <button class="btn btn-primary btn-sm" onclick="window.UserManagementModule.showCreateDelegationModal()">
-            <span>+ Delegate Authority / Temporary Access</span>
-          </button>
-        </div>
-
-        <div class="alert alert-info" style="margin-bottom: 20px; font-size: 13px;">
-          <strong>Time-Bound Delegation Principle:</strong> When managers are on leave, approval authority can be delegated 
-          to qualified deputies. Delegated permissions automatically expire after the configured end date.
-        </div>
-
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Delegating Principal</th>
-                <th>Delegate Acting User</th>
-                <th>Delegated Scope / Authority</th>
-                <th>Validity Period</th>
-                <th>Business Justification</th>
-                <th>Status</th>
-                <th class="text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${delegations.map(del => {
-                const principal = users.find(u => u.id === del.delegator_user_id) || { full_name: del.delegator_user_id, username: del.delegator_user_id };
-                const delegate = users.find(u => u.id === del.delegate_user_id) || { full_name: del.delegate_user_id, username: del.delegate_user_id };
-
-                const isExpired = new Date(del.end_date) < new Date();
-                let statusBadge = '';
-                if (del.status === 'REVOKED') statusBadge = '<span class="badge badge-secondary">Revoked</span>';
-                else if (isExpired) statusBadge = '<span class="badge" style="color: #a855f7; border: 1px solid #a855f7;">Expired</span>';
-                else statusBadge = '<span class="badge badge-success">● Active</span>';
-
-                return `
-                  <tr>
-                    <td>
-                      <strong style="color: var(--text-primary); font-size: 13px;">${principal.full_name || principal.username}</strong>
-                      <div style="font-size: 10.5px; color: var(--text-muted); font-family: var(--font-mono);">${principal.username}</div>
-                    </td>
-                    <td>
-                      <strong style="color: var(--primary-300); font-size: 13px;">🤝 ${delegate.full_name || delegate.username}</strong>
-                      <div style="font-size: 10.5px; color: var(--text-muted); font-family: var(--font-mono);">${delegate.username}</div>
-                    </td>
-                    <td>
-                      <span class="badge badge-primary" style="font-size: 11.5px;">${del.scope || del.permission_code || 'All Approval Authorities'}</span>
-                    </td>
-                    <td>
-                      <div style="font-size: 12px; color: var(--text-primary);">${window.formatDate(del.start_date)} to ${window.formatDate(del.end_date)}</div>
-                      <div style="font-size: 10.5px; color: var(--text-muted);">${isExpired ? 'Validity Ended' : 'Currently Active'}</div>
-                    </td>
-                    <td>
-                      <span style="font-size: 12px; color: var(--text-secondary);">${del.reason || 'Leave coverage'}</span>
-                    </td>
-                    <td>
-                      ${statusBadge}
-                    </td>
-                    <td class="text-right">
-                      ${del.status === 'ACTIVE' && !isExpired ? `
-                        <button class="btn btn-danger btn-xs" onclick="window.UserManagementModule.revokeDelegation('${del.id}')">
-                          Revoke Early
-                        </button>
-                      ` : '<span style="font-size: 11px; color: var(--text-muted);">Completed</span>'}
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  },
-
-  revokeDelegation(delId) {
-    if (!confirm('Are you sure you want to revoke this approval delegation immediately?')) return;
-    const del = window.DB.getById('approval_delegations', delId);
-    if (del) {
-      window.DB.update('approval_delegations', delId, { status: 'REVOKED' });
-      window.DB.logAudit('DELEGATION_REVOKED', 'Security', delId, `Revoked approval delegation from ${del.delegator_user_id} to ${del.delegate_user_id}`);
-      window.State.showToast('Delegation revoked successfully.', 'warning');
-      this.render();
-    }
-  },
-
-  showCreateDelegationModal() {
-    const users = window.DB.getAll('users') || [];
-
-    const contentHtml = `
-      <form id="create-delegation-form" onsubmit="event.preventDefault(); window.UserManagementModule.submitCreateDelegation();">
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-          <div class="form-group">
-            <label class="form-label">Delegating Principal (Manager) <span style="color:var(--color-danger)">*</span></label>
-            <select id="del-principal" class="form-control" required>
-              ${users.map(u => `<option value="${u.id}">${u.full_name || u.username} (${u.primary_role})</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Delegate User (Acting Deputy) <span style="color:var(--color-danger)">*</span></label>
-            <select id="del-acting" class="form-control" required>
-              ${users.map(u => `<option value="${u.id}">${u.full_name || u.username} (${u.primary_role})</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-group" style="grid-column: span 2;">
-            <label class="form-label">Delegated Scope / Authorities <span style="color:var(--color-danger)">*</span></label>
-            <select id="del-scope" class="form-control" required>
-              <option value="PURCHASE_ORDER_APPROVAL">Purchase Order Approval (Up to Limit)</option>
-              <option value="STOCK_ADJUSTMENT_APPROVAL">Stock Adjustment Approval</option>
-              <option value="GOODS_RECEIPT_APPROVAL">Goods Receipt / GRN Approval</option>
-              <option value="ALL_APPROVALS">All Operational Approvals (Full Leave Delegate)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Start Date <span style="color:var(--color-danger)">*</span></label>
-            <input type="date" id="del-start" class="form-control" value="${new Date().toISOString().split('T')[0]}" required />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">End Date (Auto-Expiry) <span style="color:var(--color-danger)">*</span></label>
-            <input type="date" id="del-end" class="form-control" value="${new Date(Date.now() + 14*86400000).toISOString().split('T')[0]}" required />
-          </div>
-
-          <div class="form-group" style="grid-column: span 2;">
-            <label class="form-label">Business Justification / Reason <span style="color:var(--color-danger)">*</span></label>
-            <input type="text" id="del-reason" class="form-control" placeholder="e.g. Annual Leave Coverage - Authorized by Facility Head" required />
-          </div>
-        </div>
-      </form>
-    `;
-
-    window.State.showModal({
-      title: '🤝 Create Time-Bound Approval Delegation',
-      contentHtml: contentHtml,
-      footerHtml: `
-        <button class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="window.UserManagementModule.submitCreateDelegation()">Activate Delegation</button>
-      `,
-      maxWidth: '620px'
-    });
-  },
-
-  submitCreateDelegation() {
-    const principalId = document.getElementById('del-principal').value;
-    const actingId = document.getElementById('del-acting').value;
-    const scope = document.getElementById('del-scope').value;
-    const start = document.getElementById('del-start').value;
-    const end = document.getElementById('del-end').value;
-    const reason = document.getElementById('del-reason').value.trim();
-
-    if (principalId === actingId) {
-      window.State.showToast('Delegating user cannot be the same as the delegate user.', 'error');
-      return;
-    }
-
-    if (!start || !end || !reason) {
-      window.State.showToast('Please enter dates and a valid justification.', 'error');
-      return;
-    }
-
-    const newDel = {
-      id: `DEL-${Date.now()}`,
-      delegator_user_id: principalId,
-      delegate_user_id: actingId,
-      scope: scope,
-      start_date: start,
-      end_date: end,
-      reason: reason,
-      status: 'ACTIVE',
-      created_at: new Date().toISOString()
-    };
-
-    if (!window.DB.data.approval_delegations) window.DB.data.approval_delegations = [];
-    window.DB.data.approval_delegations.push(newDel);
-    window.DB.saveData();
-    window.DB.logAudit('DELEGATION_CREATED', 'Security', newDel.id, `Delegated authority ${scope} from ${principalId} to ${actingId} until ${end}`);
-    window.State.closeModal();
-    window.State.showToast('Approval delegation activated successfully.', 'success');
-    this.render();
-  },
-
-  /* ========================================================================
-     12. ACCESS REQUEST WORKFLOW (BRD §30)
-     ======================================================================== */
-  renderAccessRequests() {
-    const requests = window.DB.getAll('access_requests') || [];
-    const users = window.DB.getAll('users') || [];
-    const roles = window.DB.getAll('roles') || [];
-
-    return `
-      <div class="content-card">
-        <div class="card-header" style="flex-wrap: gap: 12px;">
-          <div class="card-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary-400)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-            <span>User Access Request & Provisioning Lifecycle (BRD §30)</span>
-            <span class="badge badge-primary" style="margin-left: 8px;">${requests.length} Requests</span>
-          </div>
-
-          <button class="btn btn-primary btn-sm" onclick="window.UserManagementModule.showCreateAccessRequestModal()">
-            <span>+ Submit Access Request</span>
-          </button>
-        </div>
-
-        <div class="alert alert-info" style="margin-bottom: 20px; font-size: 13px;">
-          <strong>BRD §30 Access Request Lifecycle:</strong> Employee requests access &rarr; Reporting Manager Review &rarr; 
-          Department Head Approval &rarr; IT/Admin Provisioning &rarr; Role Activated. Every stage is strictly audited.
-        </div>
-
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Request ID</th>
-                <th>Requesting User</th>
-                <th>Requested Role / Module Access</th>
-                <th>Justification</th>
-                <th>Submission Date</th>
-                <th>Workflow Stage</th>
-                <th>Status</th>
-                <th class="text-right">Admin Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${requests.map(req => {
-                const user = users.find(u => u.id === req.user_id) || { full_name: req.user_id, username: req.user_id };
-                const role = roles.find(r => r.id === req.requested_role_id) || { name: req.requested_role_id };
-
-                let statusBadge = 'badge-warning';
-                if (req.status === 'APPROVED') statusBadge = 'badge-success';
-                else if (req.status === 'REJECTED') statusBadge = 'badge-danger';
-
-                return `
-                  <tr>
-                    <td>
-                      <span style="font-family: var(--font-mono); font-weight: 700; color: var(--primary-300);">${req.id}</span>
-                    </td>
-                    <td>
-                      <strong style="color: var(--text-primary); font-size: 13px;">${user.full_name || user.username}</strong>
-                      <div style="font-size: 10.5px; color: var(--text-muted); font-family: var(--font-mono);">${user.username}</div>
-                    </td>
-                    <td>
-                      <span class="badge badge-primary">👑 ${role.name || req.requested_role_id}</span>
-                    </td>
-                    <td>
-                      <span style="font-size: 12px; color: var(--text-secondary);">${req.justification || 'Operational requirement'}</span>
-                    </td>
-                    <td>
-                      <span style="font-size: 11.5px; color: var(--text-muted);">${window.formatDate(req.created_at)}</span>
-                    </td>
-                    <td>
-                      <span class="badge badge-subtle" style="font-size: 11px;">${req.workflow_stage || 'IT Admin Review'}</span>
-                    </td>
-                    <td>
-                      <span class="badge ${statusBadge}">${req.status}</span>
-                    </td>
-                    <td class="text-right">
-                      ${req.status.startsWith('PENDING') ? `
-                        <div style="display: flex; gap: 6px; justify-content: flex-end;">
-                          <button class="btn btn-success btn-xs" onclick="window.UserManagementModule.approveAccessRequest('${req.id}')">
-                            ✓ Approve
-                          </button>
-                          <button class="btn btn-danger btn-xs" onclick="window.UserManagementModule.rejectAccessRequest('${req.id}')">
-                            ✕ Reject
-                          </button>
-                        </div>
-                      ` : '<span style="font-size: 11.5px; color: var(--text-muted);">Processed</span>'}
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  },
-
-  approveAccessRequest(reqId) {
-    const req = window.DB.getById('access_requests', reqId);
-    if (!req) return;
-
-    if (confirm(`Approve access request ${reqId} and provision role ${req.requested_role_id} to user ${req.user_id}?`)) {
-      window.DB.update('access_requests', reqId, {
-        status: 'APPROVED',
-        workflow_stage: 'Provisioned & Activated',
-        approved_at: new Date().toISOString()
-      });
-
-      // Update user role
-      const user = window.DB.getById('users', req.user_id);
-      if (user) {
-        if (!user.secondary_roles) user.secondary_roles = [];
-        if (!user.secondary_roles.includes(req.requested_role_id) && user.primary_role !== req.requested_role_id) {
-          user.secondary_roles.push(req.requested_role_id);
-          window.DB.update('users', user.id, { secondary_roles: user.secondary_roles });
-        }
-      }
-
-      window.DB.logAudit('ACCESS_REQUEST_APPROVED', 'Security', reqId, `Approved request ${reqId} and provisioned role ${req.requested_role_id} for ${req.user_id}`);
-      window.State.showToast(`Request ${reqId} approved and role provisioned.`, 'success');
-      this.render();
-    }
-  },
-
-  rejectAccessRequest(reqId) {
-    const reason = prompt('Please enter the justification/reason for rejecting this request:');
-    if (reason === null) return;
-
-    window.DB.update('access_requests', reqId, {
-      status: 'REJECTED',
-      workflow_stage: 'Rejected by Administrator',
-      rejection_reason: reason || 'Business justification inadequate',
-      rejected_at: new Date().toISOString()
-    });
-
-    window.DB.logAudit('ACCESS_REQUEST_REJECTED', 'Security', reqId, `Rejected request ${reqId}: ${reason}`);
-    window.State.showToast(`Request ${reqId} rejected.`, 'info');
-    this.render();
-  },
-
-  showCreateAccessRequestModal() {
-    const users = window.DB.getAll('users') || [];
-    const roles = window.DB.getAll('roles') || [];
-
-    const contentHtml = `
-      <form id="create-req-form" onsubmit="event.preventDefault(); window.UserManagementModule.submitAccessRequest();">
-        <div class="form-group">
-          <label class="form-label">Employee / User Requesting Access <span style="color:var(--color-danger)">*</span></label>
-          <select id="req-user" class="form-control" required>
-            ${users.map(u => `<option value="${u.id}">${u.full_name || u.username} (${u.primary_role})</option>`).join('')}
-          </select>
-        </div>
-
-        <div class="form-group" style="margin-top: 12px;">
-          <label class="form-label">Requested Additional Role <span style="color:var(--color-danger)">*</span></label>
-          <select id="req-role" class="form-control" required>
-            ${roles.map(r => `<option value="${r.id}">${r.name} (${r.code})</option>`).join('')}
-          </select>
-        </div>
-
-        <div class="form-group" style="margin-top: 12px;">
-          <label class="form-label">Business Justification <span style="color:var(--color-danger)">*</span></label>
-          <textarea id="req-justification" class="form-control" rows="3" placeholder="Provide operational justification why this access is required..." required></textarea>
-        </div>
-      </form>
-    `;
-
-    window.State.showModal({
-      title: '📝 Submit Access Request',
-      contentHtml: contentHtml,
-      footerHtml: `
-        <button class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="window.UserManagementModule.submitAccessRequest()">Submit Request</button>
-      `,
-      maxWidth: '520px'
-    });
-  },
-
-  submitAccessRequest() {
-    const userId = document.getElementById('req-user').value;
-    const roleId = document.getElementById('req-role').value;
-    const just = document.getElementById('req-justification').value.trim();
-
-    if (!just) {
-      window.State.showToast('Please provide a business justification.', 'error');
-      return;
-    }
-
-    const newReq = {
-      id: `REQ-${Date.now()}`,
-      user_id: userId,
-      requested_role_id: roleId,
-      justification: just,
-      status: 'PENDING_APPROVAL',
-      workflow_stage: 'IT Admin Review',
-      created_at: new Date().toISOString()
-    };
-
-    if (!window.DB.data.access_requests) window.DB.data.access_requests = [];
-    window.DB.data.access_requests.push(newReq);
-    window.DB.saveData();
-    window.DB.logAudit('ACCESS_REQUESTED', 'Security', newReq.id, `User ${userId} requested role ${roleId}`);
-    window.State.closeModal();
-    window.State.showToast('Access request submitted for administrative approval.', 'success');
-    this.render();
-  },
-
-  /* ========================================================================
      10. PASSWORD POLICY (SUB-MODULE 10)
      ======================================================================== */
   renderPasswordPolicy() {
     const policy = this.getPasswordPolicy();
 
     return `
-      <div style="display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px; align-items: start;">
-        <!-- Left Column: 4 Policy Configuration Cards -->
-        <div style="display: flex; flex-direction: column; gap: 16px;">
+      <div style="display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start;">
+        <!-- Left Column: Unified Policy Configuration Card -->
+        <div class="content-card" style="padding: 14px 18px;">
           
           <!-- Card Header & Action -->
-          <div class="content-card" style="padding: 16px 20px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-              <div>
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <div style="width: 38px; height: 38px; border-radius: var(--radius-sm); background: rgba(99, 102, 241, 0.15); display: flex; align-items: center; justify-content: center; font-size: 20px;">🛡️</div>
-                  <div>
-                    <h2 style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin: 0;">Password Policy Master</h2>
-                    <p style="font-size: 11.5px; color: var(--text-muted); margin: 2px 0 0 0;">Configuration-driven enterprise authentication, complexity, lockout & lifecycle rules</p>
-                  </div>
-                </div>
-              </div>
-              <button class="btn btn-primary btn-sm" onclick="window.UserManagementModule.savePasswordPolicy()">
-                💾 Save Policy Configuration
-              </button>
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <div style="width: 34px; height: 34px; border-radius: var(--radius-sm); background: rgba(99, 102, 241, 0.15); display: flex; align-items: center; justify-content: center; font-size: 18px;">🛡️</div>
+              <h2 style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin: 0;">Password Policy Master</h2>
             </div>
+            <button class="btn btn-primary btn-sm" onclick="window.UserManagementModule.savePasswordPolicy()">
+              💾 Save Policy Configuration
+            </button>
           </div>
 
-          <form id="password-policy-form" onsubmit="event.preventDefault(); window.UserManagementModule.savePasswordPolicy();" style="display: flex; flex-direction: column; gap: 16px;">
+          <form id="password-policy-form" onsubmit="event.preventDefault(); window.UserManagementModule.savePasswordPolicy();" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px;">
             
             <!-- Section 1: Length & Character Complexity -->
-            <div class="content-card" style="padding: 16px 20px;">
-              <div style="font-size: 13px; font-weight: 700; color: var(--primary-300); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+            <div>
+              <div style="font-size: 12px; font-weight: 700; color: var(--primary-300); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
                 <span>🔤</span> 1. Length & Character Complexity Rules
               </div>
               
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px;">
                 <div class="form-group" style="margin: 0;">
-                  <label class="form-label" style="font-size: 11.5px;">Minimum Password Length</label>
+                  <label class="form-label" style="font-size: 11px;">Minimum Password Length</label>
                   <input type="number" id="pp-min-len" class="form-control" value="${policy.min_length || 8}" min="6" max="32" onchange="window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || '')" />
                   <small style="font-size: 10px; color: var(--text-muted);">Standard: &ge; 8 characters</small>
                 </div>
 
                 <div class="form-group" style="margin: 0;">
-                  <label class="form-label" style="font-size: 11.5px;">Maximum Password Length</label>
+                  <label class="form-label" style="font-size: 11px;">Maximum Password Length</label>
                   <input type="number" id="pp-max-len" class="form-control" value="${policy.max_length || 64}" min="32" max="128" onchange="window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || '')" />
                   <small style="font-size: 10px; color: var(--text-muted);">Recommended: 64 characters</small>
                 </div>
               </div>
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; background: rgba(255,255,255,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; margin: 0;">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px; background: rgba(255,255,255,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; cursor: pointer; margin: 0;">
                   <input type="checkbox" id="pp-upper" ${policy.require_uppercase ? 'checked' : ''} onchange="window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || '')" />
                   <span>Require Uppercase (A–Z)</span>
                 </label>
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; margin: 0;">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; cursor: pointer; margin: 0;">
                   <input type="checkbox" id="pp-lower" ${policy.require_lowercase ? 'checked' : ''} onchange="window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || '')" />
                   <span>Require Lowercase (a–z)</span>
                 </label>
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; margin: 0;">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; cursor: pointer; margin: 0;">
                   <input type="checkbox" id="pp-number" ${policy.require_number ? 'checked' : ''} onchange="window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || '')" />
                   <span>Require Numeric Digit (0–9)</span>
                 </label>
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; margin: 0;">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; cursor: pointer; margin: 0;">
                   <input type="checkbox" id="pp-special" ${policy.require_special_char ? 'checked' : ''} onchange="window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || '')" />
                   <span>Require Special Character (@, #, $, %, etc.)</span>
                 </label>
               </div>
             </div>
 
+            <!-- Divider -->
+            <div style="border-top: 1px solid var(--border-subtle);"></div>
+
             <!-- Section 2: Contextual Safeguards & Identity Shield -->
-            <div class="content-card" style="padding: 16px 20px;">
-              <div style="font-size: 13px; font-weight: 700; color: var(--primary-300); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+            <div>
+              <div style="font-size: 12px; font-weight: 700; color: var(--primary-300); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
                 <span>🛡️</span> 2. Contextual Safeguards & Identity Shield
               </div>
 
-              <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px; background: rgba(255,255,255,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; margin: 0;">
+              <div style="display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: rgba(255,255,255,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; cursor: pointer; margin: 0;">
                   <input type="checkbox" id="pp-spaces" ${policy.disallow_spaces ? 'checked' : ''} onchange="window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || '')" />
                   <span><strong>Disallow Spaces:</strong> ❌ Password must not contain space characters</span>
                 </label>
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; margin: 0;">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; cursor: pointer; margin: 0;">
                   <input type="checkbox" id="pp-username" ${policy.disallow_username_in_password ? 'checked' : ''} onchange="window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || '')" />
                   <span><strong>Disallow Username Match:</strong> Password cannot be identical to or contain the username</span>
                 </label>
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; margin: 0;">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; cursor: pointer; margin: 0;">
                   <input type="checkbox" id="pp-personal" ${policy.disallow_personal_info ? 'checked' : ''} onchange="window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || '')" />
                   <span><strong>Disallow Personal / Employee Data:</strong> Reject values matching employee ID, mobile number, or DOB</span>
                 </label>
               </div>
             </div>
 
+            <!-- Divider -->
+            <div style="border-top: 1px solid var(--border-subtle);"></div>
+
             <!-- Section 3: Lifecycle, Expiry & History -->
-            <div class="content-card" style="padding: 16px 20px;">
-              <div style="font-size: 13px; font-weight: 700; color: var(--primary-300); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+            <div>
+              <div style="font-size: 12px; font-weight: 700; color: var(--primary-300); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
                 <span>🔄</span> 3. Lifecycle, Expiry & History Reuse
               </div>
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
                 <div class="form-group" style="margin: 0;">
-                  <label class="form-label" style="font-size: 11.5px;">Password Expiry Cycle</label>
+                  <label class="form-label" style="font-size: 11px;">Password Expiry Cycle</label>
                   <select id="pp-expiry" class="form-control" style="height: 32px; font-size: 12px;">
                     <option value="30" ${policy.expiry_days == 30 ? 'selected' : ''}>Every 30 Days (High Security)</option>
                     <option value="60" ${policy.expiry_days == 60 ? 'selected' : ''}>Every 60 Days</option>
@@ -6931,7 +7156,7 @@ window.UserManagementModule = {
                 </div>
 
                 <div class="form-group" style="margin: 0;">
-                  <label class="form-label" style="font-size: 11.5px;">Prevent History Reuse</label>
+                  <label class="form-label" style="font-size: 11px;">Prevent History Reuse</label>
                   <select id="pp-history" class="form-control" style="height: 32px; font-size: 12px;">
                     <option value="1" ${policy.history_limit == 1 ? 'selected' : ''}>Cannot reuse last 1 password</option>
                     <option value="3" ${policy.history_limit == 3 ? 'selected' : ''}>Cannot reuse last 3 passwords</option>
@@ -6941,16 +7166,16 @@ window.UserManagementModule = {
                 </div>
               </div>
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-                <div style="padding: 10px 12px; background: rgba(255,255,255,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); display: flex; align-items: center;">
-                  <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; margin: 0;">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div style="padding: 8px 10px; background: rgba(255,255,255,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); display: flex; align-items: center;">
+                  <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; cursor: pointer; margin: 0;">
                     <input type="checkbox" id="pp-force-first-login" ${policy.force_change_on_first_login ? 'checked' : ''} />
                     <span><strong>Force Change at First Login:</strong> Mandatory permanent password creation</span>
                   </label>
                 </div>
 
                 <div class="form-group" style="margin: 0;">
-                  <label class="form-label" style="font-size: 11.5px;">Temporary Password Validity</label>
+                  <label class="form-label" style="font-size: 11px;">Temporary Password Validity</label>
                   <select id="pp-temp-validity" class="form-control" style="height: 32px; font-size: 12px;">
                     <option value="12" ${policy.temp_password_validity_hours == 12 ? 'selected' : ''}>12 Hours</option>
                     <option value="24" ${policy.temp_password_validity_hours == 24 ? 'selected' : ''}>24 Hours (Standard)</option>
@@ -6961,15 +7186,18 @@ window.UserManagementModule = {
               </div>
             </div>
 
+            <!-- Divider -->
+            <div style="border-top: 1px solid var(--border-subtle);"></div>
+
             <!-- Section 4: Brute-Force & Lockout Thresholds -->
-            <div class="content-card" style="padding: 16px 20px;">
-              <div style="font-size: 13px; font-weight: 700; color: var(--primary-300); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+            <div>
+              <div style="font-size: 12px; font-weight: 700; color: var(--primary-300); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
                 <span>🔒</span> 4. Brute-Force & Account Lockout Thresholds
               </div>
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                 <div class="form-group" style="margin: 0;">
-                  <label class="form-label" style="font-size: 11.5px;">Failed Attempts Before Lockout</label>
+                  <label class="form-label" style="font-size: 11px;">Failed Attempts Before Lockout</label>
                   <select id="pp-max-failed" class="form-control" style="height: 32px; font-size: 12px;">
                     <option value="3" ${policy.max_failed_attempts == 3 ? 'selected' : ''}>3 Failed Attempts</option>
                     <option value="5" ${policy.max_failed_attempts == 5 ? 'selected' : ''}>5 Failed Attempts (Standard)</option>
@@ -6979,7 +7207,7 @@ window.UserManagementModule = {
                 </div>
 
                 <div class="form-group" style="margin: 0;">
-                  <label class="form-label" style="font-size: 11.5px;">Account Lockout Duration</label>
+                  <label class="form-label" style="font-size: 11px;">Account Lockout Duration</label>
                   <select id="pp-lockout-duration" class="form-control" style="height: 32px; font-size: 12px;">
                     <option value="15" ${policy.lockout_duration_minutes == 15 ? 'selected' : ''}>15 Minutes</option>
                     <option value="30" ${policy.lockout_duration_minutes == 30 ? 'selected' : ''}>30 Minutes (Standard)</option>
@@ -6995,11 +7223,11 @@ window.UserManagementModule = {
         </div>
 
         <!-- Right Column: Interactive Tester & Sample Generator -->
-        <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div class="content-card" style="padding: 14px 18px; display: flex; flex-direction: column; gap: 12px;">
           
-          <div class="content-card" style="padding: 18px 20px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px; margin-bottom: 12px;">
-              <div style="font-weight: 700; font-size: 14px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+          <div>
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px; margin-bottom: 10px;">
+              <div style="font-weight: 700; font-size: 13.5px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
                 <span>🧪</span> Policy Compliance Tester
               </div>
               <button type="button" class="btn btn-secondary btn-xs" onclick="window.UserManagementModule.generateTestSamplePassword()" title="Generate sample compliant temporary password">
@@ -7007,33 +7235,37 @@ window.UserManagementModule = {
               </button>
             </div>
 
-            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;">
-              Type any candidate password or click <strong>Auto-Gen Sample</strong> to evaluate compliance against active enterprise parameters:
+            <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 8px; line-height: 1.4;">
+              Type any candidate password or click <strong>Auto-Gen Sample</strong> to evaluate compliance:
             </p>
 
-            <div style="position: relative; margin-bottom: 12px;">
+            <div style="position: relative; margin-bottom: 10px;">
               <input 
                 type="text" 
                 class="form-control" 
                 id="tester-pwd-input"
                 value="PuN@2026#A7" 
-                style="height: 34px; font-size: 13px; font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.5px;"
+                style="height: 32px; font-size: 12.5px; font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.5px;"
                 oninput="window.UserManagementModule.testPasswordStrength(this.value)"
               />
             </div>
 
             <div id="tester-results-container"></div>
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="display:none;" onload="setTimeout(function(){ if(window.UserManagementModule) window.UserManagementModule.testPasswordStrength(document.getElementById('tester-pwd-input')?.value || 'PuN@2026#A7'); }, 20);" />
           </div>
 
+          <!-- Divider -->
+          <div style="border-top: 1px solid var(--border-subtle);"></div>
+
           <!-- Secure Storage & Architecture Callout -->
-          <div class="content-card" style="padding: 16px 20px; background: rgba(99, 102, 241, 0.04); border: 1px solid rgba(99, 102, 241, 0.25);">
-            <div style="font-size: 12px; font-weight: 700; color: var(--primary-300); margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+          <div style="padding: 12px 14px; background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.22); border-radius: var(--radius-sm);">
+            <div style="font-size: 11.5px; font-weight: 700; color: var(--primary-300); margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
               <span>🔒</span> Cryptographic Storage Standards
             </div>
-            <div style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.5;">
+            <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.4;">
               StockIQ ISCM implements salted one-way hashing for all authentication secrets. Plaintext passwords are never stored in memory or persistent storage.
             </div>
-            <div style="background: rgba(0,0,0,0.3); border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 8px; font-family: var(--font-mono); font-size: 10.5px; color: #a5b4fc; word-break: break-all;">
+            <div style="background: rgba(0,0,0,0.3); border-radius: var(--radius-sm); padding: 6px 8px; margin-top: 6px; font-family: var(--font-mono); font-size: 10.5px; color: #a5b4fc; word-break: break-all;">
               Format: <code>sha256$&lt;16-hex-salt&gt;$&lt;64-hex-digest&gt;</code>
             </div>
           </div>
@@ -7485,8 +7717,6 @@ window.UserManagementModule = {
     const reportType = this.selectedReportType || 'USER_MASTER';
     const users = window.DB.getAll('users') || [];
     const roles = window.DB.getAll('roles') || [];
-    const sodRules = window.DB.getAll('sod_rules') || [];
-    const delegations = window.DB.getAll('approval_delegations') || [];
     const auditLogs = window.DB.getAll('auditLogs') || [];
 
     let reportTitle = '';
@@ -7554,19 +7784,6 @@ window.UserManagementModule = {
         ]);
         break;
 
-      case 'SOD_CONFLICTS':
-        reportTitle = 'BRD §37.5 Segregation of Duties (SoD) Conflict Report';
-        tableHeaders = ['Rule Code', 'Conflict Description', 'Conflicting Activity A', 'Conflicting Activity B', 'Severity', 'Status'];
-        tableRows = sodRules.map(r => [
-          r.rule_code || r.code || r.id,
-          r.description || r.rule_name,
-          r.conflicting_function_a || '—',
-          r.conflicting_function_b || '—',
-          r.severity || 'HIGH',
-          r.status || 'ACTIVE'
-        ]);
-        break;
-
       case 'INACTIVE_USERS':
         reportTitle = 'BRD §37.6 Inactive, Locked & Terminated Users Report';
         tableHeaders = ['User ID', 'Username', 'Full Name', 'Account Status', 'Failed Logins', 'Last Login'];
@@ -7577,20 +7794,6 @@ window.UserManagementModule = {
           u.status,
           u.failed_logins || 0,
           u.last_login ? window.formatDateTime(u.last_login) : 'Never'
-        ]);
-        break;
-
-      case 'TEMP_ACCESS':
-        reportTitle = 'BRD §37.7 Temporary Access & Delegated Authority Report';
-        tableHeaders = ['Delegation ID', 'Principal User', 'Delegate Deputy', 'Authority Scope', 'Start Date', 'End Date', 'Status'];
-        tableRows = delegations.map(d => [
-          d.id,
-          d.delegator_user_id,
-          d.delegate_user_id,
-          d.scope || 'All Authorities',
-          window.formatDate(d.start_date),
-          window.formatDate(d.end_date),
-          d.status
         ]);
         break;
 
@@ -7614,9 +7817,7 @@ window.UserManagementModule = {
               <option value="ROLE_PERM" ${reportType === 'ROLE_PERM' ? 'selected' : ''}>37.2 Role-Permission Report</option>
               <option value="USER_ACCESS" ${reportType === 'USER_ACCESS' ? 'selected' : ''}>37.3 User Access Report</option>
               <option value="PERM_CHANGES" ${reportType === 'PERM_CHANGES' ? 'selected' : ''}>37.4 Permission Change Report</option>
-              <option value="SOD_CONFLICTS" ${reportType === 'SOD_CONFLICTS' ? 'selected' : ''}>37.5 SoD Conflict Report</option>
               <option value="INACTIVE_USERS" ${reportType === 'INACTIVE_USERS' ? 'selected' : ''}>37.6 Inactive User Report</option>
-              <option value="TEMP_ACCESS" ${reportType === 'TEMP_ACCESS' ? 'selected' : ''}>37.7 Temporary Access Report</option>
             </select>
 
             <button class="btn btn-secondary btn-sm" onclick="window.UserManagementModule.exportAccessReportCSV()">

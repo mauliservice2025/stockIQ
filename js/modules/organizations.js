@@ -34,11 +34,8 @@ window.OrganizationModule = {
         <button class="tab-btn active">
           <span>Organization Master</span>
         </button>
-        <button class="tab-btn" onclick="window.location.hash = '#/masters'">
-          <span>SKU, Supplier & Facility Masters</span>
-        </button>
-        <button class="tab-btn" onclick="window.location.hash = '#/warehouse-map'">
-          <span>Visual Warehouse Map</span>
+        <button class="tab-btn" onclick="window.location.hash = '#/branches'">
+          <span>Facility Master</span>
         </button>
       </div>
 
@@ -592,8 +589,11 @@ window.OrganizationModule = {
                 </div>
                 <div>
                   <label class="form-label" style="font-size: 11px; margin-bottom: 2px;">Pincode <span style="color: var(--color-danger)">*</span></label>
-                  <input type="text" id="new-org-pincode" class="form-control" placeholder="410501" maxlength="6" minlength="6" required style="height: 30px; font-size: 12px; font-family: var(--font-mono);" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)" />
-                  <small style="font-size: 9.5px; color: var(--text-muted);">6 digits</small>
+                  <div style="position: relative;">
+                    <input type="text" id="new-org-pincode" class="form-control" placeholder="410501" maxlength="6" minlength="6" required style="height: 30px; font-size: 12px; font-family: var(--font-mono);" oninput="window.PincodeHelper ? window.PincodeHelper.onInput(this, 'newOrg') : (this.value = this.value.replace(/\D/g, '').slice(0, 6))" onblur="window.PincodeHelper && window.PincodeHelper.onBlur(this, 'newOrg')" onpaste="window.PincodeHelper && window.PincodeHelper.onPaste(event, this, 'newOrg')" />
+                    <span id="new-org-pin-spinner" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 10px; display: none;">⏳</span>
+                  </div>
+                  <div id="new-org-pin-feedback" style="font-size: 9.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">6 digits (auto-fetches State, District &amp; City)</div>
                 </div>
               </div>
             </div>
@@ -1187,7 +1187,11 @@ window.OrganizationModule = {
 
               <div>
                 <label class="form-label" style="font-size: 11px; margin-bottom: 2px;">Pincode <span style="color: var(--color-danger)">*</span></label>
-                <input type="text" id="edit-org-pincode" class="form-control" value="${org.pincode || ''}" maxlength="6" minlength="6" required style="height: 30px; font-size: 12px; font-family: var(--font-mono);" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)" />
+                <div style="position: relative;">
+                  <input type="text" id="edit-org-pincode" class="form-control" value="${org.pincode || ''}" maxlength="6" minlength="6" required style="height: 30px; font-size: 12px; font-family: var(--font-mono);" oninput="window.PincodeHelper ? window.PincodeHelper.onInput(this, 'editOrg') : (this.value = this.value.replace(/\D/g, '').slice(0, 6))" onblur="window.PincodeHelper && window.PincodeHelper.onBlur(this, 'editOrg')" onpaste="window.PincodeHelper && window.PincodeHelper.onPaste(event, this, 'editOrg')" />
+                  <span id="edit-org-pin-spinner" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 10px; display: none;">⏳</span>
+                </div>
+                <div id="edit-org-pin-feedback" style="font-size: 9.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.2; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
               </div>
             </div>
           </div>

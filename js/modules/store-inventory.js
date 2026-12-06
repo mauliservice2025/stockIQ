@@ -9,7 +9,7 @@
    ========================================================================== */
 
 window.StoreInventoryModule = {
-  activeTab: 'STORE_MASTER', // STORE_MASTER | CATEGORY_MAPPING | VEHICLE_COMPATIBILITY | JOB_CARD_WORKFLOW | STOCK_TRANSFERS | PHYSICAL_COUNT | WARRANTY_SCRAP | INVENTORY_RULES | STOCK_LEDGER
+  activeTab: 'STORE_MASTER', // STORE_MASTER | CATEGORY_MAPPING | VEHICLE_COMPATIBILITY | JOB_CARD_WORKFLOW | STOCK_TRANSFERS | STOCK_LEDGER
   searchTerm: '',
   storeFilter: 'ALL',
   statusFilter: 'ALL',
@@ -27,15 +27,13 @@ window.StoreInventoryModule = {
     { key: 'BINS', perm: 'BIN_MASTER', label: 'Bin Master', subModule: 'STORE_SETUP' },
     { key: 'ITEM_DASHBOARD', perm: 'STORE_MASTER', label: 'Item Dashboard', subModule: 'ITEM_SETUP' },
     { key: 'ITEM_MASTER', perm: 'STORE_MASTER', label: 'Item Master', subModule: 'ITEM_SETUP' },
+    { key: 'TGP_MASTER', perm: 'STORE_MASTER', label: 'TGP Configuration', subModule: 'ITEM_SETUP' },
     { key: 'ITEM_CATEGORIES', perm: 'STORE_MASTER', label: 'Item Category & Sub-Category', subModule: 'ITEM_SETUP' },
     { key: 'ITEM_BRANDS', perm: 'STORE_MASTER', label: 'Brand Master', subModule: 'ITEM_SETUP' },
     { key: 'ITEM_MANUFACTURERS', perm: 'STORE_MASTER', label: 'Manufacturer Master', subModule: 'ITEM_SETUP' },
     { key: 'VEHICLE_COMPATIBILITY', perm: 'STORE_VEHICLE_COMPAT', label: 'Vehicle Compatibility', subModule: 'ITEM_SETUP' },
     { key: 'UOM_MASTER', perm: 'STORE_MASTER', label: 'UOM Master', subModule: 'ITEM_SETUP' },
     { key: 'HSN_MASTER', perm: 'STORE_MASTER', label: 'HSN/SAC Master', subModule: 'ITEM_SETUP' },
-    { key: 'PHYSICAL_COUNT', perm: 'STORE_TX_PHYSICAL_COUNT', label: 'Physical Count & Adjust', subModule: 'ITEM_SETUP' },
-    { key: 'WARRANTY_SCRAP', perm: 'STORE_TX_WARRANTY_RETURN', label: 'Warranty & Scrap Stores', subModule: 'ITEM_SETUP' },
-    { key: 'INVENTORY_RULES', perm: 'STORE_INVENTORY_RULES', label: 'Inventory Rules & Access', subModule: 'ITEM_SETUP' },
     { key: 'STOCK_LEDGER', perm: 'STORE_STOCK_LEDGER', label: 'Stock Ledger & Valuation', subModule: 'ITEM_SETUP' }
   ],
 
@@ -63,6 +61,7 @@ window.StoreInventoryModule = {
     else if (hash === '#/shelves') this.activeTab = 'SHELVES';
     else if (hash === '#/bins') this.activeTab = 'BINS';
     else if (hash === '#/item-master') this.activeTab = 'ITEM_MASTER';
+    else if (hash === '#/tgp-master') this.activeTab = 'TGP_MASTER';
     else if (hash === '#/service-master') this.activeTab = 'SERVICE_MASTER';
     else if (hash === '#/item-categories') this.activeTab = 'ITEM_CATEGORIES';
     else if (hash === '#/item-subcategories') {
@@ -77,9 +76,6 @@ window.StoreInventoryModule = {
     else if (hash === '#/store-mapping') this.activeTab = 'STORE_MASTER';
     else if (hash === '#/job-card-parts') this.activeTab = 'JOB_CARD_WORKFLOW';
     else if (hash === '#/stock-transfers') { window.location.hash = '#/transfers'; return; }
-    else if (hash === '#/stock-counts') this.activeTab = 'PHYSICAL_COUNT';
-    else if (hash === '#/warranty-scrap') this.activeTab = 'WARRANTY_SCRAP';
-    else if (hash === '#/inventory-rules') this.activeTab = 'INVENTORY_RULES';
     else if (hash === '#/stock-ledger') this.activeTab = 'STOCK_LEDGER';
 
     const allStores = window.DB.getAll('warehouses') || [];
@@ -97,24 +93,22 @@ window.StoreInventoryModule = {
 
     // Tab definitions with RBAC permission codes
     this.tabConfig = [
-      { key: 'STORE_MASTER', perm: 'STORE_MASTER', label: 'Store Master', subModule: 'STORE_SETUP' },
-      { key: 'LOCATIONS', perm: 'LOC_MASTER', label: 'Storage Location Master', subModule: 'STORE_SETUP' },
-      { key: 'RACKS', perm: 'RACK_MASTER', label: 'Rack Master', subModule: 'STORE_SETUP' },
-      { key: 'SHELVES', perm: 'SHELF_MASTER', label: 'Shelf Master', subModule: 'STORE_SETUP' },
-      { key: 'BINS', perm: 'BIN_MASTER', label: 'Bin Master', subModule: 'STORE_SETUP' },
-      { key: 'ITEM_DASHBOARD', perm: 'STORE_MASTER', label: 'Item Dashboard', subModule: 'ITEM_SETUP' },
-      { key: 'ITEM_MASTER', perm: 'STORE_MASTER', label: 'Item Master', subModule: 'ITEM_SETUP' },
-      { key: 'SERVICE_MASTER', perm: 'STORE_MASTER', label: 'Service Master', subModule: 'ITEM_SETUP' },
-      { key: 'ITEM_CATEGORIES', perm: 'STORE_MASTER', label: 'Item Category & Sub-Category', subModule: 'ITEM_SETUP' },
-      { key: 'ITEM_BRANDS', perm: 'STORE_MASTER', label: 'Brand Master', subModule: 'ITEM_SETUP' },
-      { key: 'ITEM_MANUFACTURERS', perm: 'STORE_MASTER', label: 'Manufacturer Master', subModule: 'ITEM_SETUP' },
-      { key: 'VEHICLE_COMPATIBILITY', perm: 'STORE_VEHICLE_COMPAT', label: 'Vehicle Compatibility', subModule: 'ITEM_SETUP' },
-      { key: 'UOM_MASTER', perm: 'STORE_MASTER', label: 'UOM Master', subModule: 'ITEM_SETUP' },
-      { key: 'HSN_MASTER', perm: 'STORE_MASTER', label: 'HSN/SAC Master', subModule: 'ITEM_SETUP' },
-      { key: 'PHYSICAL_COUNT', perm: 'STORE_TX_PHYSICAL_COUNT', label: 'Physical Count & Adjust', subModule: 'ITEM_SETUP' },
-      { key: 'WARRANTY_SCRAP', perm: 'STORE_TX_WARRANTY_RETURN', label: 'Warranty & Scrap Stores', subModule: 'ITEM_SETUP' },
-      { key: 'INVENTORY_RULES', perm: 'STORE_INVENTORY_RULES', label: 'Inventory Rules & Access', subModule: 'ITEM_SETUP' },
-      { key: 'STOCK_LEDGER', perm: 'STORE_STOCK_LEDGER', label: 'Stock Ledger & Valuation', subModule: 'ITEM_SETUP' }
+      { key: 'STORE_MASTER', perm: 'STORE_MASTER', icon: '🏬', label: 'Store Master', subModule: 'STORE_SETUP' },
+      { key: 'LOCATIONS', perm: 'LOC_MASTER', icon: '📍', label: 'Storage Location Master', subModule: 'STORE_SETUP' },
+      { key: 'RACKS', perm: 'RACK_MASTER', icon: '🗄️', label: 'Rack Master', subModule: 'STORE_SETUP' },
+      { key: 'SHELVES', perm: 'SHELF_MASTER', icon: '📚', label: 'Shelf Master', subModule: 'STORE_SETUP' },
+      { key: 'BINS', perm: 'BIN_MASTER', icon: '📦', label: 'Bin Master', subModule: 'STORE_SETUP' },
+      { key: 'ITEM_DASHBOARD', perm: 'STORE_MASTER', icon: '📊', label: 'Item Dashboard', subModule: 'ITEM_SETUP' },
+      { key: 'ITEM_MASTER', perm: 'STORE_MASTER', icon: '📦', label: 'Item Master', subModule: 'ITEM_SETUP' },
+      { key: 'TGP_MASTER', perm: 'STORE_MASTER', icon: '🛡️', label: 'TGP Configuration', subModule: 'ITEM_SETUP' },
+      { key: 'SERVICE_MASTER', perm: 'STORE_MASTER', icon: '🛠️', label: 'Service Master', subModule: 'ITEM_SETUP' },
+      { key: 'ITEM_CATEGORIES', perm: 'STORE_MASTER', icon: '🗂️', label: 'Item Category & Sub-Category', subModule: 'ITEM_SETUP' },
+      { key: 'ITEM_BRANDS', perm: 'STORE_MASTER', icon: '🏷️', label: 'Brand Master', subModule: 'ITEM_SETUP' },
+      { key: 'ITEM_MANUFACTURERS', perm: 'STORE_MASTER', icon: '🏭', label: 'Manufacturer Master', subModule: 'ITEM_SETUP' },
+      { key: 'VEHICLE_COMPATIBILITY', perm: 'STORE_VEHICLE_COMPAT', icon: '🏍️', label: 'Vehicle Compatibility', subModule: 'ITEM_SETUP' },
+      { key: 'UOM_MASTER', perm: 'STORE_MASTER', icon: '📏', label: 'UOM Master', subModule: 'ITEM_SETUP' },
+      { key: 'HSN_MASTER', perm: 'STORE_MASTER', icon: '🏷️', label: 'HSN/SAC Master', subModule: 'ITEM_SETUP' },
+      { key: 'STOCK_LEDGER', perm: 'STORE_STOCK_LEDGER', icon: '📈', label: 'Stock Ledger & Valuation', subModule: 'ITEM_SETUP' }
     ];
 
     const visibleTabs = this.tabConfig.filter(t => {
@@ -140,12 +134,22 @@ window.StoreInventoryModule = {
 
     container.innerHTML = `
       <!-- Tabs Header for Active Sub-Module Masters -->
-      <div class="tabs-header" style="margin-top: 0 !important; margin-bottom: 6px !important; overflow-x: auto; white-space: nowrap;">
-        ${subModuleTabs.map(t => `
-          <button class="tab-btn ${this.activeTab === t.key ? 'active' : ''}" onclick="window.StoreInventoryModule.switchTab('${t.key}')">
-            <span>${t.label}</span>
-          </button>
-        `).join('')}
+      <div class="submodule-nav-wrapper" id="store-inventory-submodule-nav">
+        <div class="tabs-header submodule-nav-header" role="tablist" aria-label="Sub-Module Navigation">
+          ${subModuleTabs.map(t => `
+            <button 
+              type="button"
+              role="tab"
+              aria-selected="${this.activeTab === t.key ? 'true' : 'false'}"
+              class="tab-btn submodule-tab-btn ${this.activeTab === t.key ? 'active' : ''}" 
+              data-key="${t.key}"
+              onclick="window.StoreInventoryModule.switchTab('${t.key}')"
+              title="${t.label}"
+            >
+              <span>${t.icon ? `${t.icon} ` : ''}${t.label}</span>
+            </button>
+          `).join('')}
+        </div>
       </div>
 
       <!-- 3. Active Tab Sub-View Container -->
@@ -183,6 +187,28 @@ window.StoreInventoryModule = {
     }
     this.activeTab = tab;
     this.searchTerm = '';
+    if (window.OrgLocationModule) {
+      window.OrgLocationModule.searchTerm = '';
+      window.OrgLocationModule.parentFilter = 'ALL';
+    }
+    if (typeof window !== 'undefined' && window.PaginationHelper) {
+      const pagKeyMap = { LOCATIONS: 'locations', RACKS: 'racks', SHELVES: 'shelves', BINS: 'bins' };
+      if (pagKeyMap[tab]) window.PaginationHelper.reset(pagKeyMap[tab]);
+    }
+
+    // Immediate visual underline & active state feedback without waiting for route re-render
+    const navHeader = document.querySelector('#store-inventory-submodule-nav .submodule-nav-header') || document.querySelector('.submodule-nav-header');
+    if (navHeader) {
+      navHeader.querySelectorAll('.submodule-tab-btn, .tab-btn').forEach(btn => {
+        const isMatch = btn.getAttribute('data-key') === tab;
+        btn.classList.toggle('active', isMatch);
+        btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      });
+      if (typeof window.scrollActiveSubModuleIntoView === 'function') {
+        window.scrollActiveSubModuleIntoView(navHeader.closest('.submodule-nav-wrapper') || navHeader);
+      }
+    }
+
     const hashRouteMap = {
       STORE_MASTER: '#/store-master',
       LOCATIONS: '#/storage-locations',
@@ -191,6 +217,7 @@ window.StoreInventoryModule = {
       BINS: '#/bins',
       ITEM_DASHBOARD: '#/item-dashboard',
       ITEM_MASTER: '#/item-master',
+      TGP_MASTER: '#/tgp-master',
       SERVICE_MASTER: '#/service-master',
       ITEM_CATEGORIES: '#/item-categories',
       ITEM_SUBCATEGORIES: '#/item-categories',
@@ -200,9 +227,6 @@ window.StoreInventoryModule = {
       UOM_MASTER: '#/uom-master',
       HSN_MASTER: '#/hsn-master',
       JOB_CARD_WORKFLOW: '#/job-card-parts',
-      PHYSICAL_COUNT: '#/stock-counts',
-      WARRANTY_SCRAP: '#/warranty-scrap',
-      INVENTORY_RULES: '#/inventory-rules',
       STOCK_LEDGER: '#/stock-ledger'
     };
     if (hashRouteMap[tab] && window.location.hash !== hashRouteMap[tab]) {
@@ -241,6 +265,13 @@ window.StoreInventoryModule = {
   },
 
   postRender() {
+    if (typeof window.initSubModuleNav === 'function') {
+      window.initSubModuleNav(document.getElementById('store-inventory-submodule-nav'));
+    }
+    if (typeof window.scrollActiveSubModuleIntoView === 'function') {
+      setTimeout(() => window.scrollActiveSubModuleIntoView(document.getElementById('store-inventory-submodule-nav')), 30);
+    }
+
     // Keep search input focused if typing
     const searchInput = document.getElementById('store-sub-search') || 
                         document.getElementById('org-search-input') || 
@@ -312,14 +343,14 @@ window.StoreInventoryModule = {
           return window.ItemSetupModule.renderHsnTab();
         }
         return '<div>HSN/SAC Master</div>';
+      case 'TGP_MASTER':
+        if (window.TgpMasterModule && typeof window.TgpMasterModule.renderTabHtml === 'function') {
+          setTimeout(() => { if (window.TgpMasterModule && typeof window.TgpMasterModule.updateSimulator === 'function') window.TgpMasterModule.updateSimulator(); }, 20);
+          return window.TgpMasterModule.renderTabHtml();
+        }
+        return '<div>TGP Configuration</div>';
       case 'JOB_CARD_WORKFLOW':
         return this.renderJobCardWorkflowTab();
-      case 'PHYSICAL_COUNT':
-        return this.renderPhysicalCountTab();
-      case 'WARRANTY_SCRAP':
-        return this.renderWarrantyScrapTab();
-      case 'INVENTORY_RULES':
-        return this.renderInventoryRulesTab();
       case 'STOCK_LEDGER':
         return this.renderStockLedgerTab();
       default:
@@ -1314,6 +1345,7 @@ window.StoreInventoryModule = {
                 <thead>
                   <tr>
                     <th>Item Code & Description</th>
+                    <th class="text-center">Batch / Lot #</th>
                     <th class="text-center">Required Qty</th>
                     <th class="text-center">Reserved Qty</th>
                     <th class="text-center">Issued Qty</th>
@@ -1344,12 +1376,17 @@ window.StoreInventoryModule = {
                           <div class="cell-mono cell-strong" style="color: var(--primary-300);">${p.item_code}</div>
                           <div style="font-size: 12px; font-weight: 600;">${p.item_name}</div>
                         </td>
+                        <td class="text-center">
+                          <span class="cell-mono font-bold" style="font-size: 11px; color: var(--accent-300); background: rgba(99, 102, 241, 0.1); padding: 1px 6px; border-radius: 4px; white-space: nowrap;">
+                            ${p.batch_number || p.batch_no || 'LOT-GEN'}
+                          </span>
+                        </td>
                         <td class="text-center cell-mono" style="font-weight: 700; font-size: 13px;">${p.qty}</td>
                         <td class="text-center cell-mono" style="color: var(--color-warning); font-weight: 600;">${p.reserved_qty || 0}</td>
                         <td class="text-center cell-mono" style="color: var(--primary-300); font-weight: 600;">${p.issued_qty || 0}</td>
                         <td class="text-center cell-mono" style="color: var(--color-success); font-weight: 600;">${p.returned_qty || 0}</td>
                         <td>
-                          <span class="cell-mono" style="font-size: 11px; font-weight: 600; color: var(--accent-300);">${p.bin_id || 'BIN-PUN-A01'}</span>
+                          <span class="cell-mono" style="font-size: 11px; font-weight: 600; color: var(--accent-300);">${(window.DB && typeof window.DB.resolveItemMappedBin === 'function' ? window.DB.resolveItemMappedBin(p.item_id || p.item_code, p.bin_id).bin_code : p.bin_id) || 'Unassigned'}</span>
                         </td>
                         <td>
                           <div style="font-size: 11px; font-family: var(--font-mono);">
@@ -1472,476 +1509,53 @@ window.StoreInventoryModule = {
 
 
   // =========================================================================
-  // TAB 7: PHYSICAL STOCK COUNT & VARIANCE ADJUSTMENTS
-  // =========================================================================
-  renderPhysicalCountTab() {
-    const plantId = window.State.currentPlantId;
-    const allSessions = window.DB.getAll('stockCountSessions') || [];
-    const sessions = allSessions.filter(s => {
-      if (s.store_id && !window.DB.isWarehouseActive(s.store_id)) return false;
-      const wh = window.DB.getById('warehouses', s.store_id);
-      const sPlantId = wh ? wh.plant_id : null;
-      if (sPlantId && !window.DB.isPlantActive(sPlantId)) return false;
-      return plantId === 'ALL' || !sPlantId || sPlantId === plantId;
-    });
-    const stores = window.DB.getActiveWarehouses(plantId === 'ALL' ? undefined : plantId);
-
-    return `
-      <div class="content-card">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
-          <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">
-            Physical Stock Counting & Discrepancy Reconciliation (BRD §6.20)
-          </div>
-
-          <div>
-            <button class="btn btn-primary btn-sm" onclick="window.StoreInventoryModule.showStartCountSessionModal()">
-              <span>📸 Freeze & Start New Stock Count</span>
-            </button>
-          </div>
-        </div>
-
-        <div style="background: rgba(99, 102, 241, 0.05); border-left: 3px solid var(--primary-500); padding: 8px 14px; margin-bottom: 14px; font-size: 11.5px; color: var(--text-secondary);">
-          <strong>Physical Count Workflow (BRD §6.20):</strong> Snapshot Freeze &rarr; Physical Counting &rarr; Enter Count &rarr; Real-Time Variance Calculation (Variance = Physical Qty - System Qty) &rarr; Final Approval & Auto-Adjust.
-        </div>
-
-        ${sessions.map(s => {
-          const isFinal = s.status === 'FINALIZED';
-          return `
-            <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 14px; margin-bottom: 16px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-                <div>
-                  <span class="cell-mono cell-strong" style="font-size: 13px; color: var(--primary-300);">${s.session_no}</span>
-                  <span style="font-size: 13px; font-weight: 700; color: var(--text-primary); margin-left: 8px;">🏬 ${s.store_name}</span>
-                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
-                    Frozen: ${window.formatDateTime(s.freeze_timestamp)} &bull; Auditor: ${s.auditor}
-                  </div>
-                </div>
-
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <span class="badge ${isFinal ? 'badge-success' : 'badge-warning'}" style="font-size: 10px;">${s.status}</span>
-                  ${!isFinal ? `
-                    <button class="btn btn-sm btn-primary" onclick="window.StoreInventoryModule.finalizeCountAction('${s.id}')">
-                      ⚖️ Finalize & Post Adjustments
-                    </button>
-                  ` : `
-                    <span style="font-size: 11px; color: var(--color-success); font-weight: 600;">✓ Adjustments Posted</span>
-                  `}
-                </div>
-              </div>
-
-              <!-- Item Count Variance Table -->
-              <div class="table-responsive">
-                <table class="data-table" style="font-size: 11.5px;">
-                  <thead>
-                    <tr>
-                      <th>Item Description</th>
-                      <th class="text-center">System Snapshot Qty</th>
-                      <th class="text-center">Physical Counted Qty</th>
-                      <th class="text-center">Variance (Diff)</th>
-                      <th class="text-right">Unit Valuation</th>
-                      <th class="text-right">Variance Value</th>
-                      <th>Variance Analysis & Reason</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${s.items.map(it => {
-                      const isShort = it.variance < 0;
-                      const isExcess = it.variance > 0;
-                      return `
-                        <tr>
-                          <td style="font-weight: 600;">${it.item_name}</td>
-                          <td class="text-center cell-mono">${it.system_qty}</td>
-                          <td class="text-center cell-mono" style="font-weight: 700;">${it.physical_qty}</td>
-                          <td class="text-center cell-mono" style="font-weight: 700; color: ${isShort ? 'var(--color-danger)' : (isExcess ? 'var(--color-success)' : 'var(--text-muted)')};">
-                            ${it.variance > 0 ? '+' + it.variance : it.variance}
-                          </td>
-                          <td class="text-right cell-mono">₹${it.unit_cost}</td>
-                          <td class="text-right cell-mono" style="font-weight: 700; color: ${it.variance_value < 0 ? 'var(--color-danger)' : (it.variance_value > 0 ? 'var(--color-success)' : 'var(--text-muted)')};">
-                            ${it.variance_value !== 0 ? '₹' + it.variance_value : '₹0'}
-                          </td>
-                          <td style="font-size: 11px; color: var(--text-secondary);">${it.reason || 'Variance recorded'}</td>
-                        </tr>
-                      `;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-  },
-
-  finalizeCountAction(sessionId) {
-    try {
-      window.DB.finalizeStockCount(sessionId, null, true);
-      window.State.showToast('Physical count finalized and stock adjustments automatically posted to inventory balances!');
-      this.render();
-    } catch (e) {
-      window.State.showToast(e.message, 'error');
-    }
-  },
-
-  // =========================================================================
-  // TAB 8: WARRANTY & SCRAP STORES MANAGEMENT
-  // =========================================================================
-  renderWarrantyScrapTab() {
-    const plantId = window.State.currentPlantId;
-    const allClaims = window.DB.getAll('warrantyClaims') || [];
-    const claims = allClaims.filter(c => {
-      if (c.store_id && !window.DB.isWarehouseActive(c.store_id)) return false;
-      const wh = window.DB.getById('warehouses', c.store_id);
-      const cPlantId = c.plant_id || (wh ? wh.plant_id : null);
-      if (cPlantId && !window.DB.isPlantActive(cPlantId)) return false;
-      return plantId === 'ALL' || !cPlantId || cPlantId === plantId;
-    });
-    const allScraps = window.DB.getAll('scrapDisposals') || [];
-    const scraps = allScraps.filter(s => {
-      if (s.store_id && !window.DB.isWarehouseActive(s.store_id)) return false;
-      const wh = window.DB.getById('warehouses', s.store_id);
-      const sPlantId = s.plant_id || (wh ? wh.plant_id : null);
-      if (sPlantId && !window.DB.isPlantActive(sPlantId)) return false;
-      return plantId === 'ALL' || !sPlantId || sPlantId === plantId;
-    });
-
-    return `
-      <div class="content-card">
-        <!-- Sub-Tabs: Warranty vs Scrap -->
-        <div style="display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px;">
-          <button 
-            class="btn ${this.warrantySubTab === 'WARRANTY' ? 'btn-primary' : 'btn-outline'} btn-sm" 
-            onclick="window.StoreInventoryModule.setWarrantySubTab('WARRANTY')"
-          >
-            🛡️ OEM Warranty Store (Defective Parts & Claims)
-          </button>
-          <button 
-            class="btn ${this.warrantySubTab === 'SCRAP' ? 'btn-primary' : 'btn-outline'} btn-sm" 
-            onclick="window.StoreInventoryModule.setWarrantySubTab('SCRAP')"
-          >
-            ♻️ Scrap & Salvage Disposal Store
-          </button>
-        </div>
-
-        ${this.warrantySubTab === 'WARRANTY' ? `
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">
-              Dedicated Warranty Store & OEM Settlement Claims (BRD §6.16)
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="window.StoreInventoryModule.showRaiseWarrantyClaimModal()">
-              + Raise Warranty Claim
-            </button>
-          </div>
-
-          <div style="background: rgba(99, 102, 241, 0.05); border-left: 3px solid var(--primary-500); padding: 8px 14px; margin-bottom: 12px; font-size: 11.5px; color: var(--text-secondary);">
-            <strong>Warranty Tracking Flow (BRD §17.3):</strong> Job Card Part Replaced &rarr; Defective Part &rarr; Warranty Store &rarr; OEM Claim &rarr; Inspection &rarr; Replacement / Credit Note.
-          </div>
-
-          <div class="table-responsive">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Claim # & Date</th>
-                  <th>Job Card & Vehicle</th>
-                  <th>Defective Part Description</th>
-                  <th>OEM Manufacturer</th>
-                  <th class="text-right">Claim Value</th>
-                  <th>Defect Diagnostic Reason</th>
-                  <th>Claim Status</th>
-                  <th>Resolution</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${claims.map(c => `
-                  <tr>
-                    <td>
-                      <div class="cell-mono cell-strong" style="color: var(--primary-300);">${c.claim_no}</div>
-                      <div style="font-size: 10.5px; color: var(--text-muted);">${window.formatDate(c.claim_date)}</div>
-                    </td>
-                    <td>
-                      <div style="font-weight: 600; font-size: 12px;">${c.vehicle_reg_no}</div>
-                      <div style="font-size: 10.5px; color: var(--text-muted); font-family: var(--font-mono);">${c.job_card_id} &bull; ${c.customer_name}</div>
-                    </td>
-                    <td>
-                      <div style="font-weight: 600; font-size: 12px;">${c.item_name}</div>
-                      <div style="font-size: 10px; color: var(--text-muted); font-family: var(--font-mono);">Batch: ${c.batch_no}</div>
-                    </td>
-                    <td>
-                      <div style="font-size: 12px; font-weight: 500;">${c.oem_manufacturer}</div>
-                    </td>
-                    <td class="text-right cell-mono" style="font-weight: 600;">₹${c.claim_amount}</td>
-                    <td>
-                      <div style="font-size: 11px; color: var(--text-secondary); max-width: 220px;">${c.defect_reason}</div>
-                    </td>
-                    <td>
-                      <span class="badge ${c.status === 'APPROVED' ? 'badge-success' : 'badge-warning'}" style="font-size: 10px;">
-                        ${c.status}
-                      </span>
-                    </td>
-                    <td>
-                      <div style="font-size: 11px; color: var(--color-success); font-weight: 600;">${c.resolution}</div>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        ` : `
-          <!-- SCRAP STORE VIEW -->
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">
-              Scrap Management & Authorized Disposal Ledger (BRD §6.17 & §17.4)
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="window.StoreInventoryModule.showCreateScrapDisposalModal()">
-              + Record Scrap Disposal
-            </button>
-          </div>
-
-          <div style="background: rgba(99, 102, 241, 0.05); border-left: 3px solid var(--primary-500); padding: 8px 14px; margin-bottom: 12px; font-size: 11.5px; color: var(--text-secondary);">
-            <strong>Scrap Disposal Workflow (BRD §17.4):</strong> Workshop Defective Part &rarr; Scrap Store &rarr; Authorizing Gate Pass &rarr; Recycler Weigh-in & Settlement.
-          </div>
-
-          <div class="table-responsive">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Disposal Gate Pass #</th>
-                  <th>Scrap Description</th>
-                  <th>Category</th>
-                  <th class="text-center">Weight / Qty</th>
-                  <th class="text-right">Valuation Amount</th>
-                  <th>Authorized By</th>
-                  <th>Recycler / Buyer</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${scraps.map(s => `
-                  <tr>
-                    <td>
-                      <div class="cell-mono cell-strong" style="color: var(--primary-300);">${s.disposal_no}</div>
-                      <div style="font-size: 10.5px; color: var(--text-muted); font-family: var(--font-mono);">${s.gate_pass_no} &bull; ${window.formatDate(s.disposal_date)}</div>
-                    </td>
-                    <td>
-                      <div style="font-weight: 600; font-size: 12px;">${s.scrap_type}</div>
-                      <div style="font-size: 10.5px; color: var(--text-muted);">${s.reason}</div>
-                    </td>
-                    <td>
-                      <span class="badge badge-subtle" style="font-size: 10px;">${s.category}</span>
-                    </td>
-                    <td class="text-center cell-mono" style="font-weight: 700;">${s.qty_kg} kg</td>
-                    <td class="text-right cell-mono" style="font-weight: 600; color: var(--color-success);">₹${s.valuation_amount}</td>
-                    <td>
-                      <div style="font-size: 11.5px;">${s.authorized_by}</div>
-                    </td>
-                    <td>
-                      <div style="font-weight: 500; font-size: 11.5px;">${s.buyer_name}</div>
-                      <div style="font-size: 10px; color: var(--text-muted);">${s.disposal_method}</div>
-                    </td>
-                    <td>
-                      <span class="badge ${s.status === 'DISPOSED' ? 'badge-success' : 'badge-warning'}" style="font-size: 10px;">
-                        ${s.status}
-                      </span>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        `}
-      </div>
-    `;
-  },
-
-  setWarrantySubTab(tab) {
-    this.warrantySubTab = tab;
-    this.render();
-  },
-
-  // =========================================================================
-  // TAB 9: CONFIGURABLE INVENTORY RULES & STORE ACCESS
-  // =========================================================================
-  renderInventoryRulesTab() {
-    const rules = window.DB.getAll('inventoryRules') || {};
-    const users = window.DB.getAll('users') || [];
-    const stores = window.DB.getAll('warehouses') || [];
-
-    return `
-      <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: start;">
-        <!-- Left: Global System Inventory Rules Form -->
-        <div class="content-card">
-          <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-            <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">
-              Global Store & Inventory Master Policy Rules (BRD §6.11)
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="window.StoreInventoryModule.saveRulesForm()">
-              💾 Save Global Rules
-            </button>
-          </div>
-
-          <form id="global-inventory-rules-form" onsubmit="event.preventDefault(); window.StoreInventoryModule.saveRulesForm();">
-            <div style="display: flex; flex-direction: column; gap: 14px;">
-              
-              <!-- Rule: Negative Stock -->
-              <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px; display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                  <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Allow Negative Stock (Rule BR-010)</div>
-                  <div style="font-size: 11px; color: var(--text-muted);">When disabled, system strictly prevents issuing parts exceeding available inventory.</div>
-                </div>
-                <input type="checkbox" name="allow_negative_stock" ${rules.allow_negative_stock ? 'checked' : ''} style="width: 20px; height: 20px;" />
-              </div>
-
-              <!-- Rule: Backdated Transactions -->
-              <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px; display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                  <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Allow Backdated Transactions</div>
-                  <div style="font-size: 11px; color: var(--text-muted);">Restrict transactions dated prior to current business day.</div>
-                </div>
-                <input type="checkbox" name="allow_backdated_transactions" ${rules.allow_backdated_transactions ? 'checked' : ''} style="width: 20px; height: 20px;" />
-              </div>
-
-              <!-- Rule: Stock Reservation -->
-              <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px; display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                  <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Enforce Job Card Stock Reservation</div>
-                  <div style="font-size: 11px; color: var(--text-muted);">Exclude reserved parts from available-to-use balance (BRD §6.13).</div>
-                </div>
-                <input type="checkbox" name="stock_reservation_enabled" ${rules.stock_reservation_enabled ? 'checked' : ''} style="width: 20px; height: 20px;" />
-              </div>
-
-              <!-- Rule: Bin Mandatory -->
-              <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px; display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                  <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Mandatory Bin Location for Storage (Rule BR-018)</div>
-                  <div style="font-size: 11px; color: var(--text-muted);">Require physical Bin/Rack selection during receipt, transfer, and issue.</div>
-                </div>
-                <input type="checkbox" name="bin_mandatory_enabled" ${rules.bin_mandatory_enabled ? 'checked' : ''} style="width: 20px; height: 20px;" />
-              </div>
-
-              <!-- Rule: Batch & Serial Tracking -->
-              <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px; display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                  <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Serial & Battery Tracking</div>
-                  <div style="font-size: 11px; color: var(--text-muted);">Enforce serial number recording for batteries and high-value components.</div>
-                </div>
-                <input type="checkbox" name="serial_tracking_enabled" ${rules.serial_tracking_enabled ? 'checked' : ''} style="width: 20px; height: 20px;" />
-              </div>
-
-              <!-- Rule: Approvals -->
-              <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px; display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                  <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Require Scrap & Adjustment Manager Approval</div>
-                  <div style="font-size: 11px; color: var(--text-muted);">Enforce tiered approval workflow before ledger posting (Rule BR-011).</div>
-                </div>
-                <input type="checkbox" name="scrap_approval_required" ${rules.scrap_approval_required ? 'checked' : ''} style="width: 20px; height: 20px;" />
-              </div>
-
-            </div>
-          </form>
-        </div>
-
-        <!-- Right: Store User & Technician Scoping Matrix -->
-        <div class="content-card">
-          <div style="font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">
-            User & Technician Store Authorization (BRD §6.21 & BR-012)
-          </div>
-          <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">
-            Store operators and technicians can only transact against permitted stores.
-          </div>
-
-          <div class="table-responsive">
-            <table class="data-table" style="font-size: 11.5px;">
-              <thead>
-                <tr>
-                  <th>User / Technician</th>
-                  <th>Role</th>
-                  <th>Permitted Stores</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>
-                    <div style="font-weight: 600;">Rajesh Sharma</div>
-                    <div style="font-size: 10px; color: var(--text-muted);">USR-002</div>
-                  </td>
-                  <td><span class="badge badge-primary" style="font-size: 9.5px;">Store Manager</span></td>
-                  <td><span class="badge badge-subtle">Main Store, Spare Parts</span></td>
-                </tr>
-                <tr>
-                  <td>
-                    <div style="font-weight: 600;">Santosh Shinde</div>
-                    <div style="font-size: 10px; color: var(--text-muted);">USR-004</div>
-                  </td>
-                  <td><span class="badge badge-warning" style="font-size: 9.5px;">Technician</span></td>
-                  <td><span class="badge badge-subtle">Workshop Floor, Spare Parts</span></td>
-                </tr>
-                <tr>
-                  <td>
-                    <div style="font-weight: 600;">Suresh Nair</div>
-                    <div style="font-size: 10px; color: var(--text-muted);">USR-006</div>
-                  </td>
-                  <td><span class="badge badge-subtle" style="font-size: 9.5px;">Yard In-Charge</span></td>
-                  <td><span class="badge badge-subtle">Scrap Store, Warranty Store</span></td>
-                </tr>
-                <tr>
-                  <td>
-                    <div style="font-weight: 600;">Pravin Patil</div>
-                    <div style="font-size: 10px; color: var(--text-muted);">USR-001</div>
-                  </td>
-                  <td><span class="badge badge-success" style="font-size: 9.5px;">System Administrator</span></td>
-                  <td><span class="badge badge-success">All Stores (Global Access)</span></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    `;
-  },
-
-  saveRulesForm() {
-    const form = document.getElementById('global-inventory-rules-form');
-    if (!form) return;
-
-    const checkboxes = form.querySelectorAll('input[type="checkbox"]');
-    const updated = {};
-    checkboxes.forEach(cb => {
-      updated[cb.name] = cb.checked;
-    });
-
-    window.DB.saveInventoryRules(updated);
-    window.State.showToast('Global inventory policy rules successfully saved and activated!');
-    this.render();
-  },
-
-  // =========================================================================
   // TAB 10: LIVE STOCK LEDGER & VALUATION
   // =========================================================================
   renderStockLedgerTab() {
+    if (window.GoodsReceiptModule && typeof window.GoodsReceiptModule.reconcileAllApprovedGRNs === 'function') {
+      try {
+        window.GoodsReceiptModule.reconcileAllApprovedGRNs();
+      } catch (err) {}
+    }
     const plantId = window.State.currentPlantId;
     const allBalances = window.DB.getAll('inventoryBalances') || [];
     const balances = allBalances.filter(b => {
-      if (!window.DB.isPlantActive(b.plant_id)) return false;
-      return plantId === 'ALL' || b.plant_id === plantId;
+      if (b.plant_id && !window.DB.isPlantActive(b.plant_id)) return false;
+      return true;
     });
     const items = window.DB.getAll('items') || [];
-    const stores = window.DB.getActiveWarehouses(plantId === 'ALL' ? undefined : plantId);
+    const stores = (window.DB.getAll('warehouses') || []).filter(w => {
+      if (w.status === 'Inactive') return false;
+      if (w.plant_id && !window.DB.isPlantActive(w.plant_id)) return false;
+      return true;
+    });
     const bins = window.DB.getAll('bins') || [];
     const auditLogs = window.DB.getAll('auditLogs') || [];
 
+    const getTransitQty = (b) => (window.DB && typeof window.DB.getBalanceTransitQty === 'function')
+      ? window.DB.getBalanceTransitQty(b)
+      : Number(b.in_transit ?? b.quantity_in_transit ?? b.transit_qty ?? b.reserved ?? 0);
+    const getBatchNo = (b) => (window.DB && typeof window.DB.getBalanceBatchNumber === 'function')
+      ? window.DB.getBalanceBatchNumber(b)
+      : (String(b.batch_number || b.batch_no || '').trim() || 'LOT-GEN');
+
     const totalValuation = balances.reduce((sum, b) => sum + ((b.on_hand || 0) * (b.valuation_rate || 0)), 0);
     const totalQty = balances.reduce((sum, b) => sum + (b.on_hand || 0), 0);
-    const totalReserved = balances.reduce((sum, b) => sum + (b.reserved || 0), 0);
+    const totalTransit = balances.reduce((sum, b) => sum + getTransitQty(b), 0);
     const totalAvailable = balances.reduce((sum, b) => sum + (b.available || 0), 0);
 
     const filtered = balances.filter(b => {
-      if (this.storeFilter !== 'ALL' && b.warehouse_id !== this.storeFilter) return false;
+      if (this.storeFilter !== 'ALL' && b.warehouse_id !== this.storeFilter && b.store_id !== this.storeFilter) return false;
       if (this.searchTerm) {
-        const it = items.find(i => i.id === b.item_id) || {};
-        const q = this.searchTerm;
-        if (!(it.code || '').toLowerCase().includes(q) && !(it.name || '').toLowerCase().includes(q)) return false;
+        const it = items.find(i => i.id === b.item_id || i.code === (b.item_code || b.item_id)) || {};
+        const q = this.searchTerm.toLowerCase();
+        if (!(it.code || b.item_code || '').toLowerCase().includes(q) && !(it.name || b.item_name || '').toLowerCase().includes(q) && !getBatchNo(b).toLowerCase().includes(q)) return false;
       }
       return true;
+    }).sort((a, b) => {
+      const codeCmp = String(a.item_code || a.item_id || '').localeCompare(String(b.item_code || b.item_id || ''));
+      if (codeCmp !== 0) return codeCmp;
+      return getBatchNo(a).localeCompare(getBatchNo(b));
     });
 
     return `
@@ -1962,9 +1576,9 @@ window.StoreInventoryModule = {
         </div>
 
         <div class="content-card" style="margin: 0; padding: 14px; text-align: center;">
-          <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Job Card Reserved Stock</div>
+          <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Transit Stock</div>
           <div class="cell-mono" style="font-size: 22px; font-weight: 700; color: var(--color-warning); margin-top: 4px;">
-            ${totalReserved.toLocaleString('en-IN')} units
+            ${totalTransit.toLocaleString('en-IN')} units
           </div>
         </div>
 
@@ -2009,7 +1623,7 @@ window.StoreInventoryModule = {
                 <th>Item Code & Name</th>
                 <th>Batch / Serial #</th>
                 <th class="text-center">On-Hand Stock</th>
-                <th class="text-center">Reserved</th>
+                <th class="text-center">Transit</th>
                 <th class="text-center">Available Stock</th>
                 <th class="text-right">Valuation Rate</th>
                 <th class="text-right">Total Line Value</th>
@@ -2018,9 +1632,13 @@ window.StoreInventoryModule = {
             </thead>
             <tbody>
               ${filtered.map(b => {
-                const st = stores.find(s => s.id === b.warehouse_id) || { name: b.warehouse_id };
-                const it = items.find(i => i.id === b.item_id) || { code: b.item_id, name: b.item_id };
-                const bn = bins.find(bin => bin.id === b.bin_id) || { code: b.bin_id || 'BIN-01' };
+                const st = stores.find(s => s.id === (b.warehouse_id || b.store_id)) || { name: b.warehouse_id || b.store_id || 'Store' };
+                const it = items.find(i => i.id === b.item_id || i.code === (b.item_code || b.item_id)) || { code: b.item_code || b.item_id, name: b.item_name || 'Material Item' };
+                const mappedLedgerBin = (window.DB && typeof window.DB.resolveItemMappedBin === 'function')
+                  ? window.DB.resolveItemMappedBin(it, b.bin_id || b.bin_code)
+                  : { bin_code: (bins.find(bin => bin.id === b.bin_id)?.code || b.bin_id || '') };
+                const batchNo = getBatchNo(b);
+                const transitQty = getTransitQty(b);
                 const lineVal = (b.on_hand || 0) * (b.valuation_rate || 0);
 
                 return `
@@ -2030,18 +1648,18 @@ window.StoreInventoryModule = {
                       <div style="font-size: 10px; color: var(--text-muted); font-family: var(--font-mono);">${st.code || st.id}</div>
                     </td>
                     <td>
-                      <div class="cell-mono cell-strong" style="color: var(--accent-300); font-size: 11px;">${bn.code || b.bin_id}</div>
+                      <div class="cell-mono cell-strong" style="color: var(--accent-300); font-size: 11px;">${mappedLedgerBin.bin_code || 'Unassigned'}</div>
                     </td>
                     <td>
                       <div class="cell-mono cell-strong" style="color: var(--primary-300);">${it.code}</div>
                       <div style="font-size: 12px; font-weight: 500;">${it.name}</div>
                     </td>
                     <td>
-                      <div class="cell-mono" style="font-size: 11px;">${b.batch_number || 'LOT-GEN'}</div>
+                      <div class="cell-mono" style="font-size: 11px;">${batchNo}</div>
                       ${b.serial_number ? `<div style="font-size: 10px; color: var(--text-muted); font-family: var(--font-mono);">SN: ${b.serial_number}</div>` : ''}
                     </td>
                     <td class="text-center cell-mono" style="font-weight: 700;">${b.on_hand}</td>
-                    <td class="text-center cell-mono" style="color: var(--color-warning); font-weight: 600;">${b.reserved}</td>
+                    <td class="text-center cell-mono" style="color: var(--color-warning); font-weight: 600;">${transitQty}</td>
                     <td class="text-center cell-mono" style="color: ${b.available > 0 ? 'var(--color-success)' : 'var(--color-danger)'}; font-weight: 700;">
                       ${b.available}
                     </td>
@@ -2488,8 +2106,8 @@ window.StoreInventoryModule = {
           
           <!-- Row 1: Store Code, Store Name, Store Address -->
           <div class="form-group" style="margin-bottom: 0;">
-            <label class="form-label" style="font-size: 11.5px; font-weight: 600; margin-bottom: 3px;">Store Code</label>
-            <input type="text" class="form-control cell-mono" value="${store.code || store.id}" disabled style="height: 35px; font-size: 12px; max-width: 220px;" />
+            <label class="form-label" style="font-size: 11.5px; font-weight: 600; margin-bottom: 3px;">Store Code <span style="color: var(--color-danger)">*</span></label>
+            <input type="text" id="cfg-store-code" class="form-control cell-mono" value="${store.code || store.id}" placeholder="e.g. MSC-002" style="height: 35px; font-size: 12px; max-width: 220px; text-transform: uppercase;" required />
           </div>
 
           <div class="form-group" style="margin-bottom: 0;">
@@ -2672,6 +2290,8 @@ window.StoreInventoryModule = {
     const store = window.DB.getById('warehouses', storeId);
     if (!store) return;
 
+    const codeEl = document.getElementById('cfg-store-code');
+    const code = codeEl ? codeEl.value.trim().toUpperCase() : (store.code || store.id);
     const name = document.getElementById('cfg-store-name').value.trim();
     const gstin = document.getElementById('cfg-store-gstin') ? document.getElementById('cfg-store-gstin').value.trim().toUpperCase() : '';
     const manager = document.getElementById('cfg-store-manager').value.trim();
@@ -2685,6 +2305,17 @@ window.StoreInventoryModule = {
     const checkedFacs = Array.from(document.querySelectorAll('input[name="cfg-store-facility"]:checked')).map(el => el.value);
     if (checkedFacs.length === 0) {
       window.State.showToast('At least one facility must be mapped to the store (STR-BR-07).', 'error');
+      return;
+    }
+
+    if (!code) {
+      window.State.showToast('Store Code is required (STR-BR-01).', 'error');
+      return;
+    }
+
+    const allStoresForCode = window.DB.getAll('warehouses') || [];
+    if (allStoresForCode.some(s => s.id !== storeId && (s.code || '').toLowerCase() === code.toLowerCase())) {
+      window.State.showToast(`Store code "${code}" already exists. Store Code must be unique (STR-BR-01).`, 'error');
       return;
     }
 
@@ -2715,6 +2346,8 @@ window.StoreInventoryModule = {
       store.parent_store_id = parentEl.value || null;
     }
 
+    const oldCode = store.code;
+    store.code = code;
     store.name = name;
     store.facility_ids = checkedFacs;
     store.plant_id = checkedFacs[0] || 'PLANT-01';
@@ -2733,19 +2366,15 @@ window.StoreInventoryModule = {
     if (window.DB && typeof window.DB.syncWarehouseToBackend === 'function') {
       window.DB.syncWarehouseToBackend(store, 'PUT');
     }
-    window.DB.logStoreAudit(storeId, 'STORE_UPDATE', `Updated store details, facility mapping (${checkedFacs.length} facilities), and status to ${status}`);
+    window.DB.logStoreAudit(storeId, 'STORE_UPDATE', `Updated store details, store code (${oldCode} -> ${code}), facility mapping (${checkedFacs.length} facilities), and status to ${status}`);
 
     window.State.showToast(`Store details for "${name}" updated successfully!`);
     this.render();
     this.switchConfigTab('DETAILS');
   },
 
-  // Configuration Tab 2: Transactions (BRD §7.2: 12 Screens)
-  renderStoreConfigScreens(store) {
-    const screenMap = window.DB.getStoreScreenMapping(store.id);
-
-    const SCREENS_CONFIG = [
-      { code: 'REQUISITIONS', name: 'Requisitions', icon: '📝', domain: 'Procurement', desc: 'Raise replenishment demand for stock replenishment' },
+  getStoreScreensMetadata() {
+    return [
       { code: 'PURCHASE_ORDERS', name: 'Purchase Orders (PO)', icon: '🛒', domain: 'Procurement', desc: 'Issue direct vendor purchase orders' },
       { code: 'GRN', name: 'Goods Receipt Notes (GRN)', icon: '📥', domain: 'Procurement', desc: 'Inward physical spare parts shipments from suppliers' },
       { code: 'OPENING_BALANCE', name: 'Opening Balance', icon: '⚖️', domain: 'Procurement', desc: 'Initial baseline stock upload and opening reconciliation' },
@@ -2758,6 +2387,15 @@ window.StoreInventoryModule = {
       { code: 'STOCK_RETURN', name: 'Stock Return', icon: '↩️', domain: 'Workshop Operations', desc: 'Return of unused departmental parts back to store inventory' },
       { code: 'STOCK_CONSUMPTION', name: 'Stock Consumption', icon: '⛽', domain: 'Workshop Operations', desc: 'Direct floor expensing of lubricants, fluids & consumables' }
     ];
+  },
+
+  // Configuration Tab 2: Transactions (BRD §7.2: 11 Screens + Per-Store Qty & Decimal Rules)
+  renderStoreConfigScreens(store) {
+    const screenMap = window.DB.getStoreScreenMapping(store.id);
+    const rulesMap = (typeof window.DB.getStoreTransactionRules === 'function')
+      ? window.DB.getStoreTransactionRules(store.id)
+      : {};
+    const SCREENS_CONFIG = this.getStoreScreensMetadata();
 
     return `
       <div style="margin-top: 4px;">
@@ -2774,30 +2412,565 @@ window.StoreInventoryModule = {
           </button>
         </div>
 
-        <!-- Transactions List (All screens in one column on one side) -->
-        <form id="store-screens-form" style="max-width: 480px;">
+        <!-- Transactions List -->
+        <form id="store-screens-form" style="width: 100%; max-width: 100%;">
           <div style="display: flex; flex-direction: column; gap: 8px;">
             ${SCREENS_CONFIG.map(s => {
               const isChecked = !!screenMap[s.code];
+              const rule = (typeof window.DB.normalizeStoreTransactionRule === 'function')
+                ? window.DB.normalizeStoreTransactionRule(rulesMap[s.code])
+                : { min_qty: 1, max_qty: 999, allow_decimal: false, decimal_places: 2, configured: false };
+              const summaryText = (typeof window.DB.formatStoreTransactionRuleSummary === 'function')
+                ? window.DB.formatStoreTransactionRuleSummary(rule)
+                : `Min: ${rule.min_qty} | Max: ${rule.max_qty} | ${rule.allow_decimal ? `Decimal (${rule.decimal_places})` : 'Whole Qty'}`;
+              const badgeStyle = rule.configured
+                ? 'background: rgba(99, 102, 241, 0.12); color: var(--primary-500, #4f46e5); border: 1px solid rgba(99, 102, 241, 0.28);'
+                : 'background: rgba(148, 163, 184, 0.12); color: var(--text-secondary, #64748b); border: 1px solid rgba(148, 163, 184, 0.28);';
+
               return `
-                <label for="scr-${s.code}" style="display: flex; align-items: center; gap: 10px; padding: 9px 14px; border: 1px solid var(--border-color); background: var(--bg-surface, #ffffff); border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--text-primary); margin: 0; transition: background 0.15s, border-color 0.15s;" onmouseover="this.style.background='rgba(99,102,241,0.06)'" onmouseout="this.style.background='var(--bg-surface, #ffffff)'">
-                  <input 
-                    type="checkbox" 
-                    id="scr-${s.code}" 
-                    name="store_screen" 
-                    value="${s.code}" 
-                    ${isChecked ? 'checked' : ''} 
-                    onchange="window.StoreInventoryModule.autoSaveStoreScreensConfig('${store.id}')"
-                    style="cursor: pointer; transform: scale(1.15); accent-color: var(--primary-500); margin: 0;" 
-                  />
-                  <span>${s.name}</span>
-                </label>
+                <div
+                  data-tx-row="${s.code}"
+                  style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border: 1px solid ${isChecked ? 'rgba(99, 102, 241, 0.28)' : 'var(--border-color)'}; background: ${isChecked ? 'rgba(99, 102, 241, 0.03)' : 'var(--bg-surface, #ffffff)'}; border-radius: 6px; transition: background 0.15s, border-color 0.15s;"
+                >
+                  <label for="scr-${s.code}" style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--text-primary); margin: 0;">
+                    <input
+                      type="checkbox"
+                      id="scr-${s.code}"
+                      name="store_screen"
+                      value="${s.code}"
+                      ${isChecked ? 'checked' : ''}
+                      onchange="window.StoreInventoryModule.onStoreScreenCheckboxToggle('${store.id}', '${s.code}', this.checked)"
+                      style="cursor: pointer; transform: scale(1.15); accent-color: var(--primary-500); margin: 0; flex-shrink: 0;"
+                    />
+                    <span style="white-space: nowrap;">${s.name}</span>
+                  </label>
+
+                  <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
+                    ${isChecked ? `
+                      <span
+                        data-tx-summary="${s.code}"
+                        class="cell-mono"
+                        style="font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; ${badgeStyle}"
+                        title="${rule.configured ? 'Custom store transaction limit configured' : 'Default limit (Min: 1, Max: 999, Whole numbers)'}"
+                      >
+                        ${summaryText}${rule.configured ? ' (Configured)' : ' (Default)'}
+                      </span>
+                    ` : `
+                      <span style="font-size: 11px; color: var(--text-muted); font-style: italic; white-space: nowrap;">
+                        Disabled for store
+                      </span>
+                    `}
+                    <button
+                      type="button"
+                      id="btn-cfg-tx-${s.code}"
+                      class="btn ${isChecked ? 'btn-outline' : 'btn-ghost'} btn-sm"
+                      onclick="window.StoreInventoryModule.openTxConfigPopup('${store.id}', '${s.code}')"
+                      ${isChecked ? '' : 'disabled title="Enable transaction type to configure limits"'}
+                      style="padding: 4px 12px; font-size: 11.5px; font-weight: 600; white-space: nowrap; ${isChecked ? '' : 'opacity: 0.45; cursor: not-allowed;'}"
+                    >
+                      ⚙️ Configure
+                    </button>
+                  </div>
+                </div>
               `;
             }).join('')}
           </div>
         </form>
       </div>
     `;
+  },
+
+  onStoreScreenCheckboxToggle(storeId, txCode, isChecked) {
+    this.autoSaveStoreScreensConfig(storeId, false);
+    const store = window.DB.getById('warehouses', storeId);
+    const body = document.getElementById('store-config-tab-body');
+    if (body && store) {
+      body.innerHTML = this.renderActiveConfigTabContent(store);
+    }
+    if (isChecked) {
+      this.openTxConfigPopup(storeId, txCode, { fromEnable: true });
+    }
+  },
+
+  openTxConfigPopup(storeId, txCode, options = {}) {
+    this.closeTxConfigPopup();
+    const store = window.DB.getById('warehouses', storeId) || (window.DB.resolveWarehouseEntity && window.DB.resolveWarehouseEntity(storeId));
+    if (!store) return;
+
+    const meta = this.getStoreScreensMetadata().find(s => s.code === txCode) || { code: txCode, name: txCode, desc: '' };
+    const rule = (typeof window.DB.getStoreTransactionRule === 'function')
+      ? window.DB.getStoreTransactionRule(store.id, txCode)
+      : { min_qty: 1, max_qty: 999, allow_decimal: false, decimal_places: 2, configured: false };
+
+    const allPlants = window.DB.getAll('plants') || [];
+    const fIds = Array.isArray(store.facility_ids) && store.facility_ids.length > 0 ? store.facility_ids : (store.plant_id ? [store.plant_id] : []);
+    const facilityNames = allPlants.filter(p => fIds.includes(p.id)).map(p => p.name).join(', ') || store.plant_id || 'All Facilities';
+    const isMain = !store.parent_store_id || store.warehouse_type === 'MAIN_STORE' || store.store_type === 'Main Store';
+    const storeTypeLabel = store.store_type || (isMain ? 'Main Store' : 'Sub Store');
+
+    const stepVal = rule.allow_decimal ? String(Number(Math.pow(10, -(rule.decimal_places || 2)).toFixed(rule.decimal_places || 2))) : '1';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'store-tx-config-popup';
+    overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); z-index: 12000; display: flex; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(2px);';
+    overlay.innerHTML = `
+      <div style="width: 100%; max-width: 560px; background: var(--bg-surface, #ffffff); border: 1px solid var(--border-color, #cbd5e1); border-radius: 10px; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28); overflow: hidden;">
+        <!-- Header -->
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border-color, #e2e8f0); background: var(--bg-surface-elevated, #f8fafc);">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 16px;">⚙️</span>
+            <div>
+              <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-primary);">Transaction Limit Configuration</h3>
+              <div style="font-size: 11px; color: var(--text-secondary);">Configure quantity bounds and decimal precision for this store</div>
+            </div>
+          </div>
+          <button type="button" onclick="window.StoreInventoryModule.closeTxConfigPopup()" style="background: transparent; border: none; font-size: 18px; line-height: 1; cursor: pointer; color: var(--text-secondary); padding: 4px 6px;" title="Close">&times;</button>
+        </div>
+
+        <!-- Body -->
+        <form id="tx-rule-config-form" novalidate onsubmit="event.preventDefault(); window.StoreInventoryModule.saveTxConfigPopup('${store.id}', '${meta.code}');" style="padding: 16px 18px;">
+          ${options.fromEnable ? `
+            <div style="margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.25); font-size: 11.5px; color: var(--text-primary);">
+              <strong>Transaction Enabled:</strong> Review or customize quantity limits for <strong>${meta.name}</strong> (default: Min 1, Max 999, No Decimal).
+            </div>
+          ` : ''}
+
+          <!-- Basic Store Details + Transaction Name -->
+          <div style="padding: 12px 14px; border-radius: 8px; background: var(--bg-surface-elevated, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); margin-bottom: 14px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; font-size: 12px;">
+              <div>
+                <div style="font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Store Name</div>
+                <div id="tx-cfg-store-name" style="font-weight: 700; color: var(--text-primary);">${store.name || ''}</div>
+              </div>
+              <div>
+                <div style="font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Store Code & Type</div>
+                <div style="font-weight: 600; color: var(--text-primary);"><span class="cell-mono">${store.code || store.id}</span> &bull; ${storeTypeLabel}</div>
+              </div>
+              <div>
+                <div style="font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Facility</div>
+                <div style="font-weight: 600; color: var(--text-secondary);">${facilityNames}</div>
+              </div>
+              <div>
+                <div style="font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Transaction Type</div>
+                <div id="tx-cfg-tx-name" style="font-weight: 700; color: var(--primary-500, #4f46e5);">${meta.name}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inline Validation Error -->
+          <div id="tx-cfg-error-box" style="display: none; margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.35); color: #dc2626; font-size: 12px; font-weight: 600;"></div>
+
+          <!-- Qty Limits -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="tx-cfg-min-qty" class="form-label" style="font-size: 12px; font-weight: 600; margin-bottom: 4px;">
+                Min Qty Limit <span style="color: #ef4444; font-weight: 700;">*</span>
+              </label>
+              <input
+                type="number"
+                id="tx-cfg-min-qty"
+                class="form-control cell-mono no-spinners"
+                value="${rule.min_qty}"
+                min="1"
+                max="999999"
+                step="${stepVal}"
+                onkeydown="window.StoreInventoryModule.onTxConfigQtyKeydown(event, this)"
+                oninput="window.StoreInventoryModule.onTxConfigQtyInput(this)"
+                onpaste="setTimeout(() => window.StoreInventoryModule.onTxConfigQtyInput(this), 10)"
+                required
+                style="height: 36px; font-size: 13px; font-weight: 600; -moz-appearance: textfield !important; appearance: textfield !important;"
+              />
+              <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px;">Default: 1 (Max 6 digits: 999,999)</div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="tx-cfg-max-qty" class="form-label" style="font-size: 12px; font-weight: 600; margin-bottom: 4px;">
+                Max Qty Limit <span style="color: #ef4444; font-weight: 700;">*</span>
+              </label>
+              <input
+                type="number"
+                id="tx-cfg-max-qty"
+                class="form-control cell-mono no-spinners"
+                value="${rule.max_qty}"
+                min="1"
+                max="999999"
+                step="${stepVal}"
+                onkeydown="window.StoreInventoryModule.onTxConfigQtyKeydown(event, this)"
+                oninput="window.StoreInventoryModule.onTxConfigQtyInput(this)"
+                onpaste="setTimeout(() => window.StoreInventoryModule.onTxConfigQtyInput(this), 10)"
+                required
+                style="height: 36px; font-size: 13px; font-weight: 600; -moz-appearance: textfield !important; appearance: textfield !important;"
+              />
+              <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px;">Default: 999 (Max 6 digits: 999,999)</div>
+            </div>
+          </div>
+
+          <!-- Decimal Toggle + Conditional Decimal Places -->
+          <div style="padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: var(--bg-surface, #ffffff); margin-bottom: 14px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
+              <label for="tx-cfg-allow-decimal" style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--text-primary); margin: 0;">
+                <input
+                  type="checkbox"
+                  id="tx-cfg-allow-decimal"
+                  ${rule.allow_decimal ? 'checked' : ''}
+                  onchange="window.StoreInventoryModule.onTxDecimalToggle(this.checked)"
+                  style="cursor: pointer; transform: scale(1.15); accent-color: var(--primary-500); margin: 0;"
+                />
+                <span>Allow Decimal Quantities</span>
+              </label>
+
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <label for="tx-cfg-decimal-places" style="font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 0; white-space: nowrap;">
+                  Decimal Places:
+                </label>
+                <input
+                  type="number"
+                  id="tx-cfg-decimal-places"
+                  class="form-control cell-mono"
+                  min="1"
+                  max="6"
+                  step="1"
+                  value="${rule.decimal_places || 2}"
+                  ${rule.allow_decimal ? '' : 'disabled'}
+                  oninput="window.StoreInventoryModule.onTxDecimalPlacesInput()"
+                  placeholder="1 or 2"
+                  style="width: 90px; height: 34px; font-size: 13px; font-weight: 700; text-align: center; ${rule.allow_decimal ? '' : 'opacity: 0.5; background: var(--bg-surface-elevated, #f1f5f9); cursor: not-allowed;'}"
+                />
+              </div>
+            </div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">
+              Unchecked by default (whole numbers only). Check to specify decimals (e.g., <strong>1</strong> decimal = 0.5, <strong>2</strong> decimals = 0.25).
+            </div>
+          </div>
+
+          <!-- Effective Policy Preview -->
+          <div id="tx-cfg-preview" style="padding: 8px 12px; border-radius: 6px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); font-size: 11.5px; color: var(--text-primary); margin-bottom: 16px;"></div>
+
+          <!-- Footer Actions -->
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border-color, #e2e8f0); padding-top: 12px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.StoreInventoryModule.resetTxConfigDefaults()">
+              Reset Default (1–999)
+            </button>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.StoreInventoryModule.closeTxConfigPopup()">Cancel</button>
+              <button type="submit" id="tx-cfg-save-btn" class="btn btn-primary btn-sm" onclick="event.preventDefault(); window.StoreInventoryModule.saveTxConfigPopup('${store.id}', '${meta.code}');" style="font-weight: 600;">Save Configuration</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    `;
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) this.closeTxConfigPopup();
+    });
+    document.body.appendChild(overlay);
+    this.updateTxConfigPreview();
+  },
+
+  closeTxConfigPopup() {
+    const existing = document.getElementById('store-tx-config-popup');
+    if (existing) existing.remove();
+  },
+
+  onTxConfigQtyKeydown(e, inputEl) {
+    if (!e) return;
+    const key = e.key;
+    const navKeys = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'Enter', 'Escape', 'Home', 'End'];
+    if (navKeys.includes(key)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    // 1. System should not allow negative (-9)
+    if (key === '-' || key === '+' || key === 'e' || key === 'E') {
+      e.preventDefault();
+      return;
+    }
+
+    const allowDecimal = Boolean(document.getElementById('tx-cfg-allow-decimal')?.checked);
+    const currentVal = inputEl ? String(inputEl.value ?? '') : '';
+
+    // 2. System should not allow to add decimal point if decimal check box is disabled
+    if (key === '.' || key === 'Decimal') {
+      if (!allowDecimal) {
+        e.preventDefault();
+        return;
+      }
+      if (currentVal.includes('.')) {
+        e.preventDefault();
+        return;
+      }
+      return;
+    }
+
+    // 3. System should not allow more than 6 digits (999999)
+    if (/^[0-9]$/.test(key) && inputEl) {
+      const selStart = (typeof inputEl.selectionStart === 'number') ? inputEl.selectionStart : 0;
+      const selEnd = (typeof inputEl.selectionEnd === 'number') ? inputEl.selectionEnd : 0;
+      const hasSelection = selStart !== selEnd;
+      if (!hasSelection) {
+        const dotIdx = currentVal.indexOf('.');
+        const inIntPart = (dotIdx === -1 || selStart <= dotIdx);
+        if (inIntPart) {
+          const intDigits = (dotIdx === -1 ? currentVal : currentVal.slice(0, dotIdx)).replace(/^0+/, '');
+          if (intDigits.length >= 6) {
+            e.preventDefault();
+            return;
+          }
+        }
+      }
+    }
+  },
+
+  onTxConfigQtyInput(inputEl) {
+    if (!inputEl) return;
+    let val = String(inputEl.value ?? '');
+    // Remove negative signs and scientific notation
+    val = val.replace(/[-+eE]/g, '');
+
+    const allowDecimal = Boolean(document.getElementById('tx-cfg-allow-decimal')?.checked);
+    const dpRaw = parseInt(document.getElementById('tx-cfg-decimal-places')?.value || '2', 10);
+    const maxDp = (Number.isInteger(dpRaw) && dpRaw >= 1 && dpRaw <= 6) ? dpRaw : 2;
+
+    if (!allowDecimal) {
+      // Decimal disabled: strip decimal point and everything after
+      val = val.replace(/\..*$/, '');
+      if (val.length > 6) {
+        val = val.slice(0, 6);
+      }
+    } else {
+      const parts = val.split('.');
+      let intPart = parts[0] || '';
+      if (intPart.length > 6) {
+        intPart = intPart.slice(0, 6);
+      }
+      if (parts.length > 1) {
+        let decPart = parts.slice(1).join('').slice(0, maxDp);
+        val = intPart + '.' + decPart;
+      } else {
+        val = intPart;
+      }
+    }
+
+    if (inputEl.value !== val) {
+      inputEl.value = val;
+    }
+    this.updateTxConfigPreview();
+  },
+
+  onTxDecimalToggle(isChecked) {
+    const dpEl = document.getElementById('tx-cfg-decimal-places');
+    const minEl = document.getElementById('tx-cfg-min-qty');
+    const maxEl = document.getElementById('tx-cfg-max-qty');
+    if (dpEl) {
+      dpEl.disabled = !isChecked;
+      dpEl.style.opacity = isChecked ? '1' : '0.5';
+      dpEl.style.background = isChecked ? '' : 'var(--bg-surface-elevated, #f1f5f9)';
+      dpEl.style.cursor = isChecked ? '' : 'not-allowed';
+      if (isChecked && (!dpEl.value || Number(dpEl.value) < 1)) {
+        dpEl.value = '2';
+      }
+    }
+
+    // When decimal is disabled, strip decimal parts immediately from min and max qty
+    if (!isChecked) {
+      if (minEl && minEl.value) {
+        minEl.value = String(Math.max(1, Math.min(999999, parseInt(minEl.value, 10) || 1)));
+      }
+      if (maxEl && maxEl.value) {
+        maxEl.value = String(Math.max(1, Math.min(999999, parseInt(maxEl.value, 10) || 999)));
+      }
+    }
+
+    const dp = Math.min(6, Math.max(1, parseInt(dpEl?.value || '2', 10) || 2));
+    const stepStr = isChecked ? String(Number(Math.pow(10, -dp).toFixed(dp))) : '1';
+    if (minEl) minEl.step = stepStr;
+    if (maxEl) maxEl.step = stepStr;
+    this.updateTxConfigPreview();
+  },
+
+  onTxDecimalPlacesInput() {
+    const allowDec = Boolean(document.getElementById('tx-cfg-allow-decimal')?.checked);
+    const dpRaw = parseInt(document.getElementById('tx-cfg-decimal-places')?.value || '2', 10);
+    const dp = (Number.isInteger(dpRaw) && dpRaw >= 1 && dpRaw <= 6) ? dpRaw : 2;
+    const minEl = document.getElementById('tx-cfg-min-qty');
+    const maxEl = document.getElementById('tx-cfg-max-qty');
+    if (allowDec) {
+      const stepStr = String(Number(Math.pow(10, -dp).toFixed(dp)));
+      if (minEl) minEl.step = stepStr;
+      if (maxEl) maxEl.step = stepStr;
+    }
+    this.updateTxConfigPreview();
+  },
+
+  resetTxConfigDefaults() {
+    const minEl = document.getElementById('tx-cfg-min-qty');
+    const maxEl = document.getElementById('tx-cfg-max-qty');
+    const cbEl = document.getElementById('tx-cfg-allow-decimal');
+    const dpEl = document.getElementById('tx-cfg-decimal-places');
+    if (minEl) minEl.value = '1';
+    if (maxEl) maxEl.value = '999';
+    if (cbEl) cbEl.checked = false;
+    if (dpEl) dpEl.value = '2';
+    this.onTxDecimalToggle(false);
+    const errBox = document.getElementById('tx-cfg-error-box');
+    if (errBox) errBox.style.display = 'none';
+  },
+
+  updateTxConfigPreview() {
+    const preview = document.getElementById('tx-cfg-preview');
+    const errBox = document.getElementById('tx-cfg-error-box');
+    const saveBtn = document.querySelector('#tx-rule-config-form button[type="submit"]');
+    const minEl = document.getElementById('tx-cfg-min-qty');
+    const maxEl = document.getElementById('tx-cfg-max-qty');
+    if (!preview || !minEl || !maxEl) return;
+
+    const minRaw = minEl.value.trim();
+    const maxRaw = maxEl.value.trim();
+    const allowDec = Boolean(document.getElementById('tx-cfg-allow-decimal')?.checked);
+    const dpVal = document.getElementById('tx-cfg-decimal-places')?.value || '2';
+
+    let hasError = false;
+    let errMsg = '';
+
+    const minNum = Number(minRaw);
+    const maxNum = Number(maxRaw);
+
+    if (minRaw && (minNum <= 0 || minRaw.startsWith('-'))) {
+      hasError = true;
+      errMsg = '⚠️ Min Qty Limit must be greater than 0. Negative numbers or 0 are not allowed.';
+    } else if (maxRaw && (maxNum <= 0 || maxRaw.startsWith('-'))) {
+      hasError = true;
+      errMsg = '⚠️ Max Qty Limit must be greater than 0. Negative numbers or 0 are not allowed.';
+    } else if (minRaw && (minRaw.split('.')[0].replace(/^0+/, '').length > 6 || minNum > 999999)) {
+      hasError = true;
+      errMsg = '⚠️ Min Qty Limit cannot exceed 6 digits (maximum 999,999).';
+    } else if (maxRaw && (maxRaw.split('.')[0].replace(/^0+/, '').length > 6 || maxNum > 999999)) {
+      hasError = true;
+      errMsg = '⚠️ Max Qty Limit cannot exceed 6 digits (maximum 999,999).';
+    } else if (!allowDec && (minRaw.includes('.') || maxRaw.includes('.'))) {
+      hasError = true;
+      errMsg = '⚠️ Decimal point is not allowed when Allow Decimal Quantities is disabled.';
+    } else if (minRaw && maxRaw && Number.isFinite(minNum) && Number.isFinite(maxNum) && minNum > maxNum) {
+      // Minimum qty should not be greater than max qty
+      hasError = true;
+      errMsg = `⚠️ Minimum Qty Limit (${minNum}) cannot be greater than Maximum Qty Limit (${maxNum}).`;
+    }
+
+    if (hasError) {
+      if (errBox) {
+        errBox.innerHTML = errMsg;
+        errBox.style.display = 'block';
+      }
+      minEl.style.borderColor = '#ef4444';
+      maxEl.style.borderColor = '#ef4444';
+      if (saveBtn) saveBtn.disabled = true;
+      preview.style.background = 'rgba(239, 68, 68, 0.08)';
+      preview.style.borderColor = 'rgba(239, 68, 68, 0.35)';
+      preview.innerHTML = `<span style="color: #ef4444; font-weight: 700;">${errMsg}</span>`;
+    } else {
+      if (errBox) errBox.style.display = 'none';
+      minEl.style.borderColor = '';
+      maxEl.style.borderColor = '';
+      if (saveBtn) saveBtn.disabled = false;
+      const decInfo = allowDec
+        ? `Decimals Allowed (up to <strong>${dpVal}</strong> decimal place${Number(dpVal) === 1 ? '' : 's'})`
+        : 'Whole Numbers Only (Decimals Disallowed)';
+      preview.style.background = 'rgba(16, 185, 129, 0.08)';
+      preview.style.borderColor = 'rgba(16, 185, 129, 0.25)';
+      preview.innerHTML = `<strong>Active Enforcement Rule:</strong> Allowed Qty <strong>${minRaw || '1'}</strong> to <strong>${maxRaw || '999'}</strong> &bull; ${decInfo}`;
+    }
+  },
+
+  saveTxConfigPopup(storeId, txCode) {
+    const errBox = document.getElementById('tx-cfg-error-box');
+    const showErr = (msg) => {
+      if (errBox) {
+        errBox.textContent = msg;
+        errBox.style.display = 'block';
+      }
+      if (window.State && typeof window.State.showToast === 'function') {
+        window.State.showToast(msg, 'error');
+      }
+    };
+
+    const minRaw = (document.getElementById('tx-cfg-min-qty')?.value || '').trim();
+    const maxRaw = (document.getElementById('tx-cfg-max-qty')?.value || '').trim();
+    const allowDecimal = Boolean(document.getElementById('tx-cfg-allow-decimal')?.checked);
+    const dpRaw = (document.getElementById('tx-cfg-decimal-places')?.value || '').trim();
+
+    let decimalPlaces = 2;
+    if (allowDecimal) {
+      const dpNum = Number(dpRaw);
+      if (!dpRaw || !Number.isInteger(dpNum) || dpNum < 1 || dpNum > 6) {
+        showErr('Please enter valid Decimal Places between 1 and 6 (e.g., 1 or 2).');
+        return;
+      }
+      decimalPlaces = dpNum;
+    }
+
+    const minQty = Number(minRaw);
+    const maxQty = Number(maxRaw);
+
+    if (!minRaw || !Number.isFinite(minQty) || minQty <= 0) {
+      showErr('Min Qty Limit must be greater than 0.');
+      return;
+    }
+    if (!maxRaw || !Number.isFinite(maxQty) || maxQty <= 0) {
+      showErr('Max Qty Limit must be greater than 0.');
+      return;
+    }
+    if (minRaw.includes('-') || maxRaw.includes('-') || minQty < 0 || maxQty < 0) {
+      showErr('Negative quantities (-9) are not allowed.');
+      return;
+    }
+    if (minRaw.split('.')[0].replace(/^0+/, '').length > 6 || maxRaw.split('.')[0].replace(/^0+/, '').length > 6 || minQty > 999999 || maxQty > 999999) {
+      showErr('Quantity limits cannot exceed 6 digits (maximum 999,999).');
+      return;
+    }
+    if (!allowDecimal) {
+      if (minRaw.includes('.') || maxRaw.includes('.') || !Number.isInteger(minQty) || !Number.isInteger(maxQty)) {
+        showErr('Decimal point is not allowed when Allow Decimal Quantities is disabled.');
+        return;
+      }
+    } else {
+      const minFrac = minRaw.includes('.') ? (minRaw.split('.')[1] || '').length : 0;
+      const maxFrac = maxRaw.includes('.') ? (maxRaw.split('.')[1] || '').length : 0;
+      if (minFrac > decimalPlaces || maxFrac > decimalPlaces) {
+        showErr(`Min/Max Qty limits cannot exceed ${decimalPlaces} decimal place(s).`);
+        return;
+      }
+    }
+    if (minQty > maxQty) {
+      showErr(`Minimum Qty Limit (${minQty}) cannot be greater than Maximum Qty Limit (${maxQty}).`);
+      return;
+    }
+
+    try {
+      const currentUser = (window.State && window.State.currentUser && window.State.currentUser.name) || 'System Administrator';
+      if (window.DB && typeof window.DB.saveStoreTransactionRule === 'function') {
+        window.DB.saveStoreTransactionRule(storeId, txCode, {
+          min_qty: minQty,
+          max_qty: maxQty,
+          allow_decimal: allowDecimal,
+          decimal_places: decimalPlaces
+        }, currentUser);
+      }
+
+      this.closeTxConfigPopup();
+      const store = (window.DB && window.DB.getById('warehouses', storeId)) || 
+        (window.DB && window.DB.getAll('warehouses').find(w => w.id === storeId || w.code === storeId));
+      const body = document.getElementById('store-config-tab-body');
+      if (body && store) {
+        body.innerHTML = this.renderActiveConfigTabContent(store);
+      }
+      const meta = this.getStoreScreensMetadata().find(s => s.code === txCode);
+      const decMsg = allowDecimal ? `Decimals: ${decimalPlaces} places` : 'Whole numbers';
+      if (window.State && typeof window.State.showToast === 'function') {
+        window.State.showToast(`${meta ? meta.name : txCode} limit saved: Min ${minQty}, Max ${maxQty} (${decMsg}) for ${store ? store.name : 'Store'}.`, 'success');
+      }
+    } catch (saveErr) {
+      console.error('[StoreInventory] saveTxConfigPopup error:', saveErr);
+      showErr(`Failed to save configuration: ${saveErr.message || saveErr}`);
+    }
   },
 
   applyScreenPreset(type, storeId) {
@@ -2811,14 +2984,24 @@ window.StoreInventoryModule = {
       }
     });
     const sId = storeId || this.currentConfigStoreId;
-    if (sId) this.autoSaveStoreScreensConfig(sId, false);
+    if (sId) {
+      this.autoSaveStoreScreensConfig(sId, false);
+      const store = window.DB.getById('warehouses', sId);
+      const body = document.getElementById('store-config-tab-body');
+      if (body && store) body.innerHTML = this.renderActiveConfigTabContent(store);
+    }
   },
 
   toggleAllScreens(status, storeId) {
     const checkboxes = document.querySelectorAll('input[name="store_screen"]');
     checkboxes.forEach(cb => { cb.checked = !!status; });
     const sId = storeId || this.currentConfigStoreId;
-    if (sId) this.autoSaveStoreScreensConfig(sId, false);
+    if (sId) {
+      this.autoSaveStoreScreensConfig(sId, false);
+      const store = window.DB.getById('warehouses', sId);
+      const body = document.getElementById('store-config-tab-body');
+      if (body && store) body.innerHTML = this.renderActiveConfigTabContent(store);
+    }
   },
 
   autoSaveStoreScreensConfig(storeId, showToast = false) {
@@ -3781,14 +3964,71 @@ window.StoreInventoryModule = {
     const orgs = window.DB.getAll('organizations') || [{ id: 'ORG-01', name: 'Mauli Service Center Pvt. Ltd.' }];
     const plants = window.DB.getAll('plants') || [];
     const stores = window.DB.getAll('warehouses') || [];
+    const allZones = window.DB.getAll('zones') || [];
+    const allRacks = window.DB.getAll('racks') || [];
+    const allShelves = window.DB.getAll('shelves') || [];
+    const allBins = window.DB.getAll('bins') || [];
+
+    const renderStoreStorageChildren = (store) => {
+      const storeZones = allZones.filter(z => z.warehouse_id === store.id || z.warehouse_id === store.code);
+      const storeRacks = allRacks.filter(r => r.warehouse_id === store.id || r.warehouse_id === store.code);
+      const storeBins = allBins.filter(b => b.warehouse_id === store.id || b.warehouse_id === store.code);
+      if (storeZones.length === 0 && storeRacks.length === 0 && storeBins.length === 0) return '';
+
+      const renderRacksBlock = (racksList) => racksList.map(rk => {
+        const rkShelves = allShelves.filter(sh => sh.rack_id === rk.id);
+        return `
+          <div style="margin-left: 14px; border-left: 1px dashed rgba(255,255,255,0.1); padding-left: 10px; margin-top: 3px;">
+            <div style="font-size: 11px; color: #f472b6;">🗄️ ${rk.code} - ${rk.name}</div>
+            ${rkShelves.map(sh => {
+              const shBins = storeBins.filter(b => b.shelf_id === sh.id || (b.rack === rk.code && b.shelf === sh.code));
+              return `
+                <div style="margin-left: 14px; font-size: 10.5px; color: #c084fc; margin-top: 2px;">
+                  📑 ${sh.code} (Tier ${sh.level_number || 1})
+                  ${shBins.length > 0 ? `<span style="color: #60a5fa; margin-left: 6px;">📦 ${shBins.map(b => b.code).join(', ')}</span>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }).join('');
+
+      const unmountedRacks = storeRacks.filter(r => !storeZones.some(z => z.id === r.storage_location_id));
+      const matchedBinIds = new Set();
+      storeRacks.forEach(rk => {
+        const rkShelves = allShelves.filter(sh => sh.rack_id === rk.id);
+        rkShelves.forEach(sh => {
+          storeBins.forEach(b => {
+            if (b.shelf_id === sh.id || (b.rack === rk.code && b.shelf === sh.code)) matchedBinIds.add(b.id);
+          });
+        });
+      });
+      const unmountedBins = storeBins.filter(b => !matchedBinIds.has(b.id));
+
+      return `
+        <div style="margin-left: 16px; border-left: 1px dashed rgba(255,255,255,0.1); padding-left: 10px; margin-top: 4px; display: flex; flex-direction: column; gap: 3px;">
+          ${storeZones.map(z => {
+            const zRacks = storeRacks.filter(r => r.storage_location_id === z.id);
+            return `
+              <div>
+                <div style="font-size: 11px; color: var(--color-warning);">🌐 ${z.code} - ${z.name}</div>
+                ${renderRacksBlock(zRacks)}
+              </div>
+            `;
+          }).join('')}
+          ${unmountedRacks.length > 0 ? renderRacksBlock(unmountedRacks) : ''}
+          ${unmountedBins.length > 0 ? `<div style="font-size: 10.5px; color: #60a5fa;">📦 ${unmountedBins.map(b => b.code).join(', ')}</div>` : ''}
+        </div>
+      `;
+    };
 
     const contentHtml = `
       <div style="padding: 10px 4px;">
         <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">
-          <strong>Organizational & Physical Store Hierarchy (BRD §5):</strong> Organization &rarr; Facility &rarr; Main Store &rarr; Sub Store &rarr; Mappings
+          <strong>Organizational & Physical Store Hierarchy:</strong> Organization &rarr; Facility &rarr; Store &rarr; Storage Location &rarr; Rack &rarr; Shelf &rarr; Bin
         </div>
 
-        <div style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; max-height: 400px; overflow-y: auto;">
+        <div style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; max-height: 440px; overflow-y: auto;">
           ${orgs.map(org => `
             <div style="margin-bottom: 16px;">
               <div style="font-weight: 700; font-size: 14px; color: var(--primary-300); display: flex; align-items: center; gap: 8px;">
@@ -3802,7 +4042,6 @@ window.StoreInventoryModule = {
                 ${plants.length === 0 ? `
                   <div style="color: var(--text-muted); font-size: 11px;">No facilities registered under this organization</div>
                 ` : plants.map(plant => {
-                  // Find main stores mapped to this plant
                   const plantStores = stores.filter(s => {
                     const fIds = Array.isArray(s.facility_ids) && s.facility_ids.length > 0 ? s.facility_ids : (s.plant_id ? [s.plant_id] : []);
                     return fIds.includes(plant.id);
@@ -3830,15 +4069,19 @@ window.StoreInventoryModule = {
                                 <span>${ms.name} (${ms.code || ms.id})</span>
                                 <span class="badge badge-primary" style="font-size: 9px;">Main Store</span>
                               </div>
+                              ${renderStoreStorageChildren(ms)}
 
                               <!-- Sub Stores under Main Store -->
                               ${subStores.length > 0 ? `
                                 <div style="margin-left: 16px; border-left: 2px solid rgba(255,255,255,0.06); padding-left: 10px; margin-top: 4px; display: flex; flex-direction: column; gap: 4px;">
                                   ${subStores.map(ss => `
-                                    <div style="font-size: 11.5px; color: var(--accent-300); display: flex; align-items: center; gap: 6px;">
-                                      <span>📦</span>
-                                      <span>${ss.name} (${ss.code || ss.id})</span>
-                                      <span class="badge badge-subtle" style="font-size: 8.5px;">Sub Store</span>
+                                    <div>
+                                      <div style="font-size: 11.5px; color: var(--accent-300); display: flex; align-items: center; gap: 6px;">
+                                        <span>📦</span>
+                                        <span>${ss.name} (${ss.code || ss.id})</span>
+                                        <span class="badge badge-subtle" style="font-size: 8.5px;">Sub Store</span>
+                                      </div>
+                                      ${renderStoreStorageChildren(ss)}
                                     </div>
                                   `).join('')}
                                 </div>
@@ -3859,7 +4102,7 @@ window.StoreInventoryModule = {
 
     window.State.showModal({
       title: '🌳 Organizational & Store Hierarchy Tree',
-      maxWidth: '680px',
+      maxWidth: '720px',
       contentHtml,
       footerHtml: null
     });
@@ -4678,13 +4921,13 @@ window.StoreInventoryModule = {
       const uniquePlantIds = [...new Set(stores.map(s => s.plant_id).filter(Boolean))];
       branches = uniquePlantIds.map(pid => ({
         id: pid,
-        code: pid,
-        name: pid === 'PLANT-01' ? 'Mauli Service Center 1' : (pid === 'PLANT-02' ? 'Mauli Service Center 2' : `Branch (${pid})`),
+        code: pid === 'PLANT-01' ? 'MSC-01' : (pid === 'PLANT-02' ? 'MSC-02' : pid),
+        name: pid === 'PLANT-01' ? 'Mauli Service Center - I' : (pid === 'PLANT-02' ? 'Mauli Service Center - II' : `Facility (${pid})`),
         city: 'Pune'
       }));
     }
     if (branches.length === 0) {
-      branches = [{ id: 'PLANT-01', code: 'BRANCH-01', name: 'Mauli Service Center 1', city: 'Pune' }];
+      branches = [{ id: 'PLANT-01', code: 'MSC-01', name: 'Mauli Service Center - I', city: 'Pune' }];
     }
 
     // Ensure any plant referenced by existing stores is in branches
@@ -4692,8 +4935,8 @@ window.StoreInventoryModule = {
       if (s.plant_id && !branches.some(b => b.id === s.plant_id || b.code === s.plant_id)) {
         branches.push({
           id: s.plant_id,
-          code: s.plant_id,
-          name: s.plant_id === 'PLANT-01' ? 'Mauli Service Center 1' : (s.plant_id === 'PLANT-02' ? 'Mauli Service Center 2' : s.plant_id),
+          code: s.plant_id === 'PLANT-01' ? 'MSC-01' : (s.plant_id === 'PLANT-02' ? 'MSC-02' : s.plant_id),
+          name: s.plant_id === 'PLANT-01' ? 'Mauli Service Center - I' : (s.plant_id === 'PLANT-02' ? 'Mauli Service Center - II' : s.plant_id),
           city: 'Pune'
         });
       }
@@ -4980,9 +5223,9 @@ window.StoreInventoryModule = {
           </div>
 
           <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Transfer Quantity <span style="color: var(--color-danger)">*</span></label>
-            <input type="number" id="trf-qty" class="form-control" value="5" min="1" required />
-            <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">Cannot exceed available quantity (Rule BR-019)</div>
+            <label class="form-label" style="font-size: 12px; font-weight: 600;">Transfer Quantity <span style="color: #ef4444; font-weight: 700;">*</span></label>
+            <input type="number" id="trf-qty" class="form-control" value="5" min="0.0001" step="any" required />
+            <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">Enforces Store Transfer Qty &amp; Decimal Policy + available stock (Rule BR-019)</div>
           </div>
 
           <div class="form-group">
@@ -5014,7 +5257,7 @@ window.StoreInventoryModule = {
     const srcStoreId = document.getElementById('trf-source-store').value;
     const destStoreId = document.getElementById('trf-dest-store').value;
     const itemId = document.getElementById('trf-item-id').value;
-    const qty = Number(document.getElementById('trf-qty').value);
+    const rawQty = document.getElementById('trf-qty').value;
     const reason = document.getElementById('trf-reason').value;
 
     if (srcStoreId === destStoreId) {
@@ -5027,6 +5270,19 @@ window.StoreInventoryModule = {
     const srcStore = stores.find(s => s.id === srcStoreId) || {};
     const destStore = stores.find(s => s.id === destStoreId) || {};
     const item = items.find(i => i.id === itemId) || {};
+
+    let qty = Number(rawQty);
+    if (window.DB && typeof window.DB.validateStoreTransactionQty === 'function') {
+      const qCheck = window.DB.validateStoreTransactionQty(srcStoreId, 'STOCK_TRANSFER', rawQty, {
+        label: 'Transfer Quantity',
+        uom: item.base_uom || 'NOS'
+      });
+      if (!qCheck.valid) {
+        window.State.showToast(qCheck.error, 'error');
+        return;
+      }
+      qty = qCheck.value;
+    }
 
     try {
       window.DB.createStockTransfer({
@@ -5094,7 +5350,8 @@ window.StoreInventoryModule = {
                       style="width: 80px; text-align: center; margin: 0 auto;" 
                       value="${p.issued_qty}" 
                       min="0" 
-                      max="${p.issued_qty}" 
+                      max="${p.issued_qty}"
+                      step="${(window.DB && typeof window.DB.getStoreTransactionRule === 'function') ? window.DB.getStoreTransactionRule(jc.store_id, 'STOCK_RETURN').step : '1'}"
                     />
                   </td>
                 </tr>
@@ -5132,15 +5389,29 @@ window.StoreInventoryModule = {
     if (!jc) return;
 
     const returnItems = [];
-    jc.parts_required.forEach(p => {
+    for (const p of (jc.parts_required || [])) {
       const inp = document.getElementById(`ret-qty-${p.item_id}`);
       if (inp) {
-        const val = Number(inp.value);
+        const raw = inp.value;
+        const val = Number(raw);
         if (val > 0) {
-          returnItems.push({ item_id: p.item_id, qty: val });
+          if (window.DB && typeof window.DB.validateStoreTransactionQty === 'function') {
+            const qCheck = window.DB.validateStoreTransactionQty(jc.store_id, 'STOCK_RETURN', raw, {
+              label: `Return Qty (${p.item_code || p.item_name})`,
+              maxCap: Number(p.issued_qty || 0)
+            });
+            if (!qCheck.valid) {
+              window.State.showToast(qCheck.error, 'error');
+              inp.focus();
+              return;
+            }
+            returnItems.push({ item_id: p.item_id, qty: qCheck.value });
+          } else {
+            returnItems.push({ item_id: p.item_id, qty: val });
+          }
         }
       }
-    });
+    }
 
     if (returnItems.length === 0) {
       window.State.showToast('Please enter a return quantity greater than 0.', 'warning');
@@ -5165,238 +5436,6 @@ window.StoreInventoryModule = {
     } catch (e) {
       window.State.showToast(e.message, 'error');
     }
-  },
-
-  // Modal: Start Physical Count Session (BRD Section 6.20)
-  showStartCountSessionModal() {
-    const stores = window.DB.getActiveWarehouses();
-
-    const contentHtml = `
-      <form id="start-count-form" onsubmit="event.preventDefault(); window.StoreInventoryModule.submitStartCountSession();">
-        <div class="form-group">
-          <label class="form-label" style="font-size: 12px; font-weight: 600;">Select Store to Freeze & Count <span style="color: var(--color-danger)">*</span></label>
-          <select id="count-store-id" class="form-control" required>
-            ${stores.map(s => `<option value="${s.id}">🏬 ${s.name} (${s.code})</option>`).join('')}
-          </select>
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
-            Freezes real-time snapshot of system stock for accurate physical variance calculations.
-          </div>
-        </div>
-
-        <div style="margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Freeze Snapshot & Begin Count</button>
-        </div>
-      </form>
-    `;
-
-    window.State.showModal({
-      title: '📊 Freeze Snapshot for Physical Stock Count',
-      maxWidth: '520px',
-      contentHtml
-    });
-  },
-
-  submitStartCountSession() {
-    const storeId = document.getElementById('count-store-id').value;
-    try {
-      const session = window.DB.createStockCountSession(storeId);
-      window.State.closeModal();
-      window.State.showToast(`Stock snapshot frozen for session ${session.session_no}!`);
-      this.render();
-    } catch (e) {
-      window.State.showToast(e.message, 'error');
-    }
-  },
-
-  // Modal: Raise Warranty Claim (BRD Section 6.16)
-  showRaiseWarrantyClaimModal() {
-    const jobCards = (window.DB.getAll('jobCards') || []).filter(j => !j.store_id || window.DB.isWarehouseActive(j.store_id));
-    const currentPlant = window.State.currentPlantId;
-    const items = window.DB.getItemsForFacility(currentPlant) || [];
-    const manufacturers = window.DB.getAll('vehicleManufacturers') || [];
-
-    const contentHtml = `
-      <form id="raise-warranty-form" onsubmit="event.preventDefault(); window.StoreInventoryModule.submitRaiseWarrantyClaim();">
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Job Card Reference <span style="color: var(--color-danger)">*</span></label>
-            <select id="war-jc-id" class="form-control" required>
-              ${jobCards.map(j => `<option value="${j.id}">${j.job_card_no} - ${j.vehicle_reg_no} (${j.customer_name})</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">OEM Manufacturer <span style="color: var(--color-danger)">*</span></label>
-            <select id="war-oem" class="form-control" required>
-              ${manufacturers.map(m => `<option value="${m.name}">${m.name}</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-group" style="grid-column: span 2;">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Defective Part Replaced <span style="color: var(--color-danger)">*</span></label>
-            <select id="war-item-id" class="form-control" required>
-              ${items.map(i => `<option value="${i.id}">${i.code} - ${i.name}</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Claim Amount (₹) <span style="color: var(--color-danger)">*</span></label>
-            <input type="number" id="war-amount" class="form-control" value="450" min="1" required />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Defect Batch #</label>
-            <input type="text" id="war-batch" class="form-control cell-mono" value="LOT-WARR-26" />
-          </div>
-
-          <div class="form-group" style="grid-column: span 2;">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Diagnostic Failure Reason <span style="color: var(--color-danger)">*</span></label>
-            <input type="text" id="war-reason" class="form-control" placeholder="e.g. Premature friction material failure under 1,500 km" required />
-          </div>
-        </div>
-
-        <div style="margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Submit OEM Warranty Claim</button>
-        </div>
-      </form>
-    `;
-
-    window.State.showModal({
-      title: '🛡️ Raise OEM Warranty Claim for Defective Part',
-      maxWidth: '650px',
-      contentHtml
-    });
-  },
-
-  submitRaiseWarrantyClaim() {
-    const jcId = document.getElementById('war-jc-id').value;
-    const oem = document.getElementById('war-oem').value;
-    const itemId = document.getElementById('war-item-id').value;
-    const amount = Number(document.getElementById('war-amount').value);
-    const batch = document.getElementById('war-batch').value;
-    const reason = document.getElementById('war-reason').value;
-
-    const jc = window.DB.getById('jobCards', jcId);
-    const item = window.DB.getById('items', itemId);
-    const claims = window.DB.getAll('warrantyClaims') || [];
-
-    const newClaim = {
-      id: `WAR-${Date.now().toString(36).toUpperCase()}`,
-      claim_no: `CLM-OEM-26-${(claims.length + 1).toString().padStart(3, '0')}`,
-      job_card_id: jcId,
-      vehicle_reg_no: jc ? jc.vehicle_reg_no : 'MH-12',
-      customer_name: jc ? jc.customer_name : 'Customer',
-      store_id: 'WH-PUN-WARR',
-      oem_manufacturer: oem,
-      item_id: itemId,
-      item_name: item ? item.name : 'Defective Part',
-      batch_no: batch,
-      qty: 1,
-      claim_amount: amount,
-      defect_reason: reason,
-      claim_date: new Date().toISOString().split('T')[0],
-      status: 'PENDING_INSPECTION',
-      resolution: 'Awaiting OEM technical inspection report',
-      settlement_date: null
-    };
-
-    claims.unshift(newClaim);
-    window.DB.saveData();
-    window.DB.emitChange('warrantyClaims');
-    window.State.closeModal();
-    window.State.showToast(`Warranty claim ${newClaim.claim_no} registered in Warranty Store!`);
-    this.render();
-  },
-
-  // Modal: Record Scrap Disposal (BRD Section 6.17)
-  showCreateScrapDisposalModal() {
-    const contentHtml = `
-      <form id="scrap-disposal-form" onsubmit="event.preventDefault(); window.StoreInventoryModule.submitScrapDisposal();">
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-          <div class="form-group" style="grid-column: span 2;">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Scrap Material Description <span style="color: var(--color-danger)">*</span></label>
-            <input type="text" id="scp-type" class="form-control" placeholder="e.g. Worn alloy wheel rims, bent fork stanchions" required />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Scrap Category <span style="color: var(--color-danger)">*</span></label>
-            <select id="scp-category" class="form-control">
-              <option value="Scrap Parts">Scrap Parts (Metals & Castings)</option>
-              <option value="Rubber Parts Scrap">Rubber Parts (Tires & Belts)</option>
-              <option value="Battery Acid Scrap">Lead Acid Battery Core</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Weight / Quantity (KG) <span style="color: var(--color-danger)">*</span></label>
-            <input type="number" id="scp-qty" class="form-control" value="25" min="1" step="0.5" required />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Valuation Amount (₹) <span style="color: var(--color-danger)">*</span></label>
-            <input type="number" id="scp-amount" class="form-control" value="625" min="1" required />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Gate Pass Number <span style="color: var(--color-danger)">*</span></label>
-            <input type="text" id="scp-gatepass" class="form-control cell-mono" value="GP-SCRAP-8850" required />
-          </div>
-
-          <div class="form-group" style="grid-column: span 2;">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Authorized Recycler / Buyer <span style="color: var(--color-danger)">*</span></label>
-            <input type="text" id="scp-buyer" class="form-control" value="Mahalaxmi Metal & Alloy Recyclers" required />
-          </div>
-        </div>
-
-        <div style="margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Authorize & Record Disposal</button>
-        </div>
-      </form>
-    `;
-
-    window.State.showModal({
-      title: '♻️ Record Scrap Disposal & Outward Gate Pass',
-      maxWidth: '650px',
-      contentHtml
-    });
-  },
-
-  submitScrapDisposal() {
-    const type = document.getElementById('scp-type').value;
-    const category = document.getElementById('scp-category').value;
-    const qty = Number(document.getElementById('scp-qty').value);
-    const amount = Number(document.getElementById('scp-amount').value);
-    const gatePass = document.getElementById('scp-gatepass').value;
-    const buyer = document.getElementById('scp-buyer').value;
-
-    const scraps = window.DB.getAll('scrapDisposals') || [];
-    const newScrap = {
-      id: `SCRAP-${Date.now().toString(36).toUpperCase()}`,
-      disposal_no: `SCRAP-PUN-26-${(scraps.length + 1).toString().padStart(3, '0')}`,
-      store_id: 'WH-PUN-SCRAP',
-      scrap_type: type,
-      item_id: 'ITEM-2W-015',
-      category: category,
-      qty_kg: qty,
-      valuation_amount: amount,
-      reason: 'Workshop salvage disposal',
-      authorized_by: 'Branch Manager (Pravin Patil)',
-      disposal_method: 'Authorized Scrap Recycler Sale',
-      buyer_name: buyer,
-      gate_pass_no: gatePass,
-      disposal_date: new Date().toISOString().split('T')[0],
-      status: 'DISPOSED'
-    };
-
-    scraps.unshift(newScrap);
-    window.DB.saveData();
-    window.DB.emitChange('scrapDisposals');
-    window.State.closeModal();
-    window.State.showToast(`Scrap disposal ${newScrap.disposal_no} posted with gate pass ${gatePass}!`);
-    this.render();
   },
 
   // Modal: Create New Job Card (BRD Section 6.12)
@@ -5604,9 +5643,38 @@ window.StoreInventoryModule = {
   showAddPartsToJobCardModal(jcId) {
     const jc = window.DB.getById('jobCards', jcId);
     if (!jc) return;
+    const allFinalBills = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('finalBills') || []) : [];
+    const hasFinalBill = allFinalBills.some(b => b && b.status !== 'CANCELLED' && (
+      (b.job_card_id && (b.job_card_id === jc.id || b.job_card_id === jc.job_card_no)) ||
+      (b.job_card_no && (b.job_card_no === jc.job_card_no || b.job_card_no === jc.id)) ||
+      (jc.invoice_no && (b.invoice_no === jc.invoice_no || b.bill_no === jc.invoice_no))
+    ));
+    if (hasFinalBill || (jc.status === 'CLOSED' || jc.status === 'DELIVERED')) {
+      if (window.State && window.State.showToast) {
+        window.State.showToast('Cannot add parts: Final Bill is already generated for this Job Card.', 'warning');
+      }
+      return;
+    }
     const jcPlantId = jc.plant_id || (jc.store_id && window.DB.getById('warehouses', jc.store_id)?.plant_id) || window.State.currentPlantId;
-    const facilityItems = window.DB.getItemsForFacility ? (window.DB.getItemsForFacility(jcPlantId) || []) : [];
-    const items = facilityItems.length > 0 ? facilityItems : (window.DB.getAll('items') || []);
+    this._activeAddPartJc = jc;
+    this._activeAddPartPlantId = jcPlantId;
+    const allItems = window.DB.getAll('items') || [];
+    const rawItems = allItems.filter(i => {
+      if (!jcPlantId || jcPlantId === 'ALL') return true;
+      const mapped = Array.isArray(i.facility_ids) ? i.facility_ids : (i.facility_id ? [i.facility_id] : []);
+      if (mapped.length === 0 || mapped.includes('ALL') || mapped.includes(jcPlantId)) return true;
+      const det = (window.DB && typeof window.DB.getItemStockDetails === 'function')
+        ? window.DB.getItemStockDetails({ itemId: i.id, itemCode: i.code, warehouseId: jc.store_id, plantId: jcPlantId })
+        : null;
+      return Boolean(det && (det.available > 0 || det.onHand > 0 || det.inTransit > 0));
+    });
+    const seenItemKeys = new Set();
+    const items = rawItems.filter(i => {
+      const k = String(i.code || i.id || '').trim().toLowerCase();
+      if (!k || seenItemKeys.has(k)) return false;
+      seenItemKeys.add(k);
+      return true;
+    });
     const compatibilities = window.DB.getAll('itemVehicleCompatibility') || [];
     const balances = window.DB.getAll('inventoryBalances') || [];
 
@@ -5637,6 +5705,16 @@ window.StoreInventoryModule = {
       const details = getStockDetails(i);
       const price = i.sale_price || 200;
       const uom = details.uom || i.stock_uom || i.base_uom || 'NOS';
+      const itemBals = balances.filter(b =>
+        (b.item_id === i.id || b.item_code === i.code || b.item_id === i.code) &&
+        (!jcPlantId || b.plant_id === jcPlantId) &&
+        Number(b.available || b.on_hand || 0) > 0
+      );
+      const batchSummary = itemBals.map(b => {
+        const bn = b.batch_number || b.batch_no || '';
+        const ex = b.expiry_date || b.exp_date || '';
+        return bn ? `${bn}${ex ? ` (Exp:${ex})` : ''}` : '';
+      }).filter(Boolean).slice(0, 2).join(', ');
       let stockTag = `[Stock: ${details.available}]`;
       if (details.available <= 0 && details.inTransit > 0) {
         stockTag = `[Stock is in transit: ${details.inTransit}]`;
@@ -5644,7 +5722,8 @@ window.StoreInventoryModule = {
         stockTag = `[Stock: 0]`;
       }
       const prefix = isCompatible ? '✓ ' : '';
-      const label = `${prefix}${i.code} - ${stockTag} ${i.name} (₹${price})`;
+      const batchTag = batchSummary ? ` [Batch: ${batchSummary}]` : '';
+      const label = `${prefix}${i.code} - ${stockTag}${batchTag} ${i.name} (₹${price})`;
       return {
         label,
         stock: details.available,
@@ -5659,9 +5738,15 @@ window.StoreInventoryModule = {
       .filter(c => c.model_id === jc.vehicle_model_id)
       .map(c => c.item_id);
 
-    const compatibleItems = items.filter(i => compatibleItemIds.includes(i.id));
-    const otherItems = items.filter(i => !compatibleItemIds.includes(i.id));
-    const allItemsList = [...compatibleItems, ...otherItems];
+    const byAvailStockDesc = (a, b) => {
+      const sa = getStockDetails(a).available || 0;
+      const sb = getStockDetails(b).available || 0;
+      if ((sb > 0) !== (sa > 0)) return sb > 0 ? 1 : -1;
+      return sb - sa;
+    };
+    const compatibleItems = items.filter(i => compatibleItemIds.includes(i.id)).sort(byAvailStockDesc);
+    const otherItems = items.filter(i => !compatibleItemIds.includes(i.id)).sort(byAvailStockDesc);
+    const allItemsList = [...compatibleItems, ...otherItems].sort(byAvailStockDesc);
     const firstItem = allItemsList[0] || null;
     const firstInfo = firstItem ? formatPartOption(firstItem, compatibleItems.includes(firstItem)) : null;
     const firstLabel = firstInfo ? firstInfo.label : '';
@@ -5787,9 +5872,28 @@ window.StoreInventoryModule = {
           </div>
         </div>
 
-        <div class="form-group">
-          <label class="form-label" style="font-size: 12px; font-weight: 600;">Quantity Required <span style="color: var(--color-danger)">*</span></label>
-          <input type="number" id="add-jc-part-qty" class="form-control" value="1" min="1" max="50" required />
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-size: 12px; font-weight: 600;">Batch / Lot #</label>
+            <select id="add-jc-part-batch" class="form-control cell-mono" onchange="window.StoreInventoryModule.onAddPartBatchChange()">
+              <option value="LOT-GEN">LOT-GEN</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-size: 12px; font-weight: 600;">Quantity Required <span style="color: #ef4444; font-weight: 700;">*</span></label>
+            ${(() => {
+              const txRule = (window.DB && typeof window.DB.getStoreTransactionRule === 'function')
+                ? window.DB.getStoreTransactionRule(jc.store_id, 'WORK_ORDERS')
+                : { min_qty: 1, max_qty: 999, allow_decimal: false, decimal_places: 2, step: '1' };
+              const defVal = Math.min(Math.max(1, txRule.min_qty), txRule.max_qty);
+              return `
+                <input type="number" id="add-jc-part-qty" class="form-control no-spinners" value="${defVal}" min="${txRule.min_qty}" max="${Math.min(999999, txRule.max_qty)}" step="${txRule.step}" onkeydown="window.handleTransactionQtyKeydown(event, { allow_decimal: ${txRule.allow_decimal}, max_qty: ${txRule.max_qty} })" oninput="window.handleTransactionQtyInput(this, { allow_decimal: ${txRule.allow_decimal}, decimal_places: ${txRule.decimal_places}, max_qty: ${txRule.max_qty} })" required style="-moz-appearance: textfield !important; appearance: textfield !important;" />
+                <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px;">
+                  Store Limit (${txRule.store_name}): Min ${txRule.min_qty} &bull; Max ${txRule.max_qty} &bull; ${txRule.allow_decimal ? `Up to ${txRule.decimal_places} decimal(s)` : 'Whole numbers only'}
+                </div>
+              `;
+            })()}
+          </div>
         </div>
 
         <div style="margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px;">
@@ -6007,6 +6111,51 @@ window.StoreInventoryModule = {
       }
     }
 
+    const batchSel = document.getElementById('add-jc-part-batch');
+    if (batchSel && selectEl.value && window.DB && typeof window.DB.getAll === 'function') {
+      const allBalances = window.DB.getAll('inventoryBalances') || [];
+      const jc = this._activeAddPartJc || {};
+      const jcPlantId = this._activeAddPartPlantId || jc.plant_id || '';
+      const jcStoreId = jc.store_id || '';
+      const itemObj = window.DB.getById('items', selectEl.value);
+      const itemCode = itemObj ? itemObj.code : selectEl.value;
+
+      const batchMap = new Map();
+      allBalances.forEach(b => {
+        if (!b) return;
+        const matchItem = (b.item_id === selectEl.value || (itemCode && (b.item_code === itemCode || b.item_id === itemCode)));
+        const matchPlant = (!jcPlantId || jcPlantId === 'ALL' || !b.plant_id || b.plant_id === jcPlantId);
+        const matchStore = (!jcStoreId || !b.warehouse_id || b.warehouse_id === jcStoreId);
+        const avail = Number(b.available !== undefined ? b.available : (b.on_hand || 0));
+        if (matchItem && matchPlant && matchStore && avail > 0) {
+          const bn = String(b.batch_number || b.batch_no || b.lot_number || 'DEFAULT').trim() || 'DEFAULT';
+          const exp = b.expiry_date || b.exp_date || '';
+          const p = Number(b.mrp ?? b.sale_price ?? b.selling_price ?? 0) || 0;
+          if (batchMap.has(bn)) {
+            const ex = batchMap.get(bn);
+            ex.avail += avail;
+            if (!ex.exp && exp) ex.exp = exp;
+            if (!ex.price && p) ex.price = p;
+          } else {
+            batchMap.set(bn, { bn, avail, exp, price: p });
+          }
+        }
+      });
+
+      const batchList = Array.from(batchMap.values());
+      if (batchList.length > 0) {
+        batchSel.innerHTML = batchList.map(bt => {
+          const expStr = bt.exp ? ` | Exp: ${bt.exp}` : '';
+          return `<option value="${bt.bn}" data-avail="${bt.avail}" data-expiry="${bt.exp || ''}" data-price="${bt.price || ''}">${bt.bn} — Avail: ${bt.avail} ${uom}${expStr}</option>`;
+        }).join('');
+        batchSel.value = batchList[0].bn;
+        this.onAddPartBatchChange();
+      } else {
+        const defBatch = (itemObj && (itemObj.batch_number || itemObj.batch_no || itemObj.lot_no)) || 'LOT-GEN';
+        batchSel.innerHTML = `<option value="${defBatch}" data-avail="${stock}" data-expiry="">${defBatch}${stock > 0 ? ` — Avail: ${stock} ${uom}` : ''}</option>`;
+      }
+    }
+
     if (submitBtn) {
       if (stock <= 0 && transit > 0) {
         submitBtn.title = 'Stock is in transit and not yet received in store';
@@ -6018,13 +6167,52 @@ window.StoreInventoryModule = {
     }
   },
 
+  onAddPartBatchChange() {
+    const batchSel = document.getElementById('add-jc-part-batch');
+    const qtyInput = document.getElementById('add-jc-part-qty');
+    const priceEl = document.getElementById('add-jc-selected-price');
+    if (!batchSel) return;
+    const opt = batchSel.selectedOptions && batchSel.selectedOptions[0];
+    if (!opt) return;
+    const batchAvail = Number(opt.getAttribute('data-avail') || 0);
+    const batchPrice = opt.getAttribute('data-price');
+    if (batchPrice && Number(batchPrice) > 0 && priceEl) {
+      priceEl.innerText = `₹${batchPrice}`;
+    }
+    if (qtyInput && batchAvail > 0) {
+      qtyInput.max = batchAvail;
+      if (Number(qtyInput.value) > batchAvail) {
+        qtyInput.value = String(batchAvail);
+      }
+    }
+  },
+
   submitAddPartToJobCard(jcId) {
     const jc = window.DB.getById('jobCards', jcId);
     if (!jc) return;
 
     const itemId = document.getElementById('add-jc-part-id').value;
-    const qty = Number(document.getElementById('add-jc-part-qty').value);
+    const batchSelEl = document.getElementById('add-jc-part-batch');
+    const batchVal = (batchSelEl?.value || 'LOT-GEN').trim() || 'LOT-GEN';
+    const selectedBatchOpt = batchSelEl && batchSelEl.selectedOptions && batchSelEl.selectedOptions[0];
+    const batchExpiry = selectedBatchOpt ? (selectedBatchOpt.getAttribute('data-expiry') || '') : '';
+    const rawQty = document.getElementById('add-jc-part-qty').value;
     const item = window.DB.getById('items', itemId);
+
+    let qty = Number(rawQty);
+    if (window.DB && typeof window.DB.validateStoreTransactionQty === 'function') {
+      const qCheck = window.DB.validateStoreTransactionQty(jc.store_id, 'WORK_ORDERS', rawQty, {
+        label: 'Quantity Required',
+        uom: item ? (item.stock_uom || item.base_uom || 'NOS') : 'NOS'
+      });
+      if (!qCheck.valid) {
+        window.State.showToast(qCheck.error, 'error');
+        const qtyEl = document.getElementById('add-jc-part-qty');
+        if (qtyEl) qtyEl.focus();
+        return;
+      }
+      qty = qCheck.value;
+    }
 
     if (!Array.isArray(jc.parts_required)) jc.parts_required = [];
 
@@ -6032,7 +6220,9 @@ window.StoreInventoryModule = {
     const existingIndex = jc.parts_required.findIndex(p => {
       const pItemId = (p.item_id || '').toString().trim();
       const pCode = (p.item_code || p.code || '').toString().trim().toLowerCase();
-      return pItemId === itemId || (targetItemCode && pCode === targetItemCode);
+      const pBatch = String(p.batch_no || p.batch_number || 'LOT-GEN').trim().toLowerCase();
+      const sameItem = (pItemId === itemId || (targetItemCode && pCode === targetItemCode));
+      return sameItem && pBatch === batchVal.toLowerCase();
     });
 
     if (existingIndex !== -1) {
@@ -6048,6 +6238,21 @@ window.StoreInventoryModule = {
     }
 
     const jcPlantId = jc.plant_id || (jc.store_id && window.DB.getById('warehouses', jc.store_id)?.plant_id) || window.State.currentPlantId;
+    this._activeAddPartJc = jc;
+    this._activeAddPartPlantId = jcPlantId;
+
+    if (window.DB && typeof window.DB.getItemFacilityFlags === 'function') {
+      const flags = window.DB.getItemFacilityFlags(item || itemId, jcPlantId);
+      const itemLabel = (item && (item.code || item.name)) || itemId;
+      if (flags.batch_mandatory && (!batchVal || batchVal.toUpperCase() === 'LOT-GEN' || batchVal.toUpperCase() === 'DEFAULT')) {
+        window.State.showToast(`Batch / Lot # is mandatory for "${itemLabel}" in this facility.`, 'error');
+        return;
+      }
+      if (flags.expiry_mandatory && !batchExpiry) {
+        window.State.showToast(`Expiry Date is mandatory for "${itemLabel}" in this facility.`, 'error');
+        return;
+      }
+    }
     const stockDetails = (window.DB && typeof window.DB.getItemStockDetails === 'function')
       ? window.DB.getItemStockDetails({
           itemId: itemId,
@@ -6081,6 +6286,9 @@ window.StoreInventoryModule = {
       existingPart.item_id = itemId;
       existingPart.item_code = item ? item.code : (existingPart.item_code || itemId);
       existingPart.item_name = item ? item.name : (existingPart.item_name || itemId);
+      existingPart.batch_number = batchVal;
+      existingPart.batch_no = batchVal;
+      existingPart.expiry_date = batchExpiry || existingPart.expiry_date || null;
       existingPart.qty = qty;
       existingPart.reserved_qty = 0;
       existingPart.issued_qty = 0;
@@ -6089,19 +6297,22 @@ window.StoreInventoryModule = {
       existingPart.status = 'PENDING';
       existingPart.cancelled = false;
       existingPart.stock_deducted = true;
-      existingPart.bin_id = existingPart.bin_id || 'BIN-PUN-A01';
+      existingPart.bin_id = (window.DB && typeof window.DB.resolveItemMappedBin === 'function' ? window.DB.resolveItemMappedBin(item || itemId, existingPart.bin_id).bin_id : (existingPart.bin_id || (item && item.bin_id))) || '';
     } else {
       jc.parts_required.push({
         item_id: itemId,
         item_code: item ? item.code : itemId,
         item_name: item ? item.name : itemId,
+        batch_number: batchVal,
+        batch_no: batchVal,
+        expiry_date: batchExpiry || null,
         qty: qty,
         reserved_qty: 0,
         issued_qty: 0,
         returned_qty: 0,
         unit_price: item ? (item.sale_price || 250) : 250,
         status: 'PENDING',
-        bin_id: 'BIN-PUN-A01',
+        bin_id: (window.DB && typeof window.DB.resolveItemMappedBin === 'function' ? window.DB.resolveItemMappedBin(item || itemId).bin_id : (item && item.bin_id)) || '',
         stock_deducted: true
       });
     }
@@ -6114,6 +6325,7 @@ window.StoreInventoryModule = {
         qty: qty,
         warehouseId: jc.store_id,
         plantId: jc.plant_id,
+        batchNumber: batchVal,
         docType: 'Job Card',
         docNo: jc.job_card_no,
         docId: jc.id

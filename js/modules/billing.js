@@ -85,7 +85,7 @@ window.BillingModule = {
       window.DB.data.vehicleDeliveries = [];
       window.DB.data.customers = [];
       window.DB.data.vehicles = [];
-      window.DB.data.creditNotes = [];
+      delete window.DB.data.creditNotes;
       window.DB.data.paymentReceipts = [];
       window.DB.data.jobCardParts = [];
       if (window.DB.data.payments) window.DB.data.payments = [];
@@ -123,7 +123,7 @@ window.BillingModule = {
     if (!Array.isArray(window.DB.data.vehicleDeliveries)) window.DB.data.vehicleDeliveries = [];
     if (!Array.isArray(window.DB.data.customers)) window.DB.data.customers = [];
     if (!Array.isArray(window.DB.data.vehicles)) window.DB.data.vehicles = [];
-    if (!Array.isArray(window.DB.data.creditNotes)) window.DB.data.creditNotes = [];
+    if (window.DB.data.creditNotes !== undefined) delete window.DB.data.creditNotes;
 
     // Reconcile and synchronize all Job Card statuses across full workshop lifecycle
     this.syncAllJobCardStatuses();
@@ -151,7 +151,7 @@ window.BillingModule = {
     window.DB.data.vehicleDeliveries = [];
     window.DB.data.customers = [];
     window.DB.data.vehicles = [];
-    window.DB.data.creditNotes = [];
+    delete window.DB.data.creditNotes;
     window.DB.data.paymentReceipts = [];
     window.DB.data.jobCardParts = [];
     if (window.DB.data.payments) window.DB.data.payments = [];
@@ -295,11 +295,10 @@ window.BillingModule = {
       };
 
       const est = billingEstimates.find(e => 
-        ((e.job_card_id && e.job_card_id === jc.id) || 
-        (e.job_card_no && e.job_card_no === jc.job_card_no) ||
+        ((e.job_card_id && (e.job_card_id === jc.id || e.job_card_id === jc.job_card_no)) || 
+        (e.job_card_no && (e.job_card_no === jc.job_card_no || e.job_card_no === jc.id)) ||
         (jc.estimate_id && (e.id === jc.estimate_id || e.estimate_no === jc.estimate_id)) ||
-        (jc.estimate_no && (e.estimate_no === jc.estimate_no || e.id === jc.estimate_no)) ||
-        (jc.vehicle_reg_no && e.vehicle_reg_no === jc.vehicle_reg_no)) &&
+        (jc.estimate_no && (e.estimate_no === jc.estimate_no || e.id === jc.estimate_no))) &&
         !isCancelledOrVoid(e)
       );
 
@@ -438,6 +437,8 @@ window.BillingModule = {
       if (!this.customerBillingFilter || this.customerBillingFilter === 'ALL') this.customerBillingFilter = 'DRAFT';
     } else if (hash === '#/final-bills' || hash === '#/bill-list') {
       this.activeTab = 'FINAL_BILLS';
+    } else if (hash === '#/counter-sale') {
+      this.activeTab = 'COUNTER_SALE';
     } else if (hash === '#/vehicle-delivery') {
       this.activeTab = 'DELIVERY';
     } else if (hash === '#/billing-dashboard' || hash === '#/billing') {
@@ -458,13 +459,14 @@ window.BillingModule = {
       'JOB_CARDS': hasPerm('#/job-cards'),
       'ESTIMATES': hasPerm('#/billing-estimates'),
       'CUSTOMER_BILLING': hasPerm('#/customer-billing'),
+      'COUNTER_SALE': hasPerm('#/counter-sale'),
       'FINAL_BILLS': hasPerm('#/final-bills'),
       'DELIVERY': hasPerm('#/vehicle-delivery')
     };
 
     const tabPermKey = (this.activeTab === 'PARTS_WORKFLOW') ? 'JOB_CARDS' : ((this.activeTab === 'BILL_LIST') ? 'FINAL_BILLS' : this.activeTab);
     if (!tabPerms[tabPermKey] && (hash === '#/billing-dashboard' || hash === '#/billing')) {
-      const allowedTab = ['JOB_CARDS', 'ESTIMATES', 'CUSTOMER_BILLING', 'FINAL_BILLS', 'DELIVERY', 'DASHBOARD'].find(t => tabPerms[t]);
+      const allowedTab = ['JOB_CARDS', 'ESTIMATES', 'CUSTOMER_BILLING', 'COUNTER_SALE', 'FINAL_BILLS', 'DELIVERY', 'DASHBOARD'].find(t => tabPerms[t]);
       if (allowedTab) {
         this.activeTab = allowedTab;
       }
@@ -494,6 +496,8 @@ window.BillingModule = {
     const billCount = this.filterRecordsByDateAndFacility(allBillingQueue, todayStr, activeFac).length;
     const billListCount = this.filterRecordsByDateAndFacility(allFinalBills, todayStr, activeFac).length;
     const delCount = this.filterRecordsByDateAndFacility(allDeliveries, todayStr, activeFac).length;
+    const allCounterSales = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('counterSales') || []) : [];
+    const csCount = this.filterRecordsByDateAndFacility(allCounterSales, todayStr, activeFac).length;
 
     container.innerHTML = `
       <div class="billing-module-container" style="display: flex; flex-direction: column; gap: 0;">
@@ -542,15 +546,15 @@ window.BillingModule = {
                 <span>🧾 Billing</span>
                 <span class="badge badge-subtle" id="billing-badge-billing" style="font-size: 10px;" title="Today's count (${todayStr})">${billCount}</span>
               </button>` : ''}
-              ${tabPerms['FINAL_BILLS'] ? `
+              ${tabPerms['COUNTER_SALE'] ? `
               <button 
                 type="button" 
-                class="btn btn-sm ${(this.activeTab === 'FINAL_BILLS' || this.activeTab === 'BILL_LIST') ? 'btn-primary' : 'btn-ghost'}" 
+                class="btn btn-sm ${this.activeTab === 'COUNTER_SALE' ? 'btn-primary' : 'btn-ghost'}" 
                 style="border-radius: 6px 6px 0 0; padding: 8px 16px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;"
-                onclick="window.location.hash='#/final-bills'"
+                onclick="window.BillingModule.activeTab='COUNTER_SALE'; if(window.location.hash==='#/counter-sale'){window.BillingModule.refresh();}else{window.location.hash='#/counter-sale';}"
               >
-                <span>📑 Bill List</span>
-                <span class="badge badge-subtle" id="billing-badge-billlist" style="font-size: 10px;" title="Today's count (${todayStr})">${billListCount}</span>
+                <span>🛒 Counter Sale</span>
+                <span class="badge badge-subtle" id="billing-badge-countersale" style="font-size: 10px;" title="Today's count (${todayStr})">${csCount}</span>
               </button>` : ''}
               ${tabPerms['DELIVERY'] ? `
               <button 
@@ -595,10 +599,11 @@ window.BillingModule = {
         return this.renderEstimatesTab();
       case 'CUSTOMER_BILLING':
       case 'DRAFT_BILLS':
-        return this.renderCustomerBillingSingleScreen();
       case 'FINAL_BILLS':
       case 'BILL_LIST':
-        return this.renderFinalBillsTab();
+        return this.renderCustomerBillingSingleScreen();
+      case 'COUNTER_SALE':
+        return this.renderCounterSaleTab();
       case 'DELIVERY':
         return this.renderDeliveryTab();
       case 'DASHBOARD':
@@ -1766,28 +1771,51 @@ window.BillingModule = {
     const hasEstimate = (typeof this.hasEstimateForJobCard === 'function') ? this.hasEstimateForJobCard(jc) : Boolean(jc && (jc.estimate_id || jc.estimate_no));
 
     const linkedFinal = jc ? allFinalBills.find(b => 
-      (b.job_card_id && (b.job_card_id === jc.id || b.job_card_id === jc.job_card_no)) || 
-      (b.job_card_no && (b.job_card_no === jc.job_card_no || b.job_card_no === jc.id)) ||
-      (jc.invoice_no && (b.invoice_no === jc.invoice_no || b.bill_no === jc.invoice_no))
+      b && b.status !== 'CANCELLED' && (
+        (b.job_card_id && (b.job_card_id === jc.id || b.job_card_id === jc.job_card_no)) || 
+        (b.job_card_no && (b.job_card_no === jc.job_card_no || b.job_card_no === jc.id)) ||
+        (jc.invoice_no && (b.invoice_no === jc.invoice_no || b.bill_no === jc.invoice_no))
+      )
     ) : null;
+
+    const linkedDraft = jc ? allDraftBills.find(d =>
+      d && d.status !== 'CANCELLED' && (
+        (d.job_card_id && (d.job_card_id === jc.id || d.job_card_id === jc.job_card_no)) ||
+        (d.job_card_no && (d.job_card_no === jc.job_card_no || d.job_card_no === jc.id))
+      )
+    ) : null;
+
+    const hasExistingBill = Boolean(linkedFinal || linkedDraft || (jc && jc.invoice_no && jc.invoice_no !== '--') || (typeof this.hasBillForJobCard === 'function' && this.hasBillForJobCard(jc)));
 
     const isBilledWithoutEstimate = this.isJobCardBilledWithoutEstimate ? this.isJobCardBilledWithoutEstimate(jc || jcId) : false;
 
     const isClosedOrCompleted = jc && (
       (jc.status === 'CLOSED' || jc.status === 'DELIVERED') || 
-      (linkedFinal && (linkedFinal.status === 'PAID' || linkedFinal.status === 'FULLY_SETTLED' || linkedFinal.status === 'FINALIZED')) ||
+      (linkedFinal && (linkedFinal.status === 'PAID' || linkedFinal.status === 'FULLY_SETTLED' || linkedFinal.status === 'FINALIZED' || linkedFinal.status === 'WRITTEN_OFF')) ||
       (jc.payment_status === 'PAID') ||
       (jc.bill_status === 'COMPLETED')
     );
 
+    const facId = (jc && (jc.branch_id || jc.facility_id || jc.plant_id)) || '';
+    const isAdvEnabled = window.AdvancePaymentModule && window.AdvancePaymentModule.isEnabled(facId);
+    const isAdvBlocked = !jc || (window.AdvancePaymentModule && window.AdvancePaymentModule.isJobCardBlocked(jc, linkedFinal));
+    const collectAdvBtnHtml = isAdvEnabled ? `
+      ${!isAdvBlocked ? `
+        <button type="button" class="btn btn-sm" style="${btnStyle} background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); color: #34d399; font-weight: 600;" onclick="event.stopPropagation(); window.AdvancePaymentModule.openCollectModal('${jcId}')" title="Collect Advance Payment against Job Card / Vehicle">
+          💰 Collect Advance
+        </button>
+      ` : ''}
+      ${jc && jc.vehicle_reg_no ? `
+        <button type="button" class="btn btn-secondary btn-sm" style="${btnStyle}" onclick="event.stopPropagation(); window.AdvancePaymentModule.openLedgerModal('${jc.vehicle_reg_no}', '${jc.job_card_no}')" title="View Advance History & Refunds">
+          📜 Advances
+        </button>
+      ` : ''}
+    ` : '';
+
     if (isClosedOrCompleted) {
       return `
         <div style="${wrapperStyle}">
-          ${isBilledWithoutEstimate ? `
-            <button type="button" class="btn btn-secondary btn-sm" style="${btnStyle} opacity: 0.7; cursor: not-allowed; color: var(--color-warning, #f59e0b); border-color: rgba(245, 158, 11, 0.4);" disabled title="Cannot create estimate: Bill is already generated for this Job Card without an estimate (Billed without Estimate)">
-              🚫 Billed without Estimate
-            </button>
-          ` : (hasEstimate ? `
+          ${isBilledWithoutEstimate ? '' : (hasEstimate ? `
             <button type="button" class="btn btn-secondary btn-sm" style="${btnStyle}" onclick="window.BillingModule.viewEstimateForJobCard('${jcId}')" title="View Estimate">
               📝 View Estimate
             </button>
@@ -1799,6 +1827,7 @@ window.BillingModule = {
           <button type="button" class="btn btn-primary btn-sm" style="${btnStyle}" onclick="window.BillingModule.viewBillForJobCard('${jcId}')" title="View Bill">
             🧾 View Bill
           </button>
+          ${collectAdvBtnHtml}
           <button type="button" class="btn btn-icon btn-sm" style="${iconStyle}" onclick="window.BillingModule.viewJobCard('${jcId}')" title="View Full Job Card Modal">
             ${window.AppIcons ? window.AppIcons.svgView : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>'}
           </button>
@@ -1814,14 +1843,10 @@ window.BillingModule = {
 
     return `
       <div style="${wrapperStyle}">
-        <button type="button" class="btn btn-outline btn-sm" style="${btnStyle}" onclick="window.StoreInventoryModule.showAddPartsToJobCardModal('${jcId}')" title="Add spare parts BOM">
+        <button type="button" class="btn btn-outline btn-sm" style="${btnStyle}${linkedFinal ? ' opacity: 0.5; cursor: not-allowed;' : ''}" ${linkedFinal ? 'disabled title="Cannot add parts: Final Bill is already generated for this Job Card"' : `onclick="window.StoreInventoryModule.showAddPartsToJobCardModal('${jcId}')" title="Add spare parts BOM"`}>
           + Add Parts
         </button>
-        ${isBilledWithoutEstimate ? `
-          <button type="button" class="btn btn-secondary btn-sm" style="${btnStyle} opacity: 0.7; cursor: not-allowed; color: var(--color-warning, #f59e0b); border-color: rgba(245, 158, 11, 0.4);" disabled title="Cannot create estimate: Bill is already generated for this Job Card without an estimate (Billed without Estimate)">
-            🚫 Billed without Estimate
-          </button>
-        ` : (hasEstimate ? `
+        ${isBilledWithoutEstimate ? '' : (hasEstimate ? `
           <button type="button" class="btn btn-secondary btn-sm" style="${btnStyle}" onclick="window.BillingModule.viewEstimateForJobCard('${jcId}')" title="View Estimate">
             📝 View Estimate
           </button>
@@ -1830,14 +1855,22 @@ window.BillingModule = {
             📝 Create Estimate
           </button>
         `)}
-        <button type="button" class="btn btn-primary btn-sm" style="${btnStyle}" onclick="window.BillingModule.actionDraftBillFromJobCard('${jcId}')" title="Generate Draft Bill">
-          ⚡ Quick Bill
-        </button>
+        ${hasExistingBill ? `
+          <button type="button" class="btn btn-primary btn-sm" style="${btnStyle}" onclick="window.BillingModule.viewBillForJobCard('${jcId}')" title="View Bill">
+            🧾 View Bill
+          </button>
+          ${collectAdvBtnHtml}
+        ` : `
+          <button type="button" class="btn btn-primary btn-sm" style="${btnStyle}" onclick="window.BillingModule.actionDraftBillFromJobCard('${jcId}')" title="Generate Draft Bill">
+            ⚡ Quick Bill
+          </button>
+        `}
         ${(jc && (jc.status === 'READY_FOR_DELIVERY' || jc.status === 'BILLED')) ? `
           <button type="button" class="btn btn-sm" style="${btnStyle} background: #06b6d4; border-color: #06b6d4; color: white; font-weight: 600;" onclick="window.BillingModule.showNewGatePassModal('${jcId}')" title="Issue Delivery Gate Pass">
             ⚡ Gate Pass
           </button>
         ` : ''}
+        ${collectAdvBtnHtml}
         <button type="button" class="btn btn-icon btn-sm" style="${iconStyle}" onclick="window.BillingModule.viewJobCard('${jcId}')" title="View Full Job Card Modal">
           ${window.AppIcons ? window.AppIcons.svgView : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>'}
         </button>
@@ -2019,8 +2052,7 @@ window.BillingModule = {
             <table class="data-table">
               <thead>
                 <tr>
-                  <th style="width: 1%; white-space: nowrap; padding: 8px 8px !important;">Job Card No</th>
-                  <th style="width: 1%; white-space: nowrap; padding: 8px 6px !important;">Date</th>
+                  <th style="width: 1%; white-space: nowrap; padding: 8px 8px !important;">Job Card No &amp; Date</th>
                   <th style="padding: 8px 8px !important;">Customer Name & Phone</th>
                   <th style="width: 1%; white-space: nowrap; padding: 8px 8px !important;">Vehicle & Reg No</th>
                   <th class="col-odo" style="width: 1% !important; white-space: nowrap !important; padding: 6px 6px !important; font-size: 11px;">Odometer & Fuel</th>
@@ -2032,7 +2064,7 @@ window.BillingModule = {
               </thead>
               <tbody>
                 ${allJobCards.length === 0 ? `
-                  <tr><td colspan="9" style="text-align: center; padding: 48px 20px; color: var(--text-muted);">
+                  <tr><td colspan="8" style="text-align: center; padding: 48px 20px; color: var(--text-muted);">
                     <div style="font-size: 32px; margin-bottom: 10px;">📭</div>
                     <div style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">No Job Cards Found</div>
                     <div style="font-size: 13px; color: var(--text-muted); max-width: 450px; margin: 0 auto 16px auto;">
@@ -2048,7 +2080,7 @@ window.BillingModule = {
                     </div>
                   </td></tr>
                 ` : (filtered.length === 0 ? `
-                  <tr><td colspan="9" style="text-align: center; padding: 36px 20px; color: var(--text-muted);">
+                  <tr><td colspan="8" style="text-align: center; padding: 36px 20px; color: var(--text-muted);">
                     <div style="font-size: 26px; margin-bottom: 6px;">📅</div>
                     <div style="font-size: 13.5px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">
                       No job cards found ${(fromDate || toDate) ? `for date range ${fromDate ? `from <strong>${fromDate}</strong>` : ''} ${toDate ? `to <strong>${toDate}</strong>` : ''}` : 'matching current filters'}.
@@ -2075,14 +2107,22 @@ window.BillingModule = {
                         ? `<span class="badge badge-warning" style="font-size: 9px; padding: 1px 5px; white-space: nowrap;">📦 ${totalActiveQty} Reserved</span>`
                         : `<span class="badge badge-subtle" style="font-size: 9px; padding: 1px 5px; white-space: nowrap;">📦 ${totalActiveQty} Parts</span>`;
 
+                  const jcDateStr = window.formatDate(j.date);
+                  let jcTimeStr = j.time || '';
+                  if (!jcTimeStr && (j.created_at || j.updated_at)) {
+                    const dt = new Date(j.created_at || j.updated_at);
+                    if (!isNaN(dt.getTime())) {
+                      jcTimeStr = dt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+                    }
+                  }
                   return `
                     <tr style="cursor: pointer;" onclick="if (!event.target.closest('button')) window.BillingModule.viewJobCard('${j.id}')">
                       <td style="width: 1%; white-space: nowrap; padding: 6px 8px !important;">
-                        <span class="cell-mono cell-strong" style="color: var(--primary-300); font-weight: 700; font-size: 11.5px;">${j.job_card_no}</span>
-                        ${this.isJobCardBilledWithoutEstimate(j) ? `<span class="badge badge-warning" style="font-size: 8.5px; padding: 1px 4px; margin-left: 4px;" title="Billed without Estimate">Billed without Estimate</span>` : ''}
-                      </td>
-                      <td style="width: 1%; white-space: nowrap; padding: 6px 6px !important;">
-                        <div style="font-size: 11.5px; font-weight: 500;">${window.formatDate(j.date)}</div>
+                        <div>
+                          <span class="cell-mono cell-strong" style="color: var(--primary-300); font-weight: 700; font-size: 11.5px;">${j.job_card_no}</span>
+                          ${this.isJobCardBilledWithoutEstimate(j) ? `<span class="badge badge-warning" style="font-size: 8.5px; padding: 1px 4px; margin-left: 4px;" title="Billed without Estimate">Billed without Estimate</span>` : ''}
+                        </div>
+                        <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 2px;">${jcDateStr}${jcTimeStr ? ` • ${jcTimeStr}` : ''}</div>
                       </td>
                       <td style="padding: 6px 8px !important;">
                         <div style="font-weight: 600; font-size: 12px; line-height: 1.2;">${j.customer_name}</div>
@@ -3998,6 +4038,73 @@ window.BillingModule = {
     return allFinalBills.some(fb => fb.job_card_id === jc.id || (jc.job_card_no && fb.job_card_no === jc.job_card_no));
   },
 
+  getLineItemBatchDisplay(it, docRecord) {
+    if (!it || it.type === 'LABOUR') return '';
+    const direct = (it.batch_no || it.batch_number || it.lot_no || '').trim();
+    if (direct) return direct;
+    const itemId = it.item_id || it.id || '';
+    const code = (it.code || it.item_code || '').trim().toLowerCase();
+    const name = (it.name || it.item_name || '').trim().toLowerCase();
+    if (docRecord && (docRecord.job_card_id || docRecord.job_card_no)) {
+      const allJcs = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('jobCards') || []) : [];
+      const jc = allJcs.find(j => (docRecord.job_card_id && j.id === docRecord.job_card_id) || (docRecord.job_card_no && j.job_card_no === docRecord.job_card_no));
+      if (jc && Array.isArray(jc.parts_required)) {
+        const part = jc.parts_required.find(p =>
+          (itemId && p.item_id === itemId) ||
+          (code && String(p.item_code || p.code || '').trim().toLowerCase() === code) ||
+          (name && String(p.item_name || p.part_name || p.name || '').trim().toLowerCase() === name)
+        );
+        if (part && (part.batch_no || part.batch_number)) {
+          return String(part.batch_no || part.batch_number).trim();
+        }
+      }
+    }
+    const bals = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
+    const bal = bals.find(b =>
+      b &&
+      ((itemId && b.item_id === itemId) || (code && String(b.item_code || '').trim().toLowerCase() === code)) &&
+      (b.available > 0 || b.on_hand > 0) &&
+      (b.batch_number || b.batch_no)
+    );
+    return bal ? String(bal.batch_number || bal.batch_no).trim() : '';
+  },
+
+  getLineItemExpiryDisplay(it, docRecord) {
+    if (!it || it.type === 'LABOUR') return '';
+    const direct = (it.expiry_date || it.exp_date || '').trim();
+    if (direct) return direct;
+    const itemId = it.item_id || it.id || '';
+    const code = (it.code || it.item_code || '').trim().toLowerCase();
+    const name = (it.name || it.item_name || '').trim().toLowerCase();
+    const batch = (this.getLineItemBatchDisplay(it, docRecord) || '').toLowerCase();
+    if (docRecord && (docRecord.job_card_id || docRecord.job_card_no)) {
+      const allJcs = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('jobCards') || []) : [];
+      const jc = allJcs.find(j => (docRecord.job_card_id && j.id === docRecord.job_card_id) || (docRecord.job_card_no && j.job_card_no === docRecord.job_card_no));
+      if (jc && Array.isArray(jc.parts_required)) {
+        const part = jc.parts_required.find(p =>
+          (itemId && p.item_id === itemId) ||
+          (code && String(p.item_code || p.code || '').trim().toLowerCase() === code) ||
+          (name && String(p.item_name || p.part_name || p.name || '').trim().toLowerCase() === name)
+        );
+        if (part && (part.expiry_date || part.exp_date)) {
+          return String(part.expiry_date || part.exp_date).trim();
+        }
+      }
+    }
+    const bals = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
+    const bal = bals.find(b => {
+      if (!b || (!b.expiry_date && !b.exp_date)) return false;
+      const matchItem = (itemId && b.item_id === itemId) || (code && String(b.item_code || '').trim().toLowerCase() === code);
+      if (!matchItem) return false;
+      if (batch) {
+        const bBatch = String(b.batch_number || b.batch_no || '').trim().toLowerCase();
+        if (bBatch && bBatch !== batch) return false;
+      }
+      return true;
+    });
+    return bal ? String(bal.expiry_date || bal.exp_date).trim() : '';
+  },
+
   findBillForJobCard(jcOrId) {
     if (!jcOrId) return null;
     let jc = jcOrId;
@@ -4930,13 +5037,31 @@ window.BillingModule = {
       `;
     }).join('');
 
+    const pendingInfo = (typeof this.getPreviousPendingBillsForVehicle === 'function')
+      ? this.getPreviousPendingBillsForVehicle(latestJc.vehicle_reg_no || normReg, latestJc.customer_mobile)
+      : { pendingBills: [], totalPending: 0 };
+    const pendingDeliveryInfo = (typeof this.getPendingDeliveryJobCardsForVehicle === 'function')
+      ? this.getPendingDeliveryJobCardsForVehicle(latestJc.vehicle_reg_no || normReg)
+      : { pendingDeliveryJcs: [] };
+    const hasPendingDelivery = pendingDeliveryInfo.pendingDeliveryJcs.length > 0;
+
     histContainer.style.display = 'block';
     histContainer.innerHTML = `
-      <div style="background: rgba(16, 185, 129, 0.04); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-md); padding: 6px 10px; margin-bottom: 2px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 11.5px; font-weight: 700; color: #34d399;">📜 Previous Service History</span>
+      <div style="background: ${hasPendingDelivery ? 'rgba(239, 68, 68, 0.08)' : (pendingInfo.pendingBills.length > 0 ? 'rgba(245, 158, 11, 0.06)' : 'rgba(16, 185, 129, 0.04)')}; border: 1px solid ${hasPendingDelivery ? 'rgba(239, 68, 68, 0.55)' : (pendingInfo.pendingBills.length > 0 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(16, 185, 129, 0.25)')}; border-radius: var(--radius-md); padding: 6px 10px; margin-bottom: 2px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 5px;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span style="font-size: 11.5px; font-weight: 700; color: ${hasPendingDelivery ? '#f87171' : (pendingInfo.pendingBills.length > 0 ? '#f59e0b' : '#34d399')};">📜 Previous Service History</span>
             <span class="badge badge-success" style="font-size: 9.5px; padding: 1px 6px; font-weight: 700;">✨ Returning Vehicle (${totalVisits} Visit${totalVisits > 1 ? 's' : ''})</span>
+            ${hasPendingDelivery ? `
+              <span class="badge badge-danger" style="font-size: 9.5px; padding: 2px 7px; font-weight: 800;">
+                🚫 ${pendingDeliveryInfo.pendingDeliveryJcs.length} Vehicle Delivery Pending (New JC Blocked)
+              </span>
+            ` : ''}
+            ${pendingInfo.pendingBills.length > 0 ? `
+              <span class="badge badge-danger" style="font-size: 9.5px; padding: 2px 7px; font-weight: 800;">
+                ⚠️ ${pendingInfo.pendingBills.length} Pending Settlement${pendingInfo.pendingBills.length > 1 ? 's' : ''}: ₹${pendingInfo.totalPending.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            ` : ''}
           </div>
           <div style="font-size: 10.5px; color: var(--text-secondary);">
             Last Visit: <strong style="color: var(--primary-300);">${window.formatDate(latestJc.date || latestJc.created_at)}</strong>
@@ -4944,6 +5069,32 @@ window.BillingModule = {
             <button type="button" class="btn btn-secondary btn-sm" onclick="window.BillingModule.toggleHistoryTableCollapse()" id="new-jc-history-toggle-btn" style="height: 20px; font-size: 10px; padding: 0 8px; margin-left: 8px; font-weight: 600;">View History ▾</button>
           </div>
         </div>
+        ${hasPendingDelivery ? `
+          <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.55); border-radius: 5px; padding: 6px 10px; margin-bottom: 5px; font-size: 11px;">
+            <div style="font-weight: 700; color: #f87171; margin-bottom: 4px;">🚫 Vehicle Delivery Pending — New Job Card Blocked until Vehicle Delivery is Completed:</div>
+            <div style="display: flex; flex-direction: column; gap: 3px;">
+              ${pendingDeliveryInfo.pendingDeliveryJcs.map(pd => `
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding: 3px 6px; background: rgba(0,0,0,0.22); border-radius: 4px;">
+                  <span><strong class="cell-mono" style="color: var(--primary-300);">${pd.job_card_no}</strong> &bull; Date: <strong>${window.formatDate(pd.date)}</strong>${pd.invoice_no ? ` &bull; Bill: <span class="cell-mono">${pd.invoice_no}</span>` : ''}</span>
+                  <span class="badge badge-warning" style="font-size: 10px;">${pd.statusLabel} (Delivery Pending)</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+        ${pendingInfo.pendingBills.length > 0 ? `
+          <div style="background: rgba(239, 68, 68, 0.08); border: 1px dashed rgba(239, 68, 68, 0.45); border-radius: 5px; padding: 6px 10px; margin-bottom: 5px; font-size: 11px;">
+            <div style="font-weight: 700; color: #f87171; margin-bottom: 4px;">⚠️ Previous Pending Settlement Details (Total Due: ₹${pendingInfo.totalPending.toLocaleString('en-IN', { minimumFractionDigits: 2 })}):</div>
+            <div style="display: flex; flex-direction: column; gap: 3px;">
+              ${pendingInfo.pendingBills.map(pb => `
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding: 3px 6px; background: rgba(0,0,0,0.18); border-radius: 4px;">
+                  <span><strong class="cell-mono" style="color: var(--primary-300);">${pb.invoice_no}</strong> &bull; Date: <strong>${window.formatDate(pb.date)}</strong> &bull; JC: <span class="cell-mono">${pb.job_card_no}</span></span>
+                  <span class="cell-mono">Net: ₹${pb.net.toFixed(2)} | Paid: <span style="color: #10b981;">₹${pb.paid.toFixed(2)}</span> | <strong style="color: #ef4444;">Pending: ₹${pb.balance.toFixed(2)}</strong></span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
 
         <div id="new-jc-history-table-wrapper" style="display: none; overflow-x: auto; max-height: 160px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 4px; background: rgba(0, 0, 0, 0.2); margin-top: 4px;">
           <table class="table" style="width: 100%; font-size: 10.5px; border-collapse: collapse; margin-bottom: 0;">
@@ -5061,6 +5212,95 @@ window.BillingModule = {
     }
 
     return '';
+  },
+
+  getPreviousPendingBillsForVehicle(vehicleReg, mobile) {
+    const cleanReg = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const normReg = cleanReg(vehicleReg);
+    if (!normReg && !mobile) return { pendingBills: [], totalPending: 0 };
+
+    const allFinalBills = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('finalBills') || []) : [];
+    const seenInv = new Set();
+    const pendingBills = [];
+
+    allFinalBills.forEach(b => {
+      if (!b || b.status === 'CANCELLED' || b.status === 'WRITTEN_OFF') return;
+      const bReg = cleanReg(b.vehicle_reg_no);
+      if (normReg && bReg !== normReg) return;
+      if (!normReg && mobile && String(b.customer_mobile || '').replace(/\D/g, '') !== String(mobile).replace(/\D/g, '')) return;
+
+      const invNo = b.invoice_no || b.bill_no || b.id;
+      if (seenInv.has(invNo)) return;
+      seenInv.add(invNo);
+
+      const net = Number(b.net_payable !== undefined ? b.net_payable : (b.grand_total || 0)) || 0;
+      let paid = Number(b.amount_paid !== undefined ? b.amount_paid : (b.amount_received || 0)) || 0;
+      if (typeof this.getBillReceipts === 'function') {
+        const rcptSum = (this.getBillReceipts(b.id) || [])
+          .filter(r => r && r.status !== 'CANCELLED')
+          .reduce((s, r) => s + Number(r.total_settled !== undefined ? r.total_settled : ((Number(r.amount_paid) || 0) + (Number(r.advance_adjusted) || 0))), 0);
+        if (rcptSum > paid) paid = rcptSum;
+      }
+      const settlement = (typeof this.calculateSettlementStatus === 'function') ? this.calculateSettlementStatus(b) : null;
+      if (settlement && (settlement.code === 'SETTLED_VIA_WRITE_OFF' || settlement.code === 'FULLY_SETTLED')) return;
+      const writeOff = Number(b.write_off_amount || (settlement && settlement.writeOffTotal) || 0) || 0;
+      const adv = Number(b.advance_adjusted || (settlement && settlement.advanceAdjustedTotal) || 0) || 0;
+      const balance = Math.max(0, Math.round((net - paid - writeOff - adv) * 100) / 100);
+
+      if (balance > 0.01) {
+        pendingBills.push({
+          id: b.id,
+          invoice_no: invNo,
+          job_card_no: b.job_card_no || '--',
+          date: b.invoice_date || b.date || b.created_at || '',
+          customer_name: b.customer_name || 'Customer',
+          net,
+          paid,
+          balance
+        });
+      }
+    });
+
+    const totalPending = Math.round(pendingBills.reduce((s, x) => s + x.balance, 0) * 100) / 100;
+    return { pendingBills, totalPending };
+  },
+
+  getPendingDeliveryJobCardsForVehicle(vehicleReg) {
+    const cleanReg = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const normReg = cleanReg(vehicleReg);
+    if (!normReg) return { pendingDeliveryJcs: [] };
+
+    const allJcs = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('jobCards') || []) : [];
+    const allDeliveries = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('vehicleDeliveries') || []) : [];
+    const allFinalBills = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('finalBills') || []) : [];
+    const pendingDeliveryJcs = [];
+
+    allJcs.forEach(jc => {
+      if (!jc || jc.status === 'CANCELLED') return;
+      if (cleanReg(jc.vehicle_reg_no) !== normReg) return;
+
+      const linkedDel = allDeliveries.find(d => d && (d.job_card_id === jc.id || (jc.job_card_no && d.job_card_no === jc.job_card_no)));
+      const lifecycle = (typeof this.getUnifiedLifecycleStatus === 'function') ? this.getUnifiedLifecycleStatus(jc, 'JOB_CARD') : null;
+      const isDelivered =
+        jc.status === 'DELIVERED' ||
+        (jc.status === 'CLOSED' && jc.gate_pass_no && jc.gate_pass_no !== 'Pending Gate Pass') ||
+        (linkedDel && (linkedDel.status === 'DELIVERED' || (linkedDel.gate_pass_no && linkedDel.gate_pass_no !== 'Pending Gate Pass'))) ||
+        (lifecycle && lifecycle.code === 'VEHICLE_DELIVERED');
+
+      if (!isDelivered) {
+        const linkedBill = allFinalBills.find(b => b && b.status !== 'CANCELLED' && (b.job_card_id === jc.id || (jc.job_card_no && b.job_card_no === jc.job_card_no)));
+        pendingDeliveryJcs.push({
+          id: jc.id,
+          job_card_no: jc.job_card_no || jc.id,
+          date: jc.date || jc.created_at || '',
+          customer_name: jc.customer_name || 'Customer',
+          statusLabel: (lifecycle && lifecycle.label) ? lifecycle.label : (jc.status || 'OPEN'),
+          invoice_no: linkedBill ? (linkedBill.invoice_no || linkedBill.bill_no || '') : ''
+        });
+      }
+    });
+
+    return { pendingDeliveryJcs };
   },
 
   toggleHistoryTableCollapse() {
@@ -5379,6 +5619,57 @@ Mobile Number cannot be modified directly during Job Card creation for already r
 To update customer details or record a change in vehicle ownership, please use the "Update Customer Information" option.`);
           return;
         }
+      }
+    }
+
+    // Previous Pending Vehicle Delivery Block + Previous Pending Settlement Details
+    const pendingDeliveryRes = (typeof this.getPendingDeliveryJobCardsForVehicle === 'function')
+      ? this.getPendingDeliveryJobCardsForVehicle(normalizedReg || rawReg)
+      : { pendingDeliveryJcs: [] };
+    const pendingBillsRes = (typeof this.getPreviousPendingBillsForVehicle === 'function')
+      ? this.getPreviousPendingBillsForVehicle(normalizedReg || rawReg, mobile)
+      : { pendingBills: [], totalPending: 0 };
+
+    if (pendingDeliveryRes.pendingDeliveryJcs.length > 0) {
+      const delLines = pendingDeliveryRes.pendingDeliveryJcs.map(pd =>
+        `• ${pd.job_card_no} (${window.formatDate ? window.formatDate(pd.date) : pd.date}) — Status: ${pd.statusLabel}${pd.invoice_no ? ` | Bill: ${pd.invoice_no}` : ''}`
+      ).join('\n');
+      const billSection = pendingBillsRes.pendingBills.length > 0
+        ? `\n\nPrevious Pending Settlement Details (Total Due: ₹${pendingBillsRes.totalPending.toLocaleString('en-IN', { minimumFractionDigits: 2 })}):\n` +
+          pendingBillsRes.pendingBills.map(pb => `• ${pb.invoice_no} (${window.formatDate ? window.formatDate(pb.date) : pb.date}): Net ₹${pb.net.toFixed(2)}, Paid ₹${pb.paid.toFixed(2)}, Pending ₹${pb.balance.toFixed(2)}`).join('\n')
+        : '';
+      alert(
+        `🚫 NEW JOB CARD BLOCKED — VEHICLE DELIVERY PENDING\n\n` +
+        `Customer: ${customer || pendingDeliveryRes.pendingDeliveryJcs[0].customer_name || 'Customer'} (${displayReg || normalizedReg})\n` +
+        `Pending Delivery Job Card(s):\n${delLines}` +
+        `${billSection}\n\n` +
+        `Vehicle delivery is still pending for this vehicle. Please complete Vehicle Delivery first, then only you can create a new Job Card.`
+      );
+      if (window.State && window.State.showToast) {
+        window.State.showToast(`Blocked: Vehicle delivery is pending for ${displayReg || normalizedReg}. Complete delivery first.`, 'error');
+      }
+      return;
+    }
+
+    // Previous Pending Settlement Confirmation Check
+    if (pendingBillsRes.pendingBills.length > 0) {
+      const { pendingBills, totalPending } = pendingBillsRes;
+      const lines = pendingBills.map(pb => `• ${pb.invoice_no} (${window.formatDate ? window.formatDate(pb.date) : pb.date}): Net ₹${pb.net.toFixed(2)}, Paid ₹${pb.paid.toFixed(2)}, Pending ₹${pb.balance.toFixed(2)}`).join('\n');
+      const ok = confirm(
+        `⚠️ PREVIOUS PENDING BALANCE ALERT\n\n` +
+        `Customer: ${customer || pendingBills[0].customer_name || 'Customer'} (${displayReg || normalizedReg})\n` +
+        `Pending Bills (${pendingBills.length}):\n${lines}\n\n` +
+        `Total Previous Pending Balance: ₹${totalPending.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n\n` +
+        `Previous balance is pending, still you want to add job card?`
+      );
+      if (!ok) {
+        if (window.State && window.State.showToast) {
+          window.State.showToast(`Job Card creation cancelled: Previous balance of ₹${totalPending.toFixed(2)} is pending.`, 'warning');
+        }
+        return;
+      }
+      if (window.DB && typeof window.DB.logAudit === 'function') {
+        window.DB.logAudit('PENDING_BALANCE_JC_OVERRIDE', 'JOB_CARD', jcNo || normalizedReg, `Staff confirmed creating Job Card despite previous pending balance ₹${totalPending.toFixed(2)} for ${displayReg || customer}`);
       }
     }
 
@@ -7103,19 +7394,7 @@ Do you want to proceed anyway?`)) {
       )
     );
 
-    // 2. Second priority: any non-cancelled estimate matching vehicle reg or customer cin or customer mobile
-    if (!est && (cleanReg || custCin || custMobile)) {
-      est = allEstimates.find(e => {
-        if (isCancelledOrVoid(e)) return false;
-        const eReg = e.vehicle_reg_no ? String(e.vehicle_reg_no).replace(/[^a-zA-Z0-9]/g, '').toUpperCase() : '';
-        const eCin = e.customer_cin || e.cin;
-        const eMob = e.customer_mobile || e.mobile;
-        if (cleanReg && eReg && cleanReg === eReg) return true;
-        if (custCin && eCin && custCin === eCin) return true;
-        if (custMobile && eMob && custMobile === eMob) return true;
-        return false;
-      });
-    }
+    // Strictly match estimates linked to this specific Job Card (do not inherit estimates from prior visits)
 
     // 3. Fallback: match any estimate if only cancelled ones exist
     if (!est) {
@@ -8069,8 +8348,7 @@ Do you want to proceed anyway?`)) {
     const linkedEstimates = allEstimates.filter(e => 
       (e.job_card_id && (e.job_card_id === jc.id || e.job_card_no === jc.id || e.job_card_id === jc.job_card_no || e.job_card_no === jc.job_card_no)) ||
       (jc.estimate_id && (e.id === jc.estimate_id || e.estimate_no === jc.estimate_id)) ||
-      (jc.estimate_no && (e.estimate_no === jc.estimate_no || e.id === jc.estimate_no)) ||
-      (jc.vehicle_reg_no && e.vehicle_reg_no === jc.vehicle_reg_no && e.status !== 'REJECTED')
+      (jc.estimate_no && (e.estimate_no === jc.estimate_no || e.id === jc.estimate_no))
     );
 
     linkedEstimates.forEach(est => {
@@ -8189,6 +8467,10 @@ Do you want to proceed anyway?`)) {
           existing.amount = Number((existing.qty * pRate).toFixed(2));
           changed = true;
         }
+        const pBatch = (p.batch_no || p.batch_number || '').trim();
+        const pExp = (p.expiry_date || p.exp_date || '').trim();
+        if (pBatch && !existing.batch_no && !existing.batch_number) { existing.batch_no = pBatch; existing.batch_number = pBatch; changed = true; }
+        if (pExp && !existing.expiry_date) { existing.expiry_date = pExp; changed = true; }
         if (!existing.item_id && pItemId) { existing.item_id = pItemId; changed = true; }
         if (!existing.code && pCode) { existing.code = pCode; changed = true; }
         if (!existing.name && pName) { existing.name = pName; changed = true; }
@@ -8198,11 +8480,16 @@ Do you want to proceed anyway?`)) {
           changed = true; 
         }
       } else {
+        const pBatch = (p.batch_no || p.batch_number || '').trim();
+        const pExp = (p.expiry_date || p.exp_date || '').trim();
         est.items.push({
           id: `EST-ITM-${Date.now()}-${idx + 1}-${Math.floor(Math.random() * 1000)}`,
           item_id: pItemId,
           code: pCode,
           name: pName,
+          batch_no: pBatch,
+          batch_number: pBatch,
+          expiry_date: pExp || null,
           type: (p.type === 'CONSUMABLE' || p.category === 'CONSUMABLE') ? 'CONSUMABLE' : 'PART',
           qty: pQty,
           rate: pRate,
@@ -8488,43 +8775,438 @@ Do you want to proceed anyway?`)) {
     return false;
   },
 
+  getWorkflowGstFlags(doc) {
+    const facId = (doc && (doc.branch_id || doc.facility_id || doc.plant_id)) || (window.State && (window.State.selectedPlant || window.State.currentPlantId)) || '';
+    if (window.WorkflowManagementModule && typeof window.WorkflowManagementModule.getEffectiveWorkflow === 'function') {
+      const wf = window.WorkflowManagementModule.getEffectiveWorkflow('GST_APPLICABILITY', facId);
+      if (!wf || !wf.is_enabled) {
+        return { masterEnabled: false, gstOnParts: false, gstOnLabour: false, facId };
+      }
+      return {
+        masterEnabled: true,
+        gstOnParts: wf.config?.gst_on_parts !== false,
+        gstOnLabour: wf.config?.gst_on_labour !== false,
+        facId
+      };
+    }
+    const facApp = this.isFacilityGstApplicable(doc);
+    return { masterEnabled: facApp, gstOnParts: facApp, gstOnLabour: facApp, facId };
+  },
+
+  getServiceTaxRate(it, doc = null) {
+    if (doc && doc.labour_gst_rate !== undefined && doc.labour_gst_rate !== null && doc.labour_gst_rate !== '') {
+      return Number(doc.labour_gst_rate) || 0;
+    }
+    return 0;
+  },
+
+  getPartTaxRate(it, facId, doc = null) {
+    if (doc && doc.parts_gst_rate !== undefined && doc.parts_gst_rate !== null && doc.parts_gst_rate !== '') {
+      return Number(doc.parts_gst_rate) || 0;
+    }
+    if (!it) return 18;
+    const itemObj = (window.DB && typeof window.DB.getById === 'function' ? window.DB.getById('items', it.item_id) : null)
+      || ((window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('items') || []).find(i => i.code === (it.code || it.item_code)) : null);
+    if (window.DB && typeof window.DB.getItemFacilityFlags === 'function' && (itemObj || it.item_id || it.code)) {
+      const fFlags = window.DB.getItemFacilityFlags(itemObj || it.item_id || it.code, facId);
+      if (!fFlags.is_gst_applicable) return 0;
+    }
+    if (itemObj && itemObj.gst_rate_pct !== undefined && itemObj.gst_rate_pct !== null && itemObj.gst_rate_pct !== '') {
+      return Number(itemObj.gst_rate_pct) || 0;
+    }
+    if (Number(it.tax_rate) > 0) return Number(it.tax_rate);
+    return 18;
+  },
+
+  computeComponentGst(doc, taxableAmount) {
+    const flags = this.getWorkflowGstFlags(doc);
+    if (!doc || !Array.isArray(doc.items) || taxableAmount <= 0) {
+      return { partsGst: 0, labourGst: 0, totalTax: 0, effectiveRate: 0, ...flags };
+    }
+    const grossTotal = doc.items.reduce((sum, it) => sum + (Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0), 0);
+    if (grossTotal <= 0) {
+      return { partsGst: 0, labourGst: 0, totalTax: 0, effectiveRate: 0, ...flags };
+    }
+    const isLineScope = (doc.discount_scope || 'BILL') === 'LINE';
+    const labourTotal = this.getDocLabourTotal(doc);
+    const billDisc = isLineScope ? 0 : Math.min(labourTotal, Number(doc.discount_amount || 0));
+    const labourRatio = labourTotal > 0 ? Math.max(0, labourTotal - billDisc) / labourTotal : 1;
+    let partsGst = 0;
+    let labourGst = 0;
+
+    doc.items.forEach(it => {
+      if (!it) return;
+      const lineGross = Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0;
+      const lineTaxable = isLineScope
+        ? Math.max(0, lineGross - (Number(it.discount_amount) || 0))
+        : (it.type === 'LABOUR' ? (lineGross * labourRatio) : lineGross);
+      if (it.type === 'LABOUR') {
+        if (flags.gstOnLabour) {
+          const rate = this.getServiceTaxRate(it, doc);
+          it.tax_rate = rate;
+          const t = lineTaxable * (rate / 100);
+          it.tax_amount = Number(t.toFixed(2));
+          labourGst += t;
+        } else {
+          it.tax_rate = 0;
+          it.tax_amount = 0;
+        }
+      } else {
+        if (flags.gstOnParts) {
+          const rate = this.getPartTaxRate(it, flags.facId, doc);
+          it.tax_rate = rate;
+          const t = lineTaxable * (rate / 100);
+          it.tax_amount = Number(t.toFixed(2));
+          partsGst += t;
+        } else {
+          it.tax_rate = 0;
+          it.tax_amount = 0;
+        }
+      }
+    });
+
+    partsGst = Number(partsGst.toFixed(2));
+    labourGst = Number(labourGst.toFixed(2));
+    const totalTax = Number((partsGst + labourGst).toFixed(2));
+    const effectiveRate = taxableAmount > 0 ? Number(((totalTax / taxableAmount) * 100).toFixed(2)) : 0;
+    return { partsGst, labourGst, totalTax, effectiveRate, ...flags };
+  },
+
+  computeFacilityItemGst(doc, taxableAmount) {
+    if (!doc || !Array.isArray(doc.items) || !window.DB || typeof window.DB.getItemFacilityFlags !== 'function') {
+      return { hasItemGst: false, taxAmount: 0, effectiveRate: 0 };
+    }
+    const facId = doc.branch_id || doc.facility_id || doc.plant_id || (window.State && window.State.currentPlantId) || '';
+    const subtotal = doc.items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
+    if (subtotal <= 0 || taxableAmount <= 0) return { hasItemGst: false, taxAmount: 0, effectiveRate: 0 };
+
+    let hasItemGst = false;
+    let totalTax = 0;
+    const discRatio = taxableAmount / subtotal;
+
+    doc.items.forEach(it => {
+      if (!it || it.type === 'LABOUR') return;
+      const flags = window.DB.getItemFacilityFlags(it.item_id || it.code, facId);
+      if (flags.is_gst_applicable) {
+        hasItemGst = true;
+        const itemObj = window.DB.getById('items', it.item_id) || (window.DB.getAll('items') || []).find(i => i.code === (it.code || it.item_code));
+        const rate = (itemObj && Number(itemObj.gst_rate_pct) > 0)
+          ? Number(itemObj.gst_rate_pct)
+          : (Number(it.tax_rate) > 0 ? Number(it.tax_rate) : 18);
+        it.tax_rate = rate;
+        totalTax += ((Number(it.amount) || 0) * discRatio) * (rate / 100);
+      }
+    });
+
+    const taxAmount = Number(totalTax.toFixed(2));
+    const effectiveRate = hasItemGst && taxableAmount > 0 ? Number(((taxAmount / taxableAmount) * 100).toFixed(2)) : 0;
+    return { hasItemGst, taxAmount, effectiveRate };
+  },
+
+  getLineItemTaxDisplay(it, doc) {
+    if (!it || !doc) return { rate: 0, taxAmount: 0 };
+    const items = Array.isArray(doc.items) ? doc.items : [];
+    const grossTotal = items.reduce((sum, x) => sum + (Number(x.gross_amount !== undefined ? x.gross_amount : x.amount) || 0), 0);
+    const disc = Number(doc.discount_amount !== undefined ? doc.discount_amount : (doc.discount || 0)) || 0;
+    const taxable = Number(doc.taxable_amount !== undefined ? doc.taxable_amount : Math.max(0, grossTotal - disc)) || 0;
+    const isLineScope = (doc.discount_scope || 'BILL') === 'LINE';
+    const lineGross = Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0;
+    const labourTotal = this.getDocLabourTotal ? this.getDocLabourTotal(doc) : 0;
+    const billDisc = isLineScope ? 0 : Math.min(labourTotal, disc);
+    const labourRatio = labourTotal > 0 ? Math.max(0, labourTotal - billDisc) / labourTotal : 1;
+    const lineTaxable = isLineScope ? Math.max(0, lineGross - (Number(it.discount_amount) || 0)) : (it.type === 'LABOUR' ? (lineGross * labourRatio) : lineGross);
+    const wfFlags = this.getWorkflowGstFlags ? this.getWorkflowGstFlags(doc) : { masterEnabled: true, gstOnParts: true, gstOnLabour: true, facId: doc.plant_id || '' };
+    let rate = 0;
+    if (it.type === 'LABOUR') {
+      rate = wfFlags.masterEnabled && wfFlags.gstOnLabour ? (this.getServiceTaxRate ? this.getServiceTaxRate(it, doc) : (Number(it.tax_rate) || 0)) : 0;
+    } else {
+      rate = wfFlags.masterEnabled && wfFlags.gstOnParts ? (this.getPartTaxRate ? this.getPartTaxRate(it, wfFlags.facId, doc) : (Number(it.tax_rate) || 0)) : 0;
+    }
+    const taxAmount = Number((lineTaxable * (rate / 100)).toFixed(2));
+    return { rate, taxAmount };
+  },
+
+  getLabourMaxDiscountPct() {
+    const user = (window.State && (window.State.currentUser || (typeof window.State.getCurrentUser === 'function' ? window.State.getCurrentUser() : null))) || null;
+    if (!user) return 100;
+    const roleStr = String(user.role || user.role_id || user.role_name || '').toUpperCase();
+    if (roleStr.includes('ADMIN') || roleStr.includes('OWNER') || roleStr.includes('SUPER')) return 100;
+    if (roleStr.includes('MANAGER') || roleStr.includes('WM')) return 50;
+    return 15;
+  },
+
+  getLineItemTgpInfo(it, doc) {
+    if (!it) return { isExempt: false, mrp: 0, cost: 0, tgpPct: 0, maxDiscountPct: 0, isLocked: true };
+    const tp = String(it.type || it.item_type || '').toUpperCase();
+    if (tp === 'LABOUR' || tp === 'LABOR') {
+      const labMax = this.getLabourMaxDiscountPct();
+      return {
+        isExempt: true,
+        mrp: Number(it.rate || 0),
+        cost: 0,
+        tgpPct: 100,
+        maxDiscountPct: labMax,
+        isLocked: false,
+        badgeHtml: `<div style="font-size:9.5px; color:#10b981; margin-top:2px; white-space:nowrap;">🟢 Labor is TGP Exempt (Max ${labMax}%)</div>`
+      };
+    }
+    const facId = (doc && (doc.branch_id || doc.facility_id || doc.plant_id)) || (window.State && window.State.currentPlantId) || null;
+    const whId = (doc && doc.store_id) || null;
+    const info = (window.DB && typeof window.DB.getPartTgpInfo === 'function')
+      ? window.DB.getPartTgpInfo(it, facId, whId)
+      : { isExempt: false, mrp: Number(it.rate || 0), cost: 0, tgpPct: 0, maxDiscountPct: 0, isLocked: true };
+    const badgeHtml = info.isLocked
+      ? `<div style="font-size:9.5px; color:#ef4444; margin-top:2px; white-space:nowrap;">🔒 0% Max Discount - Protected Low Margin</div>`
+      : `<div style="font-size:9.5px; color:#f59e0b; margin-top:2px; white-space:nowrap;">TGP ${info.tgpPct.toFixed(1)}% • Max ${info.maxDiscountPct}%</div>`;
+    return { ...info, badgeHtml };
+  },
+
+  clampLineDiscountByTgp(it, doc) {
+    if (!it || !doc) return true;
+    const info = this.getLineItemTgpInfo(it, doc);
+    const gross = Number(it.gross_amount !== undefined ? it.gross_amount : ((Number(it.qty) || 1) * (Number(it.rate) || 0))) || 0;
+    const dType = (it.discount_type || 'AMOUNT').toUpperCase();
+    let dVal = Math.max(0, parseFloat(it.discount_value) || 0);
+    const effPct = dType === 'PERCENT' ? dVal : (gross > 0 ? (dVal / gross) * 100 : 0);
+    if (effPct > info.maxDiscountPct + 0.01) {
+      if (dType === 'PERCENT') {
+        it.discount_value = info.maxDiscountPct;
+      } else {
+        it.discount_value = Number(((gross * info.maxDiscountPct) / 100).toFixed(2));
+      }
+      const msg = info.isExempt
+        ? `Labour discount (${effPct.toFixed(1)}%) exceeds your role limit (${info.maxDiscountPct}%).`
+        : `Item TGP is ${info.tgpPct.toFixed(1)}%. Maximum allowed discount is ${info.maxDiscountPct}%. You cannot give ${effPct.toFixed(1)}%.`;
+      if (window.State && typeof window.State.showToast === 'function') {
+        window.State.showToast(msg, 'danger');
+      }
+      return false;
+    }
+    return true;
+  },
+
+  onWholeQtyKeyDown(e) {
+    if (!e) return true;
+    if (['-', '+', '.', ',', 'e', 'E'].includes(e.key)) {
+      e.preventDefault();
+      return false;
+    }
+    return true;
+  },
+
+  sanitizeWholeQtyInput(el, maxVal = 999999) {
+    if (!el) return;
+    let clean = String(el.value || '').replace(/[^0-9]/g, '');
+    if (clean !== '') {
+      let num = parseInt(clean, 10);
+      if (isNaN(num) || num < 1) num = 1;
+      if (maxVal && num > maxVal) num = maxVal;
+      clean = String(num);
+    }
+    if (el.value !== clean) el.value = clean;
+  },
+
+  onDecimalKeyDown(e) {
+    if (!e) return true;
+    if (['-', '+', 'e', 'E'].includes(e.key)) {
+      e.preventDefault();
+      return false;
+    }
+    return true;
+  },
+
+  sanitizeDecimalInput(el, maxVal = 9999999.99) {
+    if (!el) return;
+    let v = String(el.value || '').replace(/[^0-9.]/g, '');
+    const firstDot = v.indexOf('.');
+    if (firstDot !== -1) {
+      v = v.slice(0, firstDot + 1) + v.slice(firstDot + 1).replace(/\./g, '');
+      const parts = v.split('.');
+      if (parts[1] && parts[1].length > 2) {
+        v = parts[0] + '.' + parts[1].slice(0, 2);
+      }
+    }
+    if (v !== '' && v !== '.' && maxVal !== null && maxVal !== undefined) {
+      const num = parseFloat(v);
+      if (!isNaN(num) && num > maxVal) {
+        v = Number(maxVal).toFixed(2).replace(/\.00$/, '');
+      }
+    }
+    if (el.value !== v) el.value = v;
+  },
+
+  getDocLabourTotal(doc) {
+    if (!doc || !Array.isArray(doc.items)) return 0;
+    return Number(doc.items.filter(it => it && it.type === 'LABOUR').reduce((s, it) => s + (Number(it.gross_amount !== undefined ? it.gross_amount : ((Number(it.qty) || 1) * (Number(it.rate) || 0))) || 0), 0).toFixed(2));
+  },
+
+  clampBillDiscountByTgp(doc) {
+    if (!doc || !Array.isArray(doc.items) || doc.items.length === 0) return true;
+    const labourTotal = this.getDocLabourTotal(doc);
+    const dType = (doc.discount_type || 'AMOUNT').toUpperCase();
+    const dVal = Math.max(0, parseFloat(doc.discount_value) || 0);
+    if (labourTotal <= 0) {
+      if (dVal > 0) {
+        doc.discount_value = 0;
+        if (window.State && typeof window.State.showToast === 'function') {
+          window.State.showToast('Bill-wise discount applies only to Labour charges. Use Line-wise mode for Parts.', 'warning');
+        }
+        return false;
+      }
+      return true;
+    }
+    const labMaxPct = this.getLabourMaxDiscountPct();
+    const effPct = dType === 'PERCENT' ? Math.min(100, dVal) : (dVal / labourTotal) * 100;
+    if (effPct > labMaxPct + 0.01) {
+      doc.discount_value = dType === 'PERCENT' ? labMaxPct : Number(((labourTotal * labMaxPct) / 100).toFixed(2));
+      if (window.State && typeof window.State.showToast === 'function') {
+        window.State.showToast(`Bill-wise Labour discount (${effPct.toFixed(1)}%) exceeds your role limit (${labMaxPct}%).`, 'danger');
+      }
+      return false;
+    }
+    return true;
+  },
+
+  validateDocTgpDiscounts(doc) {
+    if (!doc || !Array.isArray(doc.items)) return true;
+    const isLine = (doc.discount_scope || 'BILL').toUpperCase() === 'LINE';
+    if (!isLine) {
+      const labourTotal = this.getDocLabourTotal(doc);
+      const discAmt = Number(doc.discount_amount || 0);
+      if (labourTotal <= 0 && discAmt > 0) {
+        if (window.State && typeof window.State.showToast === 'function') {
+          window.State.showToast('Bill-wise discount applies only to Labour charges.', 'danger');
+        }
+        return false;
+      }
+      const labMaxPct = this.getLabourMaxDiscountPct();
+      const billPct = labourTotal > 0 ? (discAmt / labourTotal) * 100 : 0;
+      if (billPct > labMaxPct + 0.01) {
+        if (window.State && typeof window.State.showToast === 'function') {
+          window.State.showToast(`Bill-wise Labour discount (${billPct.toFixed(1)}%) exceeds your role limit (${labMaxPct}%).`, 'danger');
+        }
+        return false;
+      }
+      return true;
+    }
+    for (const it of doc.items) {
+      const info = this.getLineItemTgpInfo(it, doc);
+      const lineGross = Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0;
+      const effPct = lineGross > 0 ? ((Number(it.discount_amount || 0) / lineGross) * 100) : 0;
+      if (effPct > info.maxDiscountPct + 0.01) {
+        const msg = info.isExempt
+          ? `Labour discount (${effPct.toFixed(1)}%) exceeds your role limit (${info.maxDiscountPct}%).`
+          : `Item TGP is ${info.tgpPct.toFixed(1)}%. Maximum allowed discount is ${info.maxDiscountPct}%. You cannot give ${effPct.toFixed(1)}%.`;
+        if (window.State && typeof window.State.showToast === 'function') {
+          window.State.showToast(msg, 'danger');
+        }
+        return false;
+      }
+    }
+    return true;
+  },
+
+  validateDocBatchAndExpiry(doc, docLabel = 'Document') {
+    if (!doc || !Array.isArray(doc.items) || !window.DB || typeof window.DB.getItemFacilityFlags !== 'function') return true;
+    const facId = doc.branch_id || doc.facility_id || doc.plant_id || (window.State && window.State.currentPlantId) || '';
+    for (const it of doc.items) {
+      if (!it || it.type === 'LABOUR') continue;
+      const flags = window.DB.getItemFacilityFlags(it.item_id || it.code, facId);
+      const label = it.code || it.item_code || it.name || 'Item';
+      if (flags.batch_mandatory) {
+        const batch = (this.getLineItemBatchDisplay(it, doc) || '').trim();
+        if (!batch || batch.toUpperCase() === 'DEFAULT' || batch.toUpperCase() === 'LOT-GEN' || batch === '—') {
+          if (window.State && window.State.showToast) {
+            window.State.showToast(`Batch / Lot # is mandatory for "${label}" in this facility (${docLabel}).`, 'error');
+          }
+          return false;
+        }
+      }
+      if (flags.expiry_mandatory) {
+        const exp = (this.getLineItemExpiryDisplay(it, doc) || '').trim();
+        if (!exp || exp === '—') {
+          if (window.State && window.State.showToast) {
+            window.State.showToast(`Expiry Date is mandatory for "${label}" in this facility (${docLabel}).`, 'error');
+          }
+          return false;
+        }
+      }
+    }
+    return true;
+  },
+
   recalculateEstimateTotals(est) {
     if (!est) return;
     if (!Array.isArray(est.items)) est.items = [];
+    est.discount_scope = (est.discount_scope || 'BILL').toUpperCase() === 'LINE' ? 'LINE' : 'BILL';
     let subtotal = 0;
+    let lineDiscTotal = 0;
     est.items.forEach(it => {
       it.qty = Math.max(1, parseInt(it.qty, 10) || 1);
       it.rate = Math.max(0, parseFloat(it.rate) || 0);
-      it.amount = Number((it.qty * it.rate).toFixed(2));
-      subtotal += it.amount;
+      it.gross_amount = Number((it.qty * it.rate).toFixed(2));
+      if (est.discount_scope === 'LINE') {
+        it.discount_type = (it.discount_type || 'AMOUNT').toUpperCase() === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
+        let lv = Math.max(0, parseFloat(it.discount_value) || 0);
+        if (it.discount_type === 'PERCENT') lv = Math.min(100, lv);
+        it.discount_value = lv;
+        it.discount_amount = it.discount_type === 'PERCENT'
+          ? Number(((it.gross_amount * lv) / 100).toFixed(2))
+          : Number(Math.min(it.gross_amount, lv).toFixed(2));
+      } else {
+        it.discount_type = it.discount_type || 'AMOUNT';
+        it.discount_value = 0;
+        it.discount_amount = 0;
+      }
+      it.taxable_amount = Number(Math.max(0, it.gross_amount - it.discount_amount).toFixed(2));
+      it.amount = it.gross_amount;
+      subtotal += it.gross_amount;
+      lineDiscTotal += it.discount_amount;
     });
     est.subtotal = Number(subtotal.toFixed(2));
-
-    // Support both Amount-wise (₹) and Percentage-wise (%) discount
-    const discType = (est.discount_type || 'AMOUNT').toUpperCase();
-    est.discount_type = discType;
-    let discVal = est.discount_value !== undefined ? parseFloat(est.discount_value) : undefined;
-    if (discVal === undefined || isNaN(discVal)) {
-      discVal = parseFloat(est.discount_amount) || 0;
-    }
-    discVal = Math.max(0, discVal);
-    est.discount_value = discVal;
+    est.gross_amount = est.subtotal;
+    const labourTotal = Number(est.items.filter(it => it && it.type === 'LABOUR').reduce((s, it) => s + (Number(it.gross_amount) || 0), 0).toFixed(2));
+    est.labour_total = labourTotal;
 
     let discount = 0;
-    if (discType === 'PERCENT' || discType === '%') {
-      const pct = Math.min(100, discVal);
-      est.discount_percent = pct;
-      discount = Number(((est.subtotal * pct) / 100).toFixed(2));
-    } else {
-      discount = Math.min(est.subtotal, discVal);
+    if (est.discount_scope === 'LINE') {
+      discount = Number(Math.min(est.subtotal, lineDiscTotal).toFixed(2));
+      est.discount_type = 'AMOUNT';
+      est.discount_value = discount;
       est.discount_percent = est.subtotal > 0 ? Number(((discount / est.subtotal) * 100).toFixed(2)) : 0;
+    } else {
+      const discType = (est.discount_type || 'AMOUNT').toUpperCase();
+      est.discount_type = discType;
+      let discVal = est.discount_value !== undefined ? parseFloat(est.discount_value) : undefined;
+      if (discVal === undefined || isNaN(discVal)) {
+        discVal = parseFloat(est.discount_amount) || 0;
+      }
+      discVal = Number(Math.max(0, discVal).toFixed(2));
+      if (labourTotal <= 0) {
+        est.discount_value = 0;
+        est.discount_percent = 0;
+        discount = 0;
+      } else if (discType === 'PERCENT' || discType === '%') {
+        const pct = Math.min(100, discVal);
+        est.discount_value = pct;
+        est.discount_percent = pct;
+        discount = Number(((labourTotal * pct) / 100).toFixed(2));
+      } else {
+        discount = Number(Math.min(labourTotal, discVal).toFixed(2));
+        est.discount_value = discount;
+        est.discount_percent = labourTotal > 0 ? Number(((discount / labourTotal) * 100).toFixed(2)) : 0;
+      }
     }
     est.discount_amount = discount;
     est.discount = discount;
-    const taxable = Math.max(0, est.subtotal - discount);
-    est.taxable_amount = Number(taxable.toFixed(2));
-    const isGstApplicable = this.isFacilityGstApplicable(est);
-    if (!isGstApplicable) {
+    const taxable = Math.max(0, Number((est.subtotal - discount).toFixed(2)));
+    est.taxable_amount = taxable;
+    const compGst = this.computeComponentGst(est, taxable);
+    est.parts_gst_amount = compGst.partsGst;
+    est.labour_gst_amount = compGst.labourGst;
+    est.gst_on_parts_applied = compGst.gstOnParts;
+    est.gst_on_labour_applied = compGst.gstOnLabour;
+    if (!compGst.masterEnabled || (!compGst.gstOnParts && !compGst.gstOnLabour)) {
       est.tax_rate = 0;
       est.tax_name = 'Non-GST (0%)';
       est.tax_amount = 0;
@@ -8532,26 +9214,21 @@ Do you want to proceed anyway?`)) {
       est.sgst_rate = 0;
       est.cgst_amount = 0;
       est.sgst_amount = 0;
-      est.estimated_total = Number(taxable.toFixed(2));
     } else {
-      const facId = est.branch_id || est.facility_id || est.plant_id;
-      const taxRateToUse = est.tax_rate !== undefined && est.tax_rate !== null ? est.tax_rate : (
-        (window.DB && typeof window.DB.getDefaultTax === 'function') ? window.DB.getDefaultTax(facId).rate : 0
-      );
-      const taxObj = (window.DB && typeof window.DB.getTaxByRate === 'function')
-        ? window.DB.getTaxByRate(taxRateToUse, facId)
-        : { rate: parseFloat(taxRateToUse) || 0, cgst_rate: (parseFloat(taxRateToUse) || 0) / 2, sgst_rate: (parseFloat(taxRateToUse) || 0) / 2, name: `GST ${taxRateToUse}%` };
-      const taxRate = parseFloat(taxObj.rate) || 0;
-      est.tax_rate = taxRate;
-      est.tax_name = taxObj.name || `GST ${taxRate}%`;
-      const tax = Number((taxable * (taxRate / 100)).toFixed(2));
-      est.tax_amount = tax;
-      est.cgst_rate = taxObj.cgst_rate !== undefined ? taxObj.cgst_rate : (taxRate / 2);
-      est.sgst_rate = taxObj.sgst_rate !== undefined ? taxObj.sgst_rate : (taxRate / 2);
-      est.cgst_amount = Number((est.taxable_amount * (est.cgst_rate / 100)).toFixed(2));
-      est.sgst_amount = Number((est.tax_amount - est.cgst_amount).toFixed(2));
-      est.estimated_total = Number((taxable + tax).toFixed(2));
+      const effRate = compGst.effectiveRate;
+      est.tax_rate = effRate;
+      est.tax_name = `GST ${effRate}%`;
+      est.tax_amount = compGst.totalTax;
+      est.cgst_rate = Number((effRate / 2).toFixed(2));
+      est.sgst_rate = Number((effRate / 2).toFixed(2));
+      est.cgst_amount = Number((compGst.totalTax / 2).toFixed(2));
+      est.sgst_amount = Number((compGst.totalTax - est.cgst_amount).toFixed(2));
     }
+    const rawTotal = Number((taxable + (est.tax_amount || 0)).toFixed(2));
+    const netPayable = Math.round(rawTotal);
+    est.round_off = Number((netPayable - rawTotal).toFixed(2));
+    est.estimated_total = netPayable;
+    est.net_payable = netPayable;
   },
 
   onEstimateJobCardChange(jobCardId) {
@@ -9252,10 +9929,49 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
     this.refresh();
   },
 
+  setEstimateDiscountScope(scope) {
+    const est = this.getActiveEstimate();
+    if (!est || this.isEstimateLocked(est)) return;
+    est.discount_scope = scope === 'LINE' ? 'LINE' : 'BILL';
+    if (est.discount_scope === 'LINE') {
+      est.discount_value = 0;
+      est.discount_amount = 0;
+    } else if (Array.isArray(est.items)) {
+      est.items.forEach(it => { it.discount_value = 0; it.discount_amount = 0; });
+    }
+    this.recalculateEstimateTotals(est);
+    if (!est._isNewUnsaved) { window.DB.upsert('billingEstimates', est); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  setEstimateItemDiscountType(itemId, type) {
+    const est = this.getActiveEstimate();
+    if (!est || this.isEstimateLocked(est) || !Array.isArray(est.items)) return;
+    const it = est.items.find(i => i.id === itemId);
+    if (!it) return;
+    it.discount_type = (type === 'PERCENT' || type === '%') ? 'PERCENT' : 'AMOUNT';
+    this.recalculateEstimateTotals(est);
+    if (!est._isNewUnsaved) { window.DB.upsert('billingEstimates', est); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  updateEstimateItemDiscount(itemId, val) {
+    const est = this.getActiveEstimate();
+    if (!est || this.isEstimateLocked(est) || !Array.isArray(est.items)) return;
+    const it = est.items.find(i => i.id === itemId);
+    if (!it) return;
+    it.discount_value = Math.max(0, parseFloat(val) || 0);
+    this.clampLineDiscountByTgp(it, est);
+    this.recalculateEstimateTotals(est);
+    if (!est._isNewUnsaved) { window.DB.upsert('billingEstimates', est); window.DB.saveData(); }
+    this.refresh();
+  },
+
   setEstimateDiscountType(type) {
     const est = this.getActiveEstimate();
     if (!est) return;
     if (this.isEstimateLocked(est)) return;
+    est.discount_scope = 'BILL';
     est.discount_type = (type === 'PERCENT' || type === '%') ? 'PERCENT' : 'AMOUNT';
     this.recalculateEstimateTotals(est);
     if (!est._isNewUnsaved) {
@@ -9274,6 +9990,10 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
     if (est.discount_type === 'PERCENT') {
       est.discount_value = Math.min(100, num);
     }
+    if (!this.clampBillDiscountByTgp(est)) {
+      const inp = document.getElementById('est-discount-input');
+      if (inp) inp.value = est.discount_value;
+    }
     this.recalculateEstimateTotals(est);
     if (!est._isNewUnsaved) {
       window.DB.upsert('billingEstimates', est);
@@ -9288,6 +10008,10 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
 
     if (taxableEl) taxableEl.innerText = `₹${Number(est.taxable_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
     if (taxEl) taxEl.innerText = `₹${Number(est.tax_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    const cgstSgstEl = document.getElementById('est-cgst-sgst-display');
+    const roundEl = document.getElementById('est-roundoff-display');
+    if (cgstSgstEl) cgstSgstEl.innerText = `₹${Number(est.cgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} / ₹${Number(est.sgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (roundEl) { const ro = Number(est.round_off || 0); roundEl.innerText = `${ro >= 0 ? '+' : '-'}₹${Math.abs(ro).toFixed(2)}`; }
     if (totalEl) totalEl.innerText = `₹${Number(est.estimated_total).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
     if (hintEl) {
       if (est.discount_type === 'PERCENT') {
@@ -9298,6 +10022,37 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
         hintEl.innerText = '';
       }
     }
+  },
+
+  updateEstimateComponentGst(component, val) {
+    const est = this.getActiveEstimate();
+    if (!est || this.isEstimateLocked(est)) return;
+    const parsed = (val === '' || val === null || val === undefined) ? '' : Number(val);
+    if (component === 'PARTS') est.parts_gst_rate = parsed;
+    else if (component === 'LABOUR') est.labour_gst_rate = parsed;
+    this.recalculateEstimateTotals(est);
+    if (!est._isNewUnsaved) { window.DB.upsert('billingEstimates', est); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  updateSingleScreenComponentGst(component, val) {
+    const bill = this.getActiveCustomerBillingBill();
+    if (!bill || bill.status === 'FINALIZED') return;
+    const parsed = (val === '' || val === null || val === undefined) ? '' : Number(val);
+    if (component === 'PARTS') bill.parts_gst_rate = parsed;
+    else if (component === 'LABOUR') bill.labour_gst_rate = parsed;
+    this.recalculateBillTotals(bill);
+    this.syncActiveBillToDb(bill);
+    this.refresh();
+  },
+
+  updateCounterSaleComponentGst(val) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED') return;
+    sale.parts_gst_rate = (val === '' || val === null || val === undefined) ? '' : Number(val);
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+    this.refresh();
   },
 
   updateEstimateTaxRate(val) {
@@ -9551,6 +10306,9 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
       window.State.showToast('Validation failed: Customer CIN is mandatory per EST-BR-01.', 'danger');
       return;
     }
+    if (!this.validateDocBatchAndExpiry(est, 'Estimate')) {
+      return;
+    }
     if (!est.vehicle_reg_no) {
       window.State.showToast('Validation failed: Vehicle No is mandatory per EST-BR-01.', 'danger');
       return;
@@ -9605,6 +10363,12 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
 
     if (!est.customer_cin) {
       window.State.showToast('Validation failed: Customer CIN is mandatory per EST-BR-01.', 'danger');
+      return;
+    }
+    if (!this.validateDocBatchAndExpiry(est, 'Estimate')) {
+      return;
+    }
+    if (!this.validateDocTgpDiscounts(est)) {
       return;
     }
     if (!est.vehicle_reg_no) {
@@ -10205,15 +10969,28 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
         type: it.type,
         qty: it.qty,
         rate: it.rate,
+        gross_amount: it.gross_amount !== undefined ? it.gross_amount : it.amount,
+        discount_type: it.discount_type || 'AMOUNT',
+        discount_value: it.discount_value || 0,
+        discount_amount: it.discount_amount || 0,
+        taxable_amount: it.taxable_amount !== undefined ? it.taxable_amount : it.amount,
         amount: it.amount,
         tax_rate: it.tax_rate !== undefined ? it.tax_rate : (est.tax_rate || 0)
       })),
       subtotal: est.subtotal,
+      gross_amount: est.gross_amount !== undefined ? est.gross_amount : est.subtotal,
+      discount_scope: est.discount_scope || 'BILL',
+      discount_type: est.discount_type || 'AMOUNT',
+      discount_value: est.discount_value !== undefined ? est.discount_value : (est.discount_amount || 0),
       discount_amount: est.discount_amount || 0,
       taxable_amount: est.subtotal - (est.discount_amount || 0),
+      parts_gst_rate: est.parts_gst_rate !== undefined ? est.parts_gst_rate : '',
+      labour_gst_rate: est.labour_gst_rate !== undefined ? est.labour_gst_rate : '',
       tax_rate: est.tax_rate || 0,
       total_tax: est.tax_amount || 0,
+      round_off: est.round_off || 0,
       grand_total: est.estimated_total,
+      net_payable: est.estimated_total,
       payment_mode: 'Cash',
       amount_received: 0,
       balance_due: est.estimated_total,
@@ -10358,6 +11135,8 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
                 <th style="padding: 6px 8px; width: 35px;">#</th>
                 <th style="padding: 6px 8px; width: 100px;">Item Code</th>
                 <th style="padding: 6px 8px;">Item / Service Description</th>
+                <th style="padding: 6px 8px; width: 105px;">Batch / Lot #</th>
+                <th style="padding: 6px 8px; width: 95px;">Expiry</th>
                 <th style="padding: 6px 8px;">Type</th>
                 <th style="padding: 6px 8px; text-align: center;">Qty</th>
                 <th style="padding: 6px 8px; text-align: right;">Rate (₹)</th>
@@ -10370,6 +11149,8 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
                   <td style="padding: 6px 8px; color: #6b7280;">${idx + 1}</td>
                   <td style="padding: 6px 8px; font-family: monospace; font-weight: 700; color: #2563eb;">${this.getItemCode(it, idx)}</td>
                   <td style="padding: 6px 8px; font-weight: 600;">${it.name || it.item_name}</td>
+                  <td style="padding: 6px 8px; font-family: monospace; font-size: 11px;">${it.type === 'LABOUR' ? '—' : ((typeof this.getLineItemBatchDisplay === 'function' ? this.getLineItemBatchDisplay(it, est) : (it.batch_no || it.batch_number)) || '—')}</td>
+                  <td style="padding: 6px 8px; font-family: monospace; font-size: 11px;">${it.type === 'LABOUR' ? '—' : ((typeof this.getLineItemExpiryDisplay === 'function' && this.getLineItemExpiryDisplay(it, est)) ? (window.formatDate ? window.formatDate(this.getLineItemExpiryDisplay(it, est)) : this.getLineItemExpiryDisplay(it, est)) : '—')}</td>
                   <td style="padding: 6px 8px;"><span style="font-size: 10px; background: #e5e7eb; padding: 1px 6px; border-radius: 4px;">${it.type}</span></td>
                   <td style="padding: 6px 8px; text-align: center;">${it.qty}</td>
                   <td style="padding: 6px 8px; text-align: right;">₹${Number(it.rate).toFixed(2)}</td>
@@ -10526,6 +11307,8 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
                 <th style="padding: 6px 8px; width: 35px;">#</th>
                 <th style="padding: 6px 8px; width: 100px;">Item Code</th>
                 <th style="padding: 6px 8px;">Item / Service Description</th>
+                <th style="padding: 6px 8px; width: 105px;">Batch / Lot #</th>
+                <th style="padding: 6px 8px; width: 95px;">Expiry</th>
                 <th style="padding: 6px 8px;">Type</th>
                 <th style="padding: 6px 8px; text-align: center;">Qty</th>
                 <th style="padding: 6px 8px; text-align: right;">Rate (₹)</th>
@@ -10538,6 +11321,8 @@ Reading cannot exceed 99,999 km. Maximum limit is 99,999 km.');
                   <td style="padding: 6px 8px; color: #6b7280;">${idx + 1}</td>
                   <td style="padding: 6px 8px; font-family: monospace; font-weight: 700; color: #2563eb;">${this.getItemCode(it, idx)}</td>
                   <td style="padding: 6px 8px; font-weight: 600;">${it.name || it.item_name}</td>
+                  <td style="padding: 6px 8px; font-family: monospace; font-size: 11px;">${it.type === 'LABOUR' ? '—' : ((typeof this.getLineItemBatchDisplay === 'function' ? this.getLineItemBatchDisplay(it, est) : (it.batch_no || it.batch_number)) || '—')}</td>
+                  <td style="padding: 6px 8px; font-family: monospace; font-size: 11px;">${it.type === 'LABOUR' ? '—' : ((typeof this.getLineItemExpiryDisplay === 'function' && this.getLineItemExpiryDisplay(it, est)) ? (window.formatDate ? window.formatDate(this.getLineItemExpiryDisplay(it, est)) : this.getLineItemExpiryDisplay(it, est)) : '—')}</td>
                   <td style="padding: 6px 8px;"><span style="font-size: 10px; background: #e5e7eb; padding: 1px 6px; border-radius: 4px;">${it.type}</span></td>
                   <td style="padding: 6px 8px; text-align: center;">${it.qty}</td>
                   <td style="padding: 6px 8px; text-align: right;">₹${Number(it.rate).toFixed(2)}</td>
@@ -11443,7 +12228,7 @@ ${activeMsg}
       .map(c => c.item_id);
 
     // Spare parts from master (same as Job Card)
-    const allParts = allMasterItems.filter(i => i.type === 'PART' || (!i.type && !i.isService));
+    const allParts = allMasterItems.filter(i => i.type !== 'LABOUR' && !i.isService);
     const compatibleParts = allParts.filter(i => compatibleItemIds.includes(i.id) || compatibleItemIds.includes(i.code));
     const otherParts = allParts.filter(i => !compatibleItemIds.includes(i.id) && !compatibleItemIds.includes(i.code));
 
@@ -11587,10 +12372,16 @@ ${activeMsg}
   renderEstimatePresetOptions(type = 'PART') {
     const data = this._estimatePresetData || {};
     const vehicleModel = data.vehicleModel || '';
-    const compatibleParts = data.compatibleParts || [];
-    const otherParts = data.otherParts || [];
+    const sortByAvail = (arr) => [...(arr || [])].sort((a, b) => {
+      const sa = Number(a.stock || 0);
+      const sb = Number(b.stock || 0);
+      if ((sb > 0) !== (sa > 0)) return sb > 0 ? 1 : -1;
+      return sb - sa;
+    });
+    const compatibleParts = sortByAvail(data.compatibleParts);
+    const otherParts = sortByAvail(data.otherParts);
     const labourItems = data.labourItems || [];
-    const consumableItems = data.consumableItems || [];
+    const consumableItems = sortByAvail(data.consumableItems);
 
     if (type === 'LABOUR') {
       return `
@@ -12128,7 +12919,7 @@ ${activeMsg}
         (bill.estimate_id && (e.id === bill.estimate_id || e.estimate_no === bill.estimate_id)) ||
         (bill.estimate_no && e.estimate_no === bill.estimate_no) ||
         (bill.job_card_id && (e.job_card_id === bill.job_card_id || e.job_card_no === bill.job_card_id)) ||
-        (bill.vehicle_reg_no && e.vehicle_reg_no === bill.vehicle_reg_no)
+        (bill.job_card_no && (e.job_card_no === bill.job_card_no || e.job_card_id === bill.job_card_no))
       );
       if (linkedEst) {
         if (!Array.isArray(linkedEst.items)) linkedEst.items = [];
@@ -12866,16 +13657,22 @@ ${activeMsg}
     const currentCategory = this._estCurrentCategory || document.getElementById('est-add-item-type')?.value || 'PART';
     const q = (query || document.getElementById('est-catalog-search')?.value || '').toLowerCase().trim();
 
+    const sortByAvail = (arr) => [...arr].sort((a, b) => {
+      const sa = Number(a.stock || 0);
+      const sb = Number(b.stock || 0);
+      if ((sb > 0) !== (sa > 0)) return sb > 0 ? 1 : -1;
+      return sb - sa;
+    });
     let items = [];
     if (currentCategory === 'LABOUR') {
       items = (data.labourItems || []).map(i => ({ ...i, categoryGroup: 'Labour Service' }));
     } else if (currentCategory === 'CONSUMABLE') {
-      items = (data.consumableItems || []).map(i => ({ ...i, categoryGroup: 'Consumable' }));
+      items = sortByAvail((data.consumableItems || []).map(i => ({ ...i, categoryGroup: 'Consumable' })));
     } else {
       // PART
       const comp = (data.compatibleParts || []).map(i => ({ ...i, isCompatible: true, categoryGroup: `⭐ Compatible Parts for ${vehicleModel || 'Vehicle'}` }));
       const other = (data.otherParts || []).map(i => ({ ...i, isCompatible: false, categoryGroup: 'All Workshop Parts' }));
-      items = [...comp, ...other];
+      items = sortByAvail([...comp, ...other]);
     }
 
     if (q) {
@@ -13394,9 +14191,13 @@ ${activeMsg}
                       <th style="width: 35px; padding: 5px 6px; text-align: center;">#</th>
                       <th style="width: 110px; padding: 5px 8px;">Item Code</th>
                       <th style="padding: 5px 8px;">Item / Service</th>
+                      <th style="width: 110px; padding: 5px 8px;">Batch / Lot #</th>
+                      <th style="width: 100px; padding: 5px 8px;">Expiry</th>
                       <th style="width: 95px; padding: 5px 6px;">Type</th>
                       <th style="width: 80px; padding: 5px 6px; text-align: center;">Quantity</th>
                       <th style="width: 105px; padding: 5px 8px; text-align: right;">Rate (₹)</th>
+                      <th style="width: 135px; padding: 5px 6px; text-align: right;">Discount</th>
+                      <th style="width: 110px; padding: 5px 8px; text-align: right;">Tax (₹)</th>
                       <th style="width: 110px; padding: 5px 8px; text-align: right;">Amount (₹)</th>
                       ${!isReadOnly ? '<th style="width: 40px; padding: 5px 4px; text-align: center;">Act</th>' : ''}
                     </tr>
@@ -13404,13 +14205,16 @@ ${activeMsg}
                   <tbody>
                     ${(activeEst.items || []).length === 0 ? `
                       <tr>
-                        <td colspan="${!isReadOnly ? 8 : 7}" style="text-align: center; color: var(--text-muted); padding: 18px 10px;">
+                        <td colspan="${!isReadOnly ? 12 : 11}" style="text-align: center; color: var(--text-muted); padding: 18px 10px;">
                           No items or services added yet. Click <strong>+ Add Item / Service</strong> above.
                         </td>
                       </tr>
                     ` : (activeEst.items || []).map((it, idx) => {
                       const itemCode = this.getItemCode(it, idx);
                       if (!it.code) it.code = itemCode;
+                      const estBatch = it.type === 'LABOUR' ? '—' : (this.getLineItemBatchDisplay(it, activeEst) || '—');
+                      const estExpRaw = it.type === 'LABOUR' ? '' : this.getLineItemExpiryDisplay(it, activeEst);
+                      const estExp = estExpRaw ? (window.formatDate ? window.formatDate(estExpRaw) : estExpRaw) : '—';
                       return `
                       <tr style="border-bottom: 1px solid var(--border-subtle); height: 32px;">
                         <td style="padding: 4px 6px; text-align: center; color: var(--text-muted); font-size: 11px;">${idx + 1}</td>
@@ -13421,6 +14225,12 @@ ${activeMsg}
                         </td>
                         <td style="padding: 4px 8px;">
                           <div style="font-weight: 600; color: var(--text-primary); font-size: 12px; line-height: 1.2;">${it.name || it.item_name}</div>
+                        </td>
+                        <td style="padding: 4px 8px;">
+                          ${it.type === 'LABOUR' ? '<span style="color: var(--text-muted); font-size: 11px;">—</span>' : `<span class="cell-mono" style="font-size: 11px; background: rgba(16,185,129,0.08); color: #10b981; padding: 1px 6px; border-radius: 4px; font-weight: 600;">${estBatch}</span>`}
+                        </td>
+                        <td style="padding: 4px 8px;">
+                          ${it.type === 'LABOUR' ? '<span style="color: var(--text-muted); font-size: 11px;">—</span>' : `<span class="cell-mono" style="font-size: 11px; color: ${estExpRaw ? '#f59e0b' : 'var(--text-muted)'}; font-weight: 600;">${estExp}</span>`}
                         </td>
                         <td style="padding: 4px 6px;">
                           <span class="badge badge-subtle" style="font-size: 9.5px; padding: 1px 5px; white-space: nowrap;">
@@ -13439,11 +14249,13 @@ ${activeMsg}
                                 type="number" 
                                 min="1" 
                                 max="${maxEstQty}"
+                                step="1"
                                 title="${it.type === 'LABOUR' ? 'Labour Service Quantity' : `Available stock: ${itStock} (Max allowed: ${maxEstQty})`}"
                                 class="form-control form-control-sm cell-mono" 
                                 style="width: 55px; height: 24px; margin: 0 auto; text-align: center; padding: 1px 3px; font-size: 11.5px; font-weight: 700;" 
                                 value="${it.qty}" 
-                                onkeydown="if(event.key==='Enter'){ this.blur(); }"
+                                onkeydown="if(event.key==='Enter'){ this.blur(); } return window.BillingModule.onWholeQtyKeyDown(event);"
+                                oninput="window.BillingModule.sanitizeWholeQtyInput(this, ${maxEstQty})"
                                 onchange="window.BillingModule.updateEstimateItemQty('${it.id}', this.value)" 
                               />
                             `;
@@ -13457,17 +14269,42 @@ ${activeMsg}
                               id="est-item-rate-${it.id}"
                               type="number" 
                               min="0" 
-                              step="any" 
+                              max="9999999.99"
+                              step="0.01" 
                               class="form-control form-control-sm cell-mono" 
                               style="width: 85px; height: 24px; margin-left: auto; text-align: right; padding: 1px 4px; font-size: 11.5px; font-weight: 700;" 
                               value="${it.rate}" 
-                              onkeydown="if(event.key==='Enter'){ this.blur(); }"
+                              onkeydown="if(event.key==='Enter'){ this.blur(); } return window.BillingModule.onDecimalKeyDown(event);"
+                              oninput="window.BillingModule.sanitizeDecimalInput(this, 9999999.99)"
                               onchange="window.BillingModule.updateEstimateItemRate('${it.id}', this.value)" 
                             />
                           `}
                         </td>
+                        <td style="padding: 4px 6px; text-align: right; white-space: nowrap;">
+                          ${(() => {
+                            const isLineDisc = (activeEst.discount_scope || 'BILL') === 'LINE';
+                            const tgpInfo = this.getLineItemTgpInfo(it, activeEst);
+                            const dType = (it.discount_type || 'AMOUNT').toUpperCase();
+                            const dVal = it.discount_value || 0;
+                            const dAmt = Number(it.discount_amount || 0);
+                            if (!isLineDisc) return `<span style="color: var(--text-muted); font-size: 11px;">—</span>${tgpInfo.badgeHtml}`;
+                            if (isReadOnly) return `<span class="cell-mono" style="font-size: 11px; color: #f59e0b;">-₹${dAmt.toFixed(2)}${dType === 'PERCENT' ? ` (${dVal}%)` : ''}</span>${tgpInfo.badgeHtml}`;
+                            const disAttr = tgpInfo.isLocked ? 'disabled style="opacity:0.45; cursor:not-allowed;"' : '';
+                            return `<div><div style="display: inline-flex; align-items: center; gap: 3px;">
+                              <button type="button" class="btn btn-xs ${dType === 'AMOUNT' ? 'btn-primary' : 'btn-ghost'}" ${tgpInfo.isLocked ? 'disabled' : ''} style="padding: 1px 4px; font-size: 10px; line-height: 1;" onclick="window.BillingModule.setEstimateItemDiscountType('${it.id}','AMOUNT')">₹</button>
+                              <button type="button" class="btn btn-xs ${dType === 'PERCENT' ? 'btn-primary' : 'btn-ghost'}" ${tgpInfo.isLocked ? 'disabled' : ''} style="padding: 1px 4px; font-size: 10px; line-height: 1;" onclick="window.BillingModule.setEstimateItemDiscountType('${it.id}','PERCENT')">%</button>
+                              <input type="number" min="0" max="${dType === 'PERCENT' ? tgpInfo.maxDiscountPct : Number((((Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0) * tgpInfo.maxDiscountPct) / 100).toFixed(2))}" step="0.01" class="form-control form-control-sm cell-mono" ${disAttr} style="width: 58px; height: 23px; text-align: right; padding: 1px 4px; font-size: 11px;" value="${tgpInfo.isLocked ? 0 : dVal}" onkeydown="return window.BillingModule.onDecimalKeyDown(event)" oninput="window.BillingModule.sanitizeDecimalInput(this, ${dType === 'PERCENT' ? tgpInfo.maxDiscountPct : Number((((Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0) * tgpInfo.maxDiscountPct) / 100).toFixed(2))})" onchange="window.BillingModule.updateEstimateItemDiscount('${it.id}', this.value)" />
+                            </div>${tgpInfo.badgeHtml}</div>`;
+                          })()}
+                        </td>
                         <td style="padding: 4px 8px; text-align: right;">
-                          <span class="cell-mono font-bold" style="font-size: 12px; color: var(--text-primary);">₹${Number(it.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                          ${(() => {
+                            const lt = this.getLineItemTaxDisplay(it, activeEst);
+                            return `<span class="cell-mono" style="font-size: 11.5px; color: ${lt.taxAmount > 0 ? '#10b981' : 'var(--text-muted)'};">₹${lt.taxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${lt.rate > 0 ? ` <span style="font-size:10px; color:var(--text-muted);">(${lt.rate}%)</span>` : ''}</span>`;
+                          })()}
+                        </td>
+                        <td style="padding: 4px 8px; text-align: right;">
+                          <span class="cell-mono font-bold" style="font-size: 12px; color: var(--text-primary);">₹${Number(it.taxable_amount !== undefined ? it.taxable_amount : it.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                         </td>
                         ${!isReadOnly ? `
                           <td style="padding: 4px 4px; text-align: center;">
@@ -13526,59 +14363,47 @@ ${activeMsg}
               <!-- Estimate Summary -->
               <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 8px 12px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
-                  <div style="font-size: 13px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px;">
-                    Estimate Summary
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <span style="font-size: 13px; font-weight: 800; color: var(--text-primary);">Estimate Summary</span>
+                    ${!isReadOnly ? `
+                      <div class="btn-group" style="display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 4px; overflow: hidden; height: 22px;">
+                        <button type="button" class="btn btn-xs ${(activeEst.discount_scope || 'BILL') === 'BILL' ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 8px; font-size: 10.5px; font-weight: 700; border-radius: 0;" onclick="window.BillingModule.setEstimateDiscountScope('BILL')">Bill-wise</button>
+                        <button type="button" class="btn btn-xs ${(activeEst.discount_scope || 'BILL') === 'LINE' ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 8px; font-size: 10.5px; font-weight: 700; border-radius: 0;" onclick="window.BillingModule.setEstimateDiscountScope('LINE')">Line-wise</button>
+                      </div>
+                    ` : ''}
                   </div>
 
                   <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                      <span style="color: var(--text-secondary);">Subtotal:</span>
-                      <span class="cell-mono font-bold">₹${Number(activeEst.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                      <span style="color: var(--text-secondary);">Gross Amount:</span>
+                      <span class="cell-mono font-bold">₹${Number(activeEst.gross_amount !== undefined ? activeEst.gross_amount : activeEst.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
                       <div style="display: flex; align-items: center; gap: 6px;">
                         <span style="color: var(--text-secondary);">Discount:</span>
-                        ${!isReadOnly ? `
+                        ${!isReadOnly && (activeEst.discount_scope || 'BILL') === 'BILL' ? `
                           <div class="btn-group" style="display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 4px; overflow: hidden; height: 22px;">
-                            <button 
-                              type="button" 
-                              class="btn btn-xs ${(activeEst.discount_type || 'AMOUNT') === 'AMOUNT' ? 'btn-primary' : 'btn-ghost'}" 
-                              style="padding: 1px 7px; font-size: 11px; font-weight: 700; border-radius: 0; line-height: 1;"
-                              onclick="window.BillingModule.setEstimateDiscountType('AMOUNT')"
-                              title="Amount-wise Discount (₹)"
-                            >₹</button>
-                            <button 
-                              type="button" 
-                              class="btn btn-xs ${(activeEst.discount_type || 'AMOUNT') === 'PERCENT' ? 'btn-primary' : 'btn-ghost'}" 
-                              style="padding: 1px 7px; font-size: 11px; font-weight: 700; border-radius: 0; line-height: 1;"
-                              onclick="window.BillingModule.setEstimateDiscountType('PERCENT')"
-                              title="Percentage-wise Discount (%)"
-                            >%</button>
+                            <button type="button" class="btn btn-xs ${(activeEst.discount_type || 'AMOUNT') === 'AMOUNT' ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 7px; font-size: 11px; font-weight: 700; border-radius: 0; line-height: 1;" onclick="window.BillingModule.setEstimateDiscountType('AMOUNT')" title="Amount-wise Discount (₹)">₹</button>
+                            <button type="button" class="btn btn-xs ${(activeEst.discount_type || 'AMOUNT') === 'PERCENT' ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 7px; font-size: 11px; font-weight: 700; border-radius: 0; line-height: 1;" onclick="window.BillingModule.setEstimateDiscountType('PERCENT')" title="Percentage-wise Discount (%)">%</button>
                           </div>
                         ` : ''}
                       </div>
                       <div style="display: flex; align-items: center; gap: 6px;">
-                        ${isReadOnly ? `
-                          <span class="cell-mono font-bold" style="color: var(--text-primary);">-₹${Number(activeEst.discount_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} ${activeEst.discount_type === 'PERCENT' ? `(${activeEst.discount_value || 0}%)` : ''}</span>
+                        ${(isReadOnly || (activeEst.discount_scope || 'BILL') === 'LINE') ? `
+                          <span class="cell-mono font-bold" style="color: var(--text-primary);">-₹${Number(activeEst.discount_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} ${(activeEst.discount_scope || 'BILL') === 'LINE' ? '(Line-wise)' : (activeEst.discount_type === 'PERCENT' ? `(${activeEst.discount_value || 0}%)` : '')}</span>
                         ` : `
                           <span id="est-discount-hint" class="cell-mono" style="font-size: 11px; color: var(--text-muted);">
                             ${(activeEst.discount_type || 'AMOUNT') === 'PERCENT' ? `-₹${Number(activeEst.discount_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : (Number(activeEst.discount_amount || 0) > 0 && Number(activeEst.subtotal || 0) > 0 ? `(${((Number(activeEst.discount_amount) / Number(activeEst.subtotal)) * 100).toFixed(1)}%)` : '')}
                           </span>
                           <div style="position: relative; display: inline-flex; align-items: center;">
-                            <input 
-                              type="number" 
-                              id="est-discount-input"
-                              min="0" 
-                              max="${(activeEst.discount_type || 'AMOUNT') === 'PERCENT' ? '100' : ''}"
-                              step="any"
-                              class="form-control form-control-sm cell-mono" 
-                              style="width: 85px; text-align: right; padding: 2px 6px; font-weight: 700;" 
-                              value="${activeEst.discount_value !== undefined ? activeEst.discount_value : (activeEst.discount_amount || 0)}" 
-                              placeholder="${(activeEst.discount_type || 'AMOUNT') === 'PERCENT' ? '%' : '₹'}"
-                              oninput="window.BillingModule.updateEstimateDiscount(this.value)" 
-                              onchange="window.BillingModule.updateEstimateDiscount(this.value)" 
-                            />
+                            ${(() => {
+                              const labTot = this.getDocLabourTotal(activeEst);
+                              const labMaxPct = this.getLabourMaxDiscountPct();
+                              const maxBillVal = (activeEst.discount_type || 'AMOUNT') === 'PERCENT' ? labMaxPct : Number(((labTot * labMaxPct) / 100).toFixed(2));
+                              const noLabAttr = labTot <= 0 ? 'disabled title="No Labour items — use Line-wise mode for Parts"' : '';
+                              return `<input type="number" id="est-discount-input" min="0" max="${maxBillVal}" step="0.01" ${noLabAttr} class="form-control form-control-sm cell-mono" style="width: 85px; text-align: right; padding: 2px 6px; font-weight: 700; ${labTot <= 0 ? 'opacity:0.45; cursor:not-allowed;' : ''}" value="${labTot <= 0 ? 0 : (activeEst.discount_value !== undefined ? activeEst.discount_value : (activeEst.discount_amount || 0))}" placeholder="${(activeEst.discount_type || 'AMOUNT') === 'PERCENT' ? '%' : '₹'}" onkeydown="return window.BillingModule.onDecimalKeyDown(event)" oninput="window.BillingModule.sanitizeDecimalInput(this, ${maxBillVal}); window.BillingModule.updateEstimateDiscount(this.value)" onchange="window.BillingModule.updateEstimateDiscount(this.value)" />`;
+                            })()}
                             <span style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-left: 3px;">${(activeEst.discount_type || 'AMOUNT') === 'PERCENT' ? '%' : '₹'}</span>
                           </div>
                         `}
@@ -13589,27 +14414,35 @@ ${activeMsg}
                       <span>Taxable Value:</span>
                       <span id="est-taxable-display" class="cell-mono">₹${Number(activeEst.taxable_amount !== undefined ? activeEst.taxable_amount : (activeEst.subtotal - (activeEst.discount_amount || 0))).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                     </div>
-
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                      <div style="display: flex; align-items: center; gap: 6px;">
-                        <span style="color: var(--text-secondary);">Tax Rate:</span>
-                        ${isReadOnly ? `
-                          <span class="badge badge-subtle">${activeEst.tax_rate !== undefined ? activeEst.tax_rate : 0}% GST</span>
-                        ` : `
-                          <select class="form-control form-control-sm" style="width: auto; padding: 1px 6px; font-size: 11px;" onchange="window.BillingModule.updateEstimateTaxRate(this.value)">
-                            ${(window.DB && typeof window.DB.renderTaxSelectOptions === 'function') 
-                              ? window.DB.renderTaxSelectOptions(activeEst.tax_rate !== undefined ? activeEst.tax_rate : 0, false, '-- Select Tax Slab --', activeEst.branch_id || activeEst.facility_id || activeEst.plant_id) 
-                              : `<option value="${activeEst.tax_rate !== undefined ? activeEst.tax_rate : 0}">${activeEst.tax_rate !== undefined ? activeEst.tax_rate : 0}% GST</option>`}
-                          </select>
-                        `}
+                    ${!isReadOnly ? `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 0;">
+                      <div style="display: flex; flex-direction: column; gap: 2px;">
+                        <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 600;">Parts GST %</span>
+                        <select class="form-control form-control-sm" style="font-size: 11px; padding: 2px 6px;" onchange="window.BillingModule.updateEstimateComponentGst('PARTS', this.value)">
+                          ${(window.DB && typeof window.DB.renderTaxSelectOptions === 'function') ? window.DB.renderTaxSelectOptions(activeEst.parts_gst_rate !== undefined ? activeEst.parts_gst_rate : '', true, 'Default (Item Master)', activeEst.branch_id || activeEst.facility_id || activeEst.plant_id) : '<option value="">Default</option>'}
+                        </select>
                       </div>
-                      <span id="est-tax-display" class="cell-mono font-bold">₹${Number(activeEst.tax_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                      <div style="display: flex; flex-direction: column; gap: 2px;">
+                        <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 600;">Labour GST %</span>
+                        <select class="form-control form-control-sm" style="font-size: 11px; padding: 2px 6px;" onchange="window.BillingModule.updateEstimateComponentGst('LABOUR', this.value)">
+                          ${(window.DB && typeof window.DB.renderTaxSelectOptions === 'function') ? window.DB.renderTaxSelectOptions(activeEst.labour_gst_rate !== undefined ? activeEst.labour_gst_rate : '', true, 'Default (0% - No GST)', activeEst.branch_id || activeEst.facility_id || activeEst.plant_id) : '<option value="">Default</option>'}
+                        </select>
+                      </div>
+                    </div>` : ''}
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px;">
+                      <span style="color: var(--text-secondary);">CGST / SGST:</span>
+                      <span id="est-cgst-sgst-display" class="cell-mono">₹${Number(activeEst.cgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} / ₹${Number(activeEst.sgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; color: var(--text-muted); font-size: 11.5px;">
+                      <span>Round-off:</span>
+                      <span id="est-roundoff-display" class="cell-mono">${Number(activeEst.round_off || 0) >= 0 ? '+' : '-'}₹${Math.abs(Number(activeEst.round_off || 0)).toFixed(2)}</span>
                     </div>
                   </div>
                 </div>
 
                 <div style="border-top: 1.5px solid var(--border-medium); padding-top: 6px; margin-top: 6px; display: flex; justify-content: space-between; align-items: center;">
-                  <span style="font-size: 14.5px; font-weight: 800; color: var(--text-primary);">Estimated Total:</span>
+                  <span style="font-size: 14.5px; font-weight: 800; color: var(--text-primary);">NET PAYABLE:</span>
                   <span id="est-total-display" class="cell-mono" style="font-size: 20px; font-weight: 900; color: var(--primary-300);">
                     ₹${Number(activeEst.estimated_total).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
@@ -15655,50 +16488,84 @@ ${activeMsg}
     if (!Array.isArray(bill.items)) {
       bill.items = [];
     }
+    bill.discount_scope = (bill.discount_scope || 'BILL').toUpperCase() === 'LINE' ? 'LINE' : 'BILL';
     let partsSum = 0;
     let labourSum = 0;
     let subtotal = 0;
+    let lineDiscTotal = 0;
 
     bill.items.forEach(it => {
       it.qty = Math.max(1, parseInt(it.qty, 10) || 1);
       it.rate = Math.max(0, parseFloat(it.rate) || 0);
-      it.amount = it.qty * it.rate;
-      subtotal += it.amount;
-      if (it.type === 'LABOUR') labourSum += it.amount;
-      else partsSum += it.amount;
+      it.gross_amount = Number((it.qty * it.rate).toFixed(2));
+      if (bill.discount_scope === 'LINE') {
+        it.discount_type = (it.discount_type || 'AMOUNT').toUpperCase() === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
+        let lv = Math.max(0, parseFloat(it.discount_value) || 0);
+        if (it.discount_type === 'PERCENT') lv = Math.min(100, lv);
+        it.discount_value = lv;
+        it.discount_amount = it.discount_type === 'PERCENT'
+          ? Number(((it.gross_amount * lv) / 100).toFixed(2))
+          : Number(Math.min(it.gross_amount, lv).toFixed(2));
+      } else {
+        it.discount_type = it.discount_type || 'AMOUNT';
+        it.discount_value = 0;
+        it.discount_amount = 0;
+      }
+      it.taxable_amount = Number(Math.max(0, it.gross_amount - it.discount_amount).toFixed(2));
+      it.amount = it.gross_amount;
+      subtotal += it.gross_amount;
+      lineDiscTotal += it.discount_amount;
+      if (it.type === 'LABOUR') labourSum += it.gross_amount;
+      else partsSum += it.gross_amount;
     });
 
+    subtotal = Number(subtotal.toFixed(2));
     bill.subtotal = subtotal;
-    bill.parts_total = partsSum;
-    bill.labour_total = labourSum;
+    bill.parts_total = Number(partsSum.toFixed(2));
+    bill.labour_total = Number(labourSum.toFixed(2));
     bill.gross_amount = subtotal;
 
-    // Support both Amount-wise (₹) and Percentage-wise (%) discount
-    const discType = (bill.discount_type || 'AMOUNT').toUpperCase();
-    bill.discount_type = discType;
-    let discVal = bill.discount_value !== undefined ? parseFloat(bill.discount_value) : undefined;
-    if (discVal === undefined || isNaN(discVal)) {
-      discVal = parseFloat(bill.discount_amount) || 0;
-    }
-    discVal = Math.max(0, discVal);
-    bill.discount_value = discVal;
-
     let discount = 0;
-    if (discType === 'PERCENT' || discType === '%') {
-      const pct = Math.min(100, discVal);
-      bill.discount_percent = pct;
-      discount = Number(((subtotal * pct) / 100).toFixed(2));
-    } else {
-      discount = Math.min(subtotal, discVal);
+    if (bill.discount_scope === 'LINE') {
+      discount = Number(Math.min(subtotal, lineDiscTotal).toFixed(2));
+      bill.discount_type = 'AMOUNT';
+      bill.discount_value = discount;
       bill.discount_percent = subtotal > 0 ? Number(((discount / subtotal) * 100).toFixed(2)) : 0;
+    } else {
+      const discType = (bill.discount_type || 'AMOUNT').toUpperCase();
+      bill.discount_type = discType;
+      let discVal = bill.discount_value !== undefined ? parseFloat(bill.discount_value) : undefined;
+      if (discVal === undefined || isNaN(discVal)) {
+        discVal = parseFloat(bill.discount_amount) || 0;
+      }
+      discVal = Number(Math.max(0, discVal).toFixed(2));
+      if (bill.labour_total <= 0) {
+        bill.discount_value = 0;
+        bill.discount_percent = 0;
+        discount = 0;
+      } else if (discType === 'PERCENT' || discType === '%') {
+        const pct = Math.min(100, discVal);
+        bill.discount_value = pct;
+        bill.discount_percent = pct;
+        discount = Number(((bill.labour_total * pct) / 100).toFixed(2));
+      } else {
+        discount = Number(Math.min(bill.labour_total, discVal).toFixed(2));
+        bill.discount_value = discount;
+        bill.discount_percent = bill.labour_total > 0 ? Number(((discount / bill.labour_total) * 100).toFixed(2)) : 0;
+      }
     }
     bill.discount_amount = discount;
     bill.discount = discount;
-    const taxable = Math.max(0, subtotal - discount);
+    const taxable = Math.max(0, Number((subtotal - discount).toFixed(2)));
     bill.taxable_amount = taxable;
 
-    const isGstApplicable = this.isFacilityGstApplicable(bill);
-    if (!isGstApplicable) {
+    const compGst = this.computeComponentGst(bill, taxable);
+    bill.parts_gst_amount = compGst.partsGst;
+    bill.labour_gst_amount = compGst.labourGst;
+    bill.gst_on_parts_applied = compGst.gstOnParts;
+    bill.gst_on_labour_applied = compGst.gstOnLabour;
+
+    if (!compGst.masterEnabled || (!compGst.gstOnParts && !compGst.gstOnLabour)) {
       bill.tax_rate = 0;
       bill.tax_name = 'Non-GST (0%)';
       bill.cgst_rate = 0;
@@ -15708,27 +16575,20 @@ ${activeMsg}
       bill.total_tax = 0;
       bill.tax_amount = 0;
     } else {
-      const facId = bill.branch_id || bill.facility_id || bill.plant_id;
-      const taxRateToUse = bill.tax_rate !== undefined && bill.tax_rate !== null ? bill.tax_rate : (
-        (window.DB && typeof window.DB.getDefaultTax === 'function') ? window.DB.getDefaultTax(facId).rate : 0
-      );
-      const taxObj = (window.DB && typeof window.DB.getTaxByRate === 'function')
-        ? window.DB.getTaxByRate(taxRateToUse, facId)
-        : { rate: parseFloat(taxRateToUse) || 0, cgst_rate: (parseFloat(taxRateToUse) || 0) / 2, sgst_rate: (parseFloat(taxRateToUse) || 0) / 2, name: `GST ${taxRateToUse}%` };
-      
-      const rateNum = parseFloat(taxObj.rate) || 0;
-      bill.tax_rate = rateNum;
-      bill.tax_name = taxObj.name || `GST ${rateNum}%`;
-      const tax = Number((taxable * (rateNum / 100)).toFixed(2));
-      bill.cgst_rate = taxObj.cgst_rate !== undefined ? taxObj.cgst_rate : (rateNum / 2);
-      bill.sgst_rate = taxObj.sgst_rate !== undefined ? taxObj.sgst_rate : (rateNum / 2);
-      bill.cgst_amount = Number((taxable * (bill.cgst_rate / 100)).toFixed(2));
-      bill.sgst_amount = Number((tax - bill.cgst_amount).toFixed(2));
-      bill.total_tax = tax;
-      bill.tax_amount = tax;
+      const effRate = compGst.effectiveRate;
+      bill.tax_rate = effRate;
+      bill.tax_name = `GST ${effRate}%`;
+      bill.cgst_rate = Number((effRate / 2).toFixed(2));
+      bill.sgst_rate = Number((effRate / 2).toFixed(2));
+      bill.cgst_amount = Number((compGst.totalTax / 2).toFixed(2));
+      bill.sgst_amount = Number((compGst.totalTax - bill.cgst_amount).toFixed(2));
+      bill.total_tax = compGst.totalTax;
+      bill.tax_amount = compGst.totalTax;
     }
 
-    const grandTotal = Math.round(taxable + (bill.total_tax || 0));
+    const rawTotal = Number((taxable + (bill.total_tax || 0)).toFixed(2));
+    const grandTotal = Math.round(rawTotal);
+    bill.round_off = Number((grandTotal - rawTotal).toFixed(2));
     bill.grand_total = grandTotal;
     bill.net_payable = grandTotal;
 
@@ -16137,7 +16997,7 @@ ${activeMsg}
       .map(c => c.item_id);
 
     // Spare parts from master (identical to Estimate & Job Card)
-    const allParts = allMasterItems.filter(i => i.type === 'PART' || (!i.type && !i.isService));
+    const allParts = allMasterItems.filter(i => i.type !== 'LABOUR' && !i.isService);
     const compatibleParts = allParts.filter(i => compatibleItemIds.includes(i.id) || compatibleItemIds.includes(i.code));
     const otherParts = allParts.filter(i => !compatibleItemIds.includes(i.id) && !compatibleItemIds.includes(i.code));
 
@@ -16264,10 +17124,16 @@ ${activeMsg}
   renderBillPresetOptions(type = 'PART') {
     const data = this._billPresetData || this._estimatePresetData || {};
     const vehicleModel = data.vehicleModel || '';
-    const compatibleParts = data.compatibleParts || [];
-    const otherParts = data.otherParts || [];
+    const sortByAvail = (arr) => [...(arr || [])].sort((a, b) => {
+      const sa = Number(a.stock || 0);
+      const sb = Number(b.stock || 0);
+      if ((sb > 0) !== (sa > 0)) return sb > 0 ? 1 : -1;
+      return sb - sa;
+    });
+    const compatibleParts = sortByAvail(data.compatibleParts);
+    const otherParts = sortByAvail(data.otherParts);
     const labourItems = data.labourItems || [];
-    const consumableItems = data.consumableItems || [];
+    const consumableItems = sortByAvail(data.consumableItems);
 
     if (type === 'LABOUR') {
       return `
@@ -16420,16 +17286,22 @@ ${activeMsg}
     const currentCategory = this._billCurrentCategory || document.getElementById('add-item-type')?.value || 'PART';
     const q = (query || document.getElementById('bill-catalog-search')?.value || '').toLowerCase().trim();
 
+    const sortByAvail = (arr) => [...arr].sort((a, b) => {
+      const sa = Number(a.stock || 0);
+      const sb = Number(b.stock || 0);
+      if ((sb > 0) !== (sa > 0)) return sb > 0 ? 1 : -1;
+      return sb - sa;
+    });
     let items = [];
     if (currentCategory === 'LABOUR') {
       items = (data.labourItems || []).map(i => ({ ...i, categoryGroup: 'Labour Service' }));
     } else if (currentCategory === 'CONSUMABLE') {
-      items = (data.consumableItems || []).map(i => ({ ...i, categoryGroup: 'Consumable' }));
+      items = sortByAvail((data.consumableItems || []).map(i => ({ ...i, categoryGroup: 'Consumable' })));
     } else {
       // PART
       const comp = (data.compatibleParts || []).map(i => ({ ...i, isCompatible: true, categoryGroup: `⭐ Compatible Parts for ${vehicleModel || 'Vehicle'}` }));
       const other = (data.otherParts || []).map(i => ({ ...i, isCompatible: false, categoryGroup: 'All Workshop Parts' }));
-      items = [...comp, ...other];
+      items = sortByAvail([...comp, ...other]);
     }
 
     if (q) {
@@ -17026,8 +17898,7 @@ ${activeMsg}
       const allJobCards = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('jobCards') || []) : [];
       const jc = allJobCards.find(j => 
         (bill.job_card_id && (j.id === bill.job_card_id || j.job_card_no === bill.job_card_id)) ||
-        (bill.job_card_no && (j.job_card_no === bill.job_card_no || j.id === bill.job_card_no)) ||
-        (bill.vehicle_reg_no && j.vehicle_reg_no === bill.vehicle_reg_no && j.status !== 'CLOSED')
+        (bill.job_card_no && (j.job_card_no === bill.job_card_no || j.id === bill.job_card_no))
       );
 
       const allEstimates = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('billingEstimates') || []) : [];
@@ -17035,7 +17906,7 @@ ${activeMsg}
         (bill.estimate_id && (e.id === bill.estimate_id || e.estimate_no === bill.estimate_id)) ||
         (bill.estimate_no && e.estimate_no === bill.estimate_no) ||
         (bill.job_card_id && (e.job_card_id === bill.job_card_id || e.job_card_no === bill.job_card_id)) ||
-        (bill.vehicle_reg_no && e.vehicle_reg_no === bill.vehicle_reg_no)
+        (bill.job_card_no && (e.job_card_no === bill.job_card_no || e.job_card_id === bill.job_card_no))
       );
 
       let postedCount = 0;
@@ -17254,9 +18125,48 @@ ${activeMsg}
     }
   },
 
+  setSingleScreenDiscountScope(scope) {
+    const bill = this.getActiveCustomerBillingBill();
+    if (!bill || bill.status === 'FINALIZED') return;
+    bill.discount_scope = scope === 'LINE' ? 'LINE' : 'BILL';
+    if (bill.discount_scope === 'LINE') {
+      bill.discount_value = 0;
+      bill.discount_amount = 0;
+    } else if (Array.isArray(bill.items)) {
+      bill.items.forEach(it => { it.discount_value = 0; it.discount_amount = 0; });
+    }
+    this.recalculateBillTotals(bill);
+    this.syncActiveBillToDb(bill);
+    this.refresh();
+  },
+
+  setSingleScreenItemDiscountType(itemId, type) {
+    const bill = this.getActiveCustomerBillingBill();
+    if (!bill || bill.status === 'FINALIZED' || !Array.isArray(bill.items)) return;
+    const it = bill.items.find(i => i.id === itemId);
+    if (!it) return;
+    it.discount_type = (type === 'PERCENT' || type === '%') ? 'PERCENT' : 'AMOUNT';
+    this.recalculateBillTotals(bill);
+    this.syncActiveBillToDb(bill);
+    this.refresh();
+  },
+
+  updateSingleScreenItemDiscount(itemId, val) {
+    const bill = this.getActiveCustomerBillingBill();
+    if (!bill || bill.status === 'FINALIZED' || !Array.isArray(bill.items)) return;
+    const it = bill.items.find(i => i.id === itemId);
+    if (!it) return;
+    it.discount_value = Math.max(0, parseFloat(val) || 0);
+    this.clampLineDiscountByTgp(it, bill);
+    this.recalculateBillTotals(bill);
+    this.syncActiveBillToDb(bill);
+    this.refresh();
+  },
+
   setSingleScreenDiscountType(type) {
     const bill = this.getActiveCustomerBillingBill();
     if (!bill) return;
+    bill.discount_scope = 'BILL';
     bill.discount_type = (type === 'PERCENT' || type === '%') ? 'PERCENT' : 'AMOUNT';
     this.recalculateBillTotals(bill);
     this.syncActiveBillToDb(bill);
@@ -17271,6 +18181,10 @@ ${activeMsg}
     if (bill.discount_type === 'PERCENT') {
       bill.discount_value = Math.min(100, num);
     }
+    if (!this.clampBillDiscountByTgp(bill)) {
+      const inp = document.getElementById('billing-discount-input');
+      if (inp) inp.value = bill.discount_value;
+    }
     this.recalculateBillTotals(bill);
     this.syncActiveBillToDb(bill);
 
@@ -17282,6 +18196,14 @@ ${activeMsg}
 
     if (taxableEl) taxableEl.innerText = `₹${bill.taxable_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
     if (taxEl) taxEl.innerText = `₹${bill.total_tax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    const partsGstEl = document.getElementById('billing-parts-gst-display');
+    const labourGstEl = document.getElementById('billing-labour-gst-display');
+    if (partsGstEl) partsGstEl.innerText = `₹${(bill.parts_gst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (labourGstEl) labourGstEl.innerText = `₹${(bill.labour_gst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    const cgstSgstEl = document.getElementById('billing-cgst-sgst-display');
+    const roundEl = document.getElementById('billing-roundoff-display');
+    if (cgstSgstEl) cgstSgstEl.innerText = `₹${Number(bill.cgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} / ₹${Number(bill.sgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (roundEl) { const ro = Number(bill.round_off || 0); roundEl.innerText = `${ro >= 0 ? '+' : '-'}₹${Math.abs(ro).toFixed(2)}`; }
     if (grandTotalEl) grandTotalEl.innerText = `₹${bill.grand_total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
     if (discHintEl) {
       if (bill.discount_type === 'PERCENT') {
@@ -17542,6 +18464,12 @@ Under workshop policy, bills can only be created and finalized for the latest re
     }
     if (!Array.isArray(bill.items) || bill.items.length === 0) {
       window.State.showToast('Validation failed: Bill items cannot be empty.', 'danger');
+      return;
+    }
+    if (!this.validateDocBatchAndExpiry(bill, 'Bill')) {
+      return;
+    }
+    if (!this.validateDocTgpDiscounts(bill)) {
       return;
     }
 
@@ -18398,6 +19326,9 @@ Under workshop policy, bills can only be created and finalized for the latest re
           item_code: code,
           name: name,
           item_name: name,
+          batch_no: (it.batch_no || it.batch_number || '').trim(),
+          batch_number: (it.batch_number || it.batch_no || '').trim(),
+          expiry_date: (it.expiry_date || it.exp_date || '').trim() || null,
           type: itType,
           qty: qty,
           rate: rate,
@@ -18420,6 +19351,8 @@ Under workshop policy, bills can only be created and finalized for the latest re
       const pName = (p.item_name || p.part_name || p.name || 'Spare Part').trim();
       const pCode = (p.item_code || p.code || '').trim();
       const pItemId = p.item_id || '';
+      const pBatch = (p.batch_no || p.batch_number || '').trim();
+      const pExp = (p.expiry_date || p.exp_date || '').trim();
       const pTaxRate = p.tax_rate !== undefined ? p.tax_rate : ((window.DB && typeof window.DB.getDefaultTax === 'function') ? window.DB.getDefaultTax().rate : 0);
 
       const existing = items.find(it => {
@@ -18434,6 +19367,8 @@ Under workshop policy, bills can only be created and finalized for the latest re
         existing.qty = pQty;
         existing.rate = pRate;
         existing.amount = pQty * pRate;
+        if (pBatch && !existing.batch_no && !existing.batch_number) { existing.batch_no = pBatch; existing.batch_number = pBatch; }
+        if (pExp && !existing.expiry_date) existing.expiry_date = pExp;
         if (!existing.code && pCode) existing.code = pCode;
         if (!existing.item_id && pItemId) existing.item_id = pItemId;
       } else {
@@ -18443,6 +19378,9 @@ Under workshop policy, bills can only be created and finalized for the latest re
           code: pCode,
           name: pName,
           item_name: pName,
+          batch_no: pBatch,
+          batch_number: pBatch,
+          expiry_date: pExp || null,
           type: (p.type === 'CONSUMABLE' || p.category === 'CONSUMABLE') ? 'CONSUMABLE' : 'PART',
           qty: pQty,
           rate: pRate,
@@ -18962,170 +19900,6 @@ ${activeMsg}
       return;
     }
     this.showPaymentModal(bill.id || bill.draft_bill_id || billId);
-  },
-
-  showCreditNoteModal(billId) {
-    const bill = this.resolveInvoiceOrBill(billId);
-    if (!bill) return;
-
-    const facilityId = bill.branch_id || 'PLANT-01';
-    let previewCnNo = 'CN/MSC1/2026/000001';
-    if (window.DocSeriesMasterModule && typeof window.DocSeriesMasterModule.generateNextNumber === 'function') {
-      const all = window.DocSeriesMasterModule.getAllSeries();
-      const cnSeries = all.find(s => s.doc_type_code === 'CN' && (s.branch_id === facilityId || s.branch_id === 'PLANT-01' || s.branch_id === 'ALL'));
-      if (cnSeries) {
-        const nextSeq = (parseInt(cnSeries.current_number, 10) || 0) + 1;
-        previewCnNo = window.DocSeriesMasterModule.formatDocumentNumber(cnSeries, nextSeq);
-      }
-    }
-
-    const maxAdjustment = bill.grand_total || bill.net_payable || 1298;
-
-    const contentHtml = `
-      <form onsubmit="event.preventDefault(); window.BillingModule.submitCreditNote('${bill.id}');" style="display: flex; flex-direction: column; gap: 14px;">
-        <div style="background: rgba(239, 68, 68, 0.08); border-left: 3px solid var(--color-danger); padding: 10px 12px; border-radius: 4px; font-size: 12.5px; color: var(--text-primary);">
-          <strong>Rule BR-09 & FR-45:</strong> Finalized bills cannot be silently modified or deleted. Authorized corrections must issue a numbered Credit Note linked to this official Tax Invoice.
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(255,255,255,0.02); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
-          <div>
-            <div style="font-size: 11px; color: var(--text-muted);">Invoice No</div>
-            <div style="font-size: 14px; font-weight: 700; color: var(--color-success);" class="cell-mono">${bill.invoice_no || bill.bill_no || 'INV-001'}</div>
-          </div>
-          <div>
-            <div style="font-size: 11px; color: var(--text-muted);">Customer CIN</div>
-            <div style="font-size: 14px; font-weight: 700; color: var(--primary-300);" class="cell-mono">${bill.customer_cin || bill.cin_number || bill.cin || '—'}</div>
-          </div>
-          <div>
-            <div style="font-size: 11px; color: var(--text-muted);">Customer Name</div>
-            <div style="font-size: 13px; font-weight: 600;">${bill.customer_name || '—'}</div>
-          </div>
-          <div>
-            <div style="font-size: 11px; color: var(--text-muted);">Vehicle Reg No</div>
-            <div style="font-size: 13px; font-weight: 600;" class="cell-mono">${bill.vehicle_reg_no || '—'}</div>
-          </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Credit Note No (Doc Series) <span style="color: var(--color-danger)">*</span></label>
-            <input type="text" id="cn-doc-no" class="form-control cell-mono" value="${previewCnNo}" readonly />
-          </div>
-          <div class="form-group">
-            <label class="form-label" style="font-size: 12px; font-weight: 600;">Adjustment Amount (₹) <span style="color: var(--color-danger)">*</span></label>
-            <input type="number" id="cn-amount" class="form-control cell-mono" value="150" max="${maxAdjustment}" required />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" style="font-size: 12px; font-weight: 600;">Reason for Adjustment / Credit Note <span style="color: var(--color-danger)">*</span></label>
-          <select id="cn-reason" class="form-control" required>
-            <option value="Overbilled Labour Charges">Overbilled Labour Charges</option>
-            <option value="Returned Unused Spare Part">Returned Unused Spare Part</option>
-            <option value="Customer Goodwill / Loyalty Discount">Customer Goodwill / Loyalty Discount</option>
-            <option value="Post-Service Warranty Allowance">Post-Service Warranty Allowance</option>
-            <option value="Billing Calculation Correction">Billing Calculation Correction</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" style="font-size: 12px; font-weight: 600;">Authorizing Authority <span style="color: var(--color-danger)">*</span></label>
-          <input type="text" id="cn-approver" class="form-control" value="Workshop Manager (Santosh Shinde)" required />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" style="font-size: 12px; font-weight: 600;">Remarks / Explanation</label>
-          <textarea id="cn-remarks" class="form-control" rows="2" placeholder="Reason for tax and audit trail..."></textarea>
-        </div>
-
-        <div style="display: flex; justify-content: flex-end; gap: 8px;">
-          <button type="button" class="btn btn-secondary" onclick="window.State.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary" style="background: var(--color-danger); border-color: var(--color-danger);">Issue Official Credit Note</button>
-        </div>
-      </form>
-    `;
-
-    window.State.showModal({ title: `Issue Credit Note for ${bill.invoice_no || bill.bill_no}`, contentHtml, maxWidth: '600px' });
-  },
-
-  submitCreditNote(billId) {
-    const bill = this.resolveInvoiceOrBill(billId);
-    if (!bill) return;
-
-    const facilityId = bill.branch_id || 'PLANT-01';
-    let cnNo = '';
-    if (window.DocSeriesMasterModule && typeof window.DocSeriesMasterModule.generateNextNumber === 'function') {
-      const res = window.DocSeriesMasterModule.generateNextNumber('CN', facilityId);
-      if (res && res.success && res.docNumber) {
-        cnNo = res.docNumber;
-      } else {
-        const nextSeq = String((window.DB.getAll('creditNotes') || []).length + 1).padStart(6, '0');
-        cnNo = `CN/MSC1/${new Date().getFullYear()}/${nextSeq}`;
-      }
-    } else {
-      const nextSeq = String((window.DB.getAll('creditNotes') || []).length + 1).padStart(6, '0');
-      cnNo = `CN/MSC1/${new Date().getFullYear()}/${nextSeq}`;
-    }
-
-    const amount = Number(document.getElementById('cn-amount').value) || 0;
-    const reason = document.getElementById('cn-reason').value;
-    const approver = document.getElementById('cn-approver').value;
-    const remarks = document.getElementById('cn-remarks').value;
-
-    const cnObj = {
-      id: `CN-${Date.now()}`,
-      credit_note_no: cnNo,
-      invoice_no: bill.invoice_no || bill.bill_no,
-      invoice_id: bill.id,
-      customer_cin: bill.customer_cin || bill.cin_number || bill.cin || '',
-      customer_name: bill.customer_name,
-      vehicle_reg_no: bill.vehicle_reg_no,
-      amount: amount,
-      reason: reason,
-      approved_by: approver,
-      remarks: remarks,
-      date: this.getTodayDateStr()
-    };
-
-    if (!Array.isArray(window.DB.data.creditNotes)) {
-      window.DB.data.creditNotes = [];
-    }
-    window.DB.upsert('creditNotes', cnObj);
-    if (window.DB.emitChange) window.DB.emitChange('creditNotes');
-
-    const newGrandTotal = Math.max(0, (bill.grand_total || bill.net_payable) - amount);
-    const received = (bill.amount_received !== undefined ? bill.amount_received : (bill.amount_paid || 0));
-    const newBalance = Math.max(0, newGrandTotal - received);
-
-    bill.credit_note_ref = cnNo;
-    bill.credit_note_amount = amount;
-    bill.grand_total = newGrandTotal;
-    bill.net_payable = newGrandTotal;
-    bill.balance_due = newBalance;
-    bill.balance_amount = newBalance;
-
-    window.DB.upsert('finalBills', bill);
-    window.DB.emitChange('finalBills');
-
-    // Also sync linked draft bill if present
-    const draftId = bill.draft_bill_id || (bill.id && bill.id.startsWith('INV-') ? bill.id.replace('INV-', 'DBILL-') : null);
-    if (draftId) {
-      const draft = window.DB.getById('draftBills', draftId);
-      if (draft) {
-        draft.credit_note_ref = cnNo;
-        draft.credit_note_amount = amount;
-        draft.grand_total = newGrandTotal;
-        draft.net_payable = newGrandTotal;
-        draft.balance_due = newBalance;
-        draft.balance_amount = newBalance;
-        window.DB.upsert('draftBills', draft);
-        window.DB.emitChange('draftBills');
-      }
-    }
-
-    window.State.closeModal();
-    window.State.showToast(`Credit Note "${cnNo}" issued for ₹${amount}. Bill adjusted!`, 'success');
-    this.refresh();
   },
 
   // -------------------------------------------------------------------------
@@ -20080,9 +20854,13 @@ ${activeMsg}
                         <th style="width: 35px; padding: 5px 6px; text-align: center;">#</th>
                         <th style="width: 110px; padding: 5px 8px;">Item Code</th>
                         <th style="padding: 5px 8px;">Item / Service</th>
+                        <th style="width: 110px; padding: 5px 8px;">Batch / Lot #</th>
+                        <th style="width: 100px; padding: 5px 8px;">Expiry</th>
                         <th style="width: 95px; padding: 5px 6px;">Type</th>
                         <th style="width: 80px; padding: 5px 6px; text-align: center;">Quantity</th>
                         <th style="width: 105px; padding: 5px 8px; text-align: right;">Rate (₹)</th>
+                        <th style="width: 135px; padding: 5px 6px; text-align: right;">Discount</th>
+                        <th style="width: 110px; padding: 5px 8px; text-align: right;">Tax (₹)</th>
                         <th style="width: 110px; padding: 5px 8px; text-align: right;">Amount (₹)</th>
                         ${!isFinalized ? '<th style="width: 40px; padding: 5px 4px; text-align: center;">Act</th>' : ''}
                       </tr>
@@ -20090,13 +20868,16 @@ ${activeMsg}
                     <tbody>
                       ${items.length === 0 ? `
                         <tr>
-                          <td colspan="${!isFinalized ? 8 : 7}" style="text-align: center; color: var(--text-muted); padding: 14px 10px;">
+                          <td colspan="${!isFinalized ? 12 : 11}" style="text-align: center; color: var(--text-muted); padding: 14px 10px;">
                             No items or services added yet. Click <strong>+ Add Item</strong> above to add items.
                           </td>
                         </tr>
                       ` : items.map((it, idx) => {
                         const itemCode = this.getItemCode(it, idx);
                         if (!it.code) it.code = itemCode;
+                        const billBatch = it.type === 'LABOUR' ? '—' : (this.getLineItemBatchDisplay(it, activeBill) || '—');
+                        const billExpRaw = it.type === 'LABOUR' ? '' : this.getLineItemExpiryDisplay(it, activeBill);
+                        const billExp = billExpRaw ? (window.formatDate ? window.formatDate(billExpRaw) : billExpRaw) : '—';
                         return `
                         <tr style="border-bottom: 1px solid var(--border-subtle); height: 30px;">
                           <td style="padding: 3px 6px; text-align: center; color: var(--text-muted); font-size: 11px;">${idx + 1}</td>
@@ -20107,6 +20888,12 @@ ${activeMsg}
                           </td>
                           <td style="padding: 3px 8px;">
                             <div style="font-weight: 600; color: var(--text-primary); font-size: 12px; line-height: 1.2;">${it.name || it.item_name}</div>
+                          </td>
+                          <td style="padding: 3px 8px;">
+                            ${it.type === 'LABOUR' ? '<span style="color: var(--text-muted); font-size: 11px;">—</span>' : `<span class="cell-mono" style="font-size: 11px; background: rgba(16,185,129,0.08); color: #10b981; padding: 1px 6px; border-radius: 4px; font-weight: 600;">${billBatch}</span>`}
+                          </td>
+                          <td style="padding: 3px 8px;">
+                            ${it.type === 'LABOUR' ? '<span style="color: var(--text-muted); font-size: 11px;">—</span>' : `<span class="cell-mono" style="font-size: 11px; color: ${billExpRaw ? '#f59e0b' : 'var(--text-muted)'}; font-weight: 600;">${billExp}</span>`}
                           </td>
                           <td style="padding: 3px 6px;">
                             <span class="badge badge-subtle" style="font-size: 9.5px; padding: 1px 5px; white-space: nowrap;">
@@ -20125,11 +20912,13 @@ ${activeMsg}
                                   type="number" 
                                   min="1" 
                                   max="${maxBillQty}"
+                                  step="1"
                                   title="${it.type === 'LABOUR' ? 'Labour Service Quantity' : `Available stock: ${itStock} (Max allowed: ${maxBillQty})`}"
                                   class="form-control form-control-sm cell-mono" 
                                   style="width: 55px; height: 23px; margin: 0 auto; text-align: center; padding: 1px 3px; font-size: 11.5px; font-weight: 700;" 
                                   value="${it.qty}" 
-                                  onkeydown="if(event.key==='Enter'){ this.blur(); }"
+                                  onkeydown="if(event.key==='Enter'){ this.blur(); } return window.BillingModule.onWholeQtyKeyDown(event);"
+                                  oninput="window.BillingModule.sanitizeWholeQtyInput(this, ${maxBillQty})"
                                   onchange="window.BillingModule.updateSingleScreenItemQty('${it.id}', this.value)" 
                                 />
                               `;
@@ -20143,17 +20932,42 @@ ${activeMsg}
                                 id="bill-item-rate-${it.id}"
                                 type="number" 
                                 min="0" 
-                                step="any" 
+                                max="9999999.99"
+                                step="0.01" 
                                 class="form-control form-control-sm cell-mono" 
                                 style="width: 85px; height: 23px; margin-left: auto; text-align: right; padding: 1px 4px; font-size: 11.5px; font-weight: 700;" 
                                 value="${it.rate}" 
-                                onkeydown="if(event.key==='Enter'){ this.blur(); }"
+                                onkeydown="if(event.key==='Enter'){ this.blur(); } return window.BillingModule.onDecimalKeyDown(event);"
+                                oninput="window.BillingModule.sanitizeDecimalInput(this, 9999999.99)"
                                 onchange="window.BillingModule.updateSingleScreenItemRate('${it.id}', this.value)" 
                               />
                             `}
                           </td>
+                          <td style="padding: 3px 6px; text-align: right; white-space: nowrap;">
+                            ${(() => {
+                              const isLineDisc = (activeBill && (activeBill.discount_scope || 'BILL') === 'LINE');
+                              const tgpInfo = this.getLineItemTgpInfo(it, activeBill);
+                              const dType = (it.discount_type || 'AMOUNT').toUpperCase();
+                              const dVal = it.discount_value || 0;
+                              const dAmt = Number(it.discount_amount || 0);
+                              if (!isLineDisc) return `<span style="color: var(--text-muted); font-size: 11px;">—</span>${tgpInfo.badgeHtml}`;
+                              if (isFinalized) return `<span class="cell-mono" style="font-size: 11px; color: #f59e0b;">-₹${dAmt.toFixed(2)}${dType === 'PERCENT' ? ` (${dVal}%)` : ''}</span>${tgpInfo.badgeHtml}`;
+                              const disAttr = tgpInfo.isLocked ? 'disabled style="opacity:0.45; cursor:not-allowed;"' : '';
+                              return `<div><div style="display: inline-flex; align-items: center; gap: 3px;">
+                                <button type="button" class="btn btn-xs ${dType === 'AMOUNT' ? 'btn-primary' : 'btn-ghost'}" ${tgpInfo.isLocked ? 'disabled' : ''} style="padding: 1px 4px; font-size: 10px; line-height: 1;" onclick="window.BillingModule.setSingleScreenItemDiscountType('${it.id}','AMOUNT')">₹</button>
+                                <button type="button" class="btn btn-xs ${dType === 'PERCENT' ? 'btn-primary' : 'btn-ghost'}" ${tgpInfo.isLocked ? 'disabled' : ''} style="padding: 1px 4px; font-size: 10px; line-height: 1;" onclick="window.BillingModule.setSingleScreenItemDiscountType('${it.id}','PERCENT')">%</button>
+                                <input type="number" min="0" max="${dType === 'PERCENT' ? tgpInfo.maxDiscountPct : Number((((Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0) * tgpInfo.maxDiscountPct) / 100).toFixed(2))}" step="0.01" class="form-control form-control-sm cell-mono" ${disAttr} style="width: 58px; height: 22px; text-align: right; padding: 1px 4px; font-size: 11px;" value="${tgpInfo.isLocked ? 0 : dVal}" onkeydown="return window.BillingModule.onDecimalKeyDown(event)" oninput="window.BillingModule.sanitizeDecimalInput(this, ${dType === 'PERCENT' ? tgpInfo.maxDiscountPct : Number((((Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0) * tgpInfo.maxDiscountPct) / 100).toFixed(2))})" onchange="window.BillingModule.updateSingleScreenItemDiscount('${it.id}', this.value)" />
+                              </div>${tgpInfo.badgeHtml}</div>`;
+                            })()}
+                          </td>
                           <td style="padding: 3px 8px; text-align: right;">
-                            <span class="cell-mono font-bold" style="font-size: 12px; color: var(--text-primary);">₹${Number(it.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                            ${(() => {
+                              const lt = this.getLineItemTaxDisplay(it, activeBill);
+                              return `<span class="cell-mono" style="font-size: 11.5px; color: ${lt.taxAmount > 0 ? '#10b981' : 'var(--text-muted)'};">₹${lt.taxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${lt.rate > 0 ? ` <span style="font-size:10px; color:var(--text-muted);">(${lt.rate}%)</span>` : ''}</span>`;
+                            })()}
+                          </td>
+                          <td style="padding: 3px 8px; text-align: right;">
+                            <span class="cell-mono font-bold" style="font-size: 12px; color: var(--text-primary);">₹${Number(it.taxable_amount !== undefined ? it.taxable_amount : it.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                           </td>
                           ${!isFinalized ? `
                             <td style="padding: 3px 4px; text-align: center;">
@@ -20175,57 +20989,50 @@ ${activeMsg}
                 <!-- RIGHT: FINANCIAL TOTALS -->
                 <div style="width: 100%; max-width: 480px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 9px 14px; display: flex; flex-direction: column; justify-content: space-between;">
                   <div>
-                    <div style="font-size: 13px; font-weight: 700; color: var(--text-primary); margin-bottom: 7px;">
-                      📊 Bill Summary & Taxes
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px;">
+                      <span style="font-size: 13px; font-weight: 700; color: var(--text-primary);">📊 Bill Summary &amp; Taxes</span>
+                      ${!isFinalized ? `
+                        <div class="btn-group" style="display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 4px; overflow: hidden; height: 22px;">
+                          <button type="button" class="btn btn-xs ${(activeBill && (activeBill.discount_scope || 'BILL') === 'BILL') ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 8px; font-size: 10.5px; font-weight: 700; border-radius: 0;" onclick="window.BillingModule.setSingleScreenDiscountScope('BILL')">Bill-wise</button>
+                          <button type="button" class="btn btn-xs ${(activeBill && activeBill.discount_scope === 'LINE') ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 8px; font-size: 10.5px; font-weight: 700; border-radius: 0;" onclick="window.BillingModule.setSingleScreenDiscountScope('LINE')">Line-wise</button>
+                        </div>
+                      ` : ''}
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px;">
                       <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="color: var(--text-secondary);">Subtotal:</span>
-                        <span class="cell-mono font-bold">₹${subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                        <span style="color: var(--text-secondary);">Gross Amount:</span>
+                        <span class="cell-mono font-bold">₹${Number((activeBill && activeBill.gross_amount !== undefined) ? activeBill.gross_amount : subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                       </div>
 
                       <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
                         <div style="display: flex; align-items: center; gap: 6px;">
                           <span style="color: var(--text-secondary);">Discount:</span>
-                          <!-- Discount Type Toggle -->
-                          <div class="btn-group" style="display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 4px; overflow: hidden; height: 22px;">
-                            <button 
-                              type="button" 
-                              class="btn btn-xs ${discType === 'AMOUNT' ? 'btn-primary' : 'btn-ghost'}" 
-                              style="padding: 1px 7px; font-size: 11px; font-weight: 700; border-radius: 0; line-height: 1;"
-                              onclick="window.BillingModule.setSingleScreenDiscountType('AMOUNT')"
-                              title="Amount-wise Discount (₹)"
-                            >₹</button>
-                            <button 
-                              type="button" 
-                              class="btn btn-xs ${discType === 'PERCENT' ? 'btn-primary' : 'btn-ghost'}" 
-                              style="padding: 1px 7px; font-size: 11px; font-weight: 700; border-radius: 0; line-height: 1;"
-                              onclick="window.BillingModule.setSingleScreenDiscountType('PERCENT')"
-                              title="Percentage-wise Discount (%)"
-                            >%</button>
-                          </div>
+                          ${!isFinalized && (!activeBill || (activeBill.discount_scope || 'BILL') === 'BILL') ? `
+                            <div class="btn-group" style="display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 4px; overflow: hidden; height: 22px;">
+                              <button type="button" class="btn btn-xs ${discType === 'AMOUNT' ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 7px; font-size: 11px; font-weight: 700; border-radius: 0; line-height: 1;" onclick="window.BillingModule.setSingleScreenDiscountType('AMOUNT')" title="Amount-wise Discount (₹)">₹</button>
+                              <button type="button" class="btn btn-xs ${discType === 'PERCENT' ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 7px; font-size: 11px; font-weight: 700; border-radius: 0; line-height: 1;" onclick="window.BillingModule.setSingleScreenDiscountType('PERCENT')" title="Percentage-wise Discount (%)">%</button>
+                            </div>
+                          ` : ''}
                         </div>
                         <div style="display: flex; align-items: center; gap: 6px;">
-                          <span id="billing-discount-hint" class="cell-mono" style="font-size: 11px; color: var(--text-muted);">
-                            ${discType === 'PERCENT' ? `-₹${discount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : (discount > 0 && subtotal > 0 ? `(${((discount / subtotal) * 100).toFixed(1)}%)` : '')}
-                          </span>
-                          <div style="position: relative; display: inline-flex; align-items: center;">
-                            <input 
-                              type="number" 
-                              id="billing-discount-input"
-                              min="0" 
-                              max="${discType === 'PERCENT' ? '100' : ''}"
-                              step="any"
-                              class="form-control form-control-sm cell-mono" 
-                              style="width: 85px; text-align: right; padding: 2px 6px; font-weight: 700;" 
-                              value="${discVal}" 
-                              placeholder="${discType === 'PERCENT' ? '%' : '₹'}"
-                              oninput="window.BillingModule.updateSingleScreenDiscount(this.value)" 
-                              onchange="window.BillingModule.updateSingleScreenDiscount(this.value)" 
-                            />
-                            <span style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-left: 3px;">${discType === 'PERCENT' ? '%' : '₹'}</span>
-                          </div>
+                          ${(isFinalized || (activeBill && activeBill.discount_scope === 'LINE')) ? `
+                            <span class="cell-mono font-bold" style="color: var(--text-primary);">-₹${discount.toLocaleString('en-IN', { minimumFractionDigits: 2 })} ${(activeBill && activeBill.discount_scope === 'LINE') ? '(Line-wise)' : ''}</span>
+                          ` : `
+                            <span id="billing-discount-hint" class="cell-mono" style="font-size: 11px; color: var(--text-muted);">
+                              ${discType === 'PERCENT' ? `-₹${discount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : (discount > 0 && subtotal > 0 ? `(${((discount / subtotal) * 100).toFixed(1)}%)` : '')}
+                            </span>
+                            <div style="position: relative; display: inline-flex; align-items: center;">
+                              ${(() => {
+                                const labTot = this.getDocLabourTotal(activeBill);
+                                const labMaxPct = this.getLabourMaxDiscountPct();
+                                const maxBillVal = discType === 'PERCENT' ? labMaxPct : Number(((labTot * labMaxPct) / 100).toFixed(2));
+                                const noLabAttr = labTot <= 0 ? 'disabled title="No Labour items — use Line-wise mode for Parts"' : '';
+                                return `<input type="number" id="billing-discount-input" min="0" max="${maxBillVal}" step="0.01" ${noLabAttr} class="form-control form-control-sm cell-mono" style="width: 85px; text-align: right; padding: 2px 6px; font-weight: 700; ${labTot <= 0 ? 'opacity:0.45; cursor:not-allowed;' : ''}" value="${labTot <= 0 ? 0 : discVal}" placeholder="${discType === 'PERCENT' ? '%' : '₹'}" onkeydown="return window.BillingModule.onDecimalKeyDown(event)" oninput="window.BillingModule.sanitizeDecimalInput(this, ${maxBillVal}); window.BillingModule.updateSingleScreenDiscount(this.value)" onchange="window.BillingModule.updateSingleScreenDiscount(this.value)" />`;
+                              })()}
+                              <span style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-left: 3px;">${discType === 'PERCENT' ? '%' : '₹'}</span>
+                            </div>
+                          `}
                         </div>
                       </div>
 
@@ -20233,23 +21040,35 @@ ${activeMsg}
                         <span>Taxable Value:</span>
                         <span id="billing-taxable-display" class="cell-mono">₹${taxable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                       </div>
-
-                      <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                          <span style="color: var(--text-secondary);">Tax Rate:</span>
-                          <select class="form-control form-control-sm" style="width: auto; padding: 1px 6px; font-size: 11px;" onchange="window.BillingModule.updateSingleScreenTaxRate(this.value)">
-                            ${(window.DB && typeof window.DB.renderTaxSelectOptions === 'function')
-                              ? window.DB.renderTaxSelectOptions((activeBill && activeBill.tax_rate !== undefined) ? activeBill.tax_rate : 0, false, '-- Select Tax Slab --', (activeBill && (activeBill.branch_id || activeBill.facility_id || activeBill.plant_id)))
-                              : `<option value="${(activeBill && activeBill.tax_rate !== undefined) ? activeBill.tax_rate : 0}">${(activeBill && activeBill.tax_rate !== undefined) ? activeBill.tax_rate : 0}% GST</option>`}
+                      ${!isFinalized ? `
+                      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 0;">
+                        <div style="display: flex; flex-direction: column; gap: 2px;">
+                          <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 600;">Parts GST %</span>
+                          <select class="form-control form-control-sm" style="font-size: 11px; padding: 2px 6px;" onchange="window.BillingModule.updateSingleScreenComponentGst('PARTS', this.value)">
+                            ${(window.DB && typeof window.DB.renderTaxSelectOptions === 'function') ? window.DB.renderTaxSelectOptions(activeBill && activeBill.parts_gst_rate !== undefined ? activeBill.parts_gst_rate : '', true, 'Default (Item Master)', activeBill && (activeBill.branch_id || activeBill.facility_id || activeBill.plant_id)) : '<option value="">Default</option>'}
                           </select>
                         </div>
-                        <span id="billing-tax-display" class="cell-mono font-bold">₹${tax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                        <div style="display: flex; flex-direction: column; gap: 2px;">
+                          <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 600;">Labour GST %</span>
+                          <select class="form-control form-control-sm" style="font-size: 11px; padding: 2px 6px;" onchange="window.BillingModule.updateSingleScreenComponentGst('LABOUR', this.value)">
+                            ${(window.DB && typeof window.DB.renderTaxSelectOptions === 'function') ? window.DB.renderTaxSelectOptions(activeBill && activeBill.labour_gst_rate !== undefined ? activeBill.labour_gst_rate : '', true, 'Default (0% - No GST)', activeBill && (activeBill.branch_id || activeBill.facility_id || activeBill.plant_id)) : '<option value="">Default</option>'}
+                          </select>
+                        </div>
+                      </div>` : ''}
+
+                      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px;">
+                        <span style="color: var(--text-secondary);">CGST / SGST:</span>
+                        <span id="billing-cgst-sgst-display" class="cell-mono">₹${Number((activeBill && activeBill.cgst_amount) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} / ₹${Number((activeBill && activeBill.sgst_amount) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div style="display: flex; justify-content: space-between; align-items: center; color: var(--text-muted); font-size: 11.5px;">
+                        <span>Round-off:</span>
+                        <span id="billing-roundoff-display" class="cell-mono">${Number((activeBill && activeBill.round_off) || 0) >= 0 ? '+' : '-'}₹${Math.abs(Number((activeBill && activeBill.round_off) || 0)).toFixed(2)}</span>
                       </div>
                     </div>
                   </div>
 
                   <div style="border-top: 1px solid var(--border-subtle); padding-top: 7px; margin-top: 7px; display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-size: 14.5px; font-weight: 700; color: var(--text-primary);">Grand Total:</span>
+                    <span style="font-size: 14.5px; font-weight: 800; color: var(--text-primary);">NET PAYABLE:</span>
                     <span id="billing-grand-total-display" class="cell-mono" style="font-size: 20px; font-weight: 800; color: var(--primary-300);">
                       ₹${grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </span>
@@ -20433,15 +21252,6 @@ ${activeMsg}
                           <span>🛵 Vehicle Delivery & Gate Pass →</span>
                         </button>
                       `}
-                      <button 
-                        type="button" 
-                        class="btn btn-ghost" 
-                        style="font-weight: 600; padding: 9px 16px; display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--border-medium); background: rgba(255,255,255,0.02);"
-                        onclick="window.BillingModule.showCreditNoteModal('${activeBill.id}')"
-                        title="Authorized adjustments per Rule 4"
-                      >
-                        <span>🧾 Credit Note / Adjustment</span>
-                      </button>
                     </div>
                   </div>
                 `)}
@@ -21714,10 +22524,8 @@ ${activeMsg}
               <thead>
                 <tr style="background: rgba(255,255,255,0.03);">
                   <th style="width: 32px; text-align: center; padding: 6px 2px;">Sr.</th>
-                  <th style="padding: 6px 4px; white-space: nowrap;">Bill Number</th>
-                  <th style="padding: 6px 4px; white-space: nowrap;">Bill Date</th>
-                  <th style="padding: 6px 4px; white-space: nowrap;">Job Card No.</th>
-                  <th style="padding: 6px 4px; white-space: nowrap;">Estimate No.</th>
+                  <th style="padding: 6px 6px; white-space: nowrap;">Bill No / Date</th>
+                  <th style="padding: 6px 6px; white-space: nowrap;">Job Card / Est</th>
                   <th style="padding: 6px 4px; white-space: nowrap;">CIN</th>
                   <th style="padding: 6px 4px; white-space: nowrap;">Customer Name</th>
                   <th style="padding: 6px 4px; white-space: nowrap;">Vehicle No.</th>
@@ -21735,7 +22543,7 @@ ${activeMsg}
               <tbody>
                 ${filtered.length === 0 ? `
                   <tr>
-                    <td colspan="17" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                    <td colspan="15" style="text-align: center; padding: 40px; color: var(--text-muted);">
                       <div style="font-size: 26px; margin-bottom: 6px;">📭</div>
                       <div style="font-size: 13.5px; font-weight: 600;">No bills found matching current filters.</div>
                       <button type="button" class="btn btn-link btn-sm" onclick="window.BillingModule.resetFinalBillFilters()" style="margin-top: 4px;">Reset Filters</button>
@@ -21761,17 +22569,13 @@ ${activeMsg}
                   return `
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
                       <td style="text-align: center; padding: 5px 2px; color: var(--text-muted); font-size: 10.5px;">${pagedBills.startIndex + idx + 1}</td>
-                      <td style="padding: 5px 4px; white-space: nowrap;">
-                        <span class="cell-mono cell-strong" style="color: var(--primary-300); font-weight: 700; font-size: 11px;">${billNo}</span>
+                      <td style="padding: 5px 6px; white-space: nowrap;">
+                        <div class="cell-mono cell-strong" style="color: var(--primary-300); font-weight: 700; font-size: 11px; line-height: 1.25;">${billNo}</div>
+                        <div style="font-size: 10px; color: var(--text-muted); line-height: 1.2;">${billDate}</div>
                       </td>
-                      <td style="padding: 5px 4px; white-space: nowrap;">
-                        <span style="font-size: 11px;">${billDate}</span>
-                      </td>
-                      <td style="padding: 5px 4px; white-space: nowrap;">
-                        <span class="cell-mono" style="font-size: 10.5px;">${jcNo}</span>
-                      </td>
-                      <td style="padding: 5px 4px; white-space: nowrap;">
-                        <span class="cell-mono" style="font-size: 10.5px; color: var(--text-muted);">${estNo}</span>
+                      <td style="padding: 5px 6px; white-space: nowrap;">
+                        <div class="cell-mono" style="font-size: 10.5px; font-weight: 600; line-height: 1.25;">${jcNo}</div>
+                        <div class="cell-mono" style="font-size: 10px; color: var(--text-muted); line-height: 1.2;">Est: ${estNo}</div>
                       </td>
                       <td style="padding: 5px 4px; white-space: nowrap;">
                         <span class="cell-mono" style="font-size: 10.5px; font-weight: 600; color: #a78bfa;">${cin}</span>
@@ -21967,6 +22771,8 @@ ${activeMsg}
                   <th style="width: 35px; padding: 5px 6px; text-align: center;">#</th>
                   <th style="width: 100px; padding: 5px 6px;">Item Code</th>
                   <th style="padding: 5px 6px;">Item / Service</th>
+                  <th style="width: 105px; padding: 5px 6px;">Batch / Lot #</th>
+                  <th style="width: 95px; padding: 5px 6px;">Expiry</th>
                   <th style="width: 85px; padding: 5px 6px;">Type</th>
                   <th style="width: 75px; padding: 5px 6px; text-align: center;">Quantity</th>
                   <th style="width: 95px; padding: 5px 6px; text-align: right;">Rate (₹)</th>
@@ -21975,9 +22781,12 @@ ${activeMsg}
               </thead>
               <tbody>
                 ${(b.items || []).length === 0 ? `
-                  <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 14px;">No itemized line records found.</td></tr>
+                  <tr><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 14px;">No itemized line records found.</td></tr>
                 ` : (b.items || []).map((it, idx) => {
                   const itemCode = this.getItemCode(it, idx);
+                  const modalBatch = it.type === 'LABOUR' ? '—' : (this.getLineItemBatchDisplay(it, b) || '—');
+                  const modalExpRaw = it.type === 'LABOUR' ? '' : this.getLineItemExpiryDisplay(it, b);
+                  const modalExp = modalExpRaw ? (window.formatDate ? window.formatDate(modalExpRaw) : modalExpRaw) : '—';
                   return `
                     <tr style="border-bottom: 1px solid var(--border-subtle); height: 28px;">
                       <td style="padding: 3px 6px; text-align: center; color: var(--text-muted); font-size: 10.5px;">${idx + 1}</td>
@@ -21985,6 +22794,8 @@ ${activeMsg}
                         <span class="cell-mono font-bold" style="font-size: 10.5px; color: var(--primary-300); background: rgba(59, 130, 246, 0.1); padding: 1px 5px; border-radius: 4px;">${itemCode}</span>
                       </td>
                       <td style="padding: 3px 6px; font-weight: 600; color: var(--text-primary); font-size: 11.5px;">${it.name || it.item_name}</td>
+                      <td style="padding: 3px 6px;" class="cell-mono">${it.type === 'LABOUR' ? '—' : `<span style="font-size: 10.5px; background: rgba(16,185,129,0.08); color: #10b981; padding: 1px 5px; border-radius: 4px; font-weight: 600;">${modalBatch}</span>`}</td>
+                      <td style="padding: 3px 6px;" class="cell-mono">${it.type === 'LABOUR' ? '—' : `<span style="font-size: 10.5px; color: ${modalExpRaw ? '#f59e0b' : 'var(--text-muted)'}; font-weight: 600;">${modalExp}</span>`}</td>
                       <td style="padding: 3px 6px;">
                         <span class="badge badge-subtle" style="font-size: 9px; padding: 1px 4px;">${it.type === 'LABOUR' ? '🛠️ Labour' : (it.type === 'CONSUMABLE' ? '🧪 Consumable' : '⚙️ Part')}</span>
                       </td>
@@ -23124,6 +23935,8 @@ ${activeMsg}
           </div>
         </div>
 
+        <div id="adv-settlement-panel"></div>
+
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div class="form-group">
             <label class="form-label" style="font-size: 12px; font-weight: 600;">Payment Mode <span style="color: var(--color-danger)">*</span></label>
@@ -23137,8 +23950,8 @@ ${activeMsg}
           </div>
           <div class="form-group">
             <label class="form-label" style="font-size: 12px; font-weight: 600;">Amount Receiving (₹) <span style="color: var(--color-danger)">*</span></label>
-            <input type="number" id="pay-amount" class="form-control cell-mono" value="${balance}" max="${balance > 0 ? balance : 999999}" min="1" step="any" required />
-            <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px;">Full or partial payment allowed per workflow</div>
+            <input type="number" id="pay-amount" class="form-control cell-mono" value="${balance}" max="${balance > 0 ? balance : 999999}" min="0" step="any" required />
+            <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px;">Full, partial, or advance-adjusted settlement</div>
           </div>
         </div>
 
@@ -23168,6 +23981,9 @@ ${activeMsg}
     `;
 
     window.State.showModal({ title: `Receive Payment: ${inv.invoice_no || inv.bill_no || 'Bill'}`, contentHtml, maxWidth: '580px' });
+    if (window.AdvancePaymentModule && typeof window.AdvancePaymentModule.injectPaymentModalAdvancePanel === 'function') {
+      window.AdvancePaymentModule.injectPaymentModalAdvancePanel(inv, balance);
+    }
   },
 
   toggleMixedFields(mode) {
@@ -23288,7 +24104,7 @@ ${activeMsg}
     return receiptsList;
   },
 
-  submitPayment(invId) {
+  async submitPayment(invId) {
     if (!this.canCollectPayment()) {
       window.State.showToast('Access Denied: You do not have permission to collect payments.', 'danger');
       return;
@@ -23305,20 +24121,38 @@ ${activeMsg}
     }
 
     const modeSelectVal = (document.getElementById('pay-mode') && document.getElementById('pay-mode').value) || 'Cash';
-    const amount = Number(document.getElementById('pay-amount') && document.getElementById('pay-amount').value) || 0;
+    const rawCashAmount = Number(document.getElementById('pay-amount') && document.getElementById('pay-amount').value) || 0;
     let ref = (document.getElementById('pay-ref') && document.getElementById('pay-ref').value.trim()) || '';
 
+    let advAdjusted = 0;
+    if (window.AdvancePaymentModule && window.AdvancePaymentModule.settlementState) {
+      try {
+        const advRes = await window.AdvancePaymentModule.processSettlementAdvanceIfSelected(inv);
+        advAdjusted = advRes.adjusted || 0;
+      } catch (advErr) {
+        window.State.showToast(advErr.message || 'Advance adjustment failed.', 'danger');
+        return;
+      }
+    }
+
+    const amount = rawCashAmount > 0 ? rawCashAmount : advAdjusted;
     if (amount <= 0) {
       window.State.showToast('Payment amount must be greater than zero.', 'warning');
       return;
     }
 
+    const isPureAdvanceSettlement = (rawCashAmount <= 0 && advAdjusted > 0);
+    const totalSettledNow = rawCashAmount > 0 ? (rawCashAmount + advAdjusted) : advAdjusted;
+
     let cashPortion = 0;
     let upiPortion = 0;
-    let mode = modeSelectVal;
+    let mode = isPureAdvanceSettlement ? 'Advance Adjusted' : modeSelectVal;
     let modeBreakdown = [];
 
-    if (modeSelectVal === 'MIXED') {
+    if (isPureAdvanceSettlement) {
+      ref = ref || 'Advance Adjusted';
+      modeBreakdown = [{ mode: 'Advance Adjusted', amount: advAdjusted, ref }];
+    } else if (modeSelectVal === 'MIXED') {
       const cashEl = document.getElementById('pay-cash-portion');
       const upiEl = document.getElementById('pay-upi-portion');
       cashPortion = cashEl ? (Number(cashEl.value) || 0) : 0;
@@ -23358,7 +24192,7 @@ ${activeMsg}
     const netPayable = Number(inv.net_payable !== undefined ? inv.net_payable : (inv.grand_total || 0));
     const previousPaid = Number(inv.amount_paid !== undefined ? inv.amount_paid : (inv.amount_received || 0));
     const previousBalance = Math.max(0, netPayable - previousPaid);
-    const newPaid = previousPaid + amount;
+    const newPaid = previousPaid + totalSettledNow;
     const newBalance = Math.max(0, netPayable - newPaid);
     const newStatus = newBalance <= 0 ? 'PAID' : (newPaid > 0 ? 'PARTIALLY_PAID' : inv.status);
 
@@ -23963,9 +24797,19 @@ ${activeMsg}
                 <span>Total Taxable:</span>
                 <span class="cell-mono">₹${taxableAmount}</span>
               </div>
+              ${(Number(inv.parts_gst_amount || 0) > 0 || Number(inv.labour_gst_amount || 0) > 0) ? `
+                <div style="display: flex; justify-content: space-between; padding: 1px 0; color: var(--text-muted); font-size: 9.5px;">
+                  <span>Parts GST:</span>
+                  <span class="cell-mono">₹${Number(inv.parts_gst_amount || 0).toFixed(2)}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 1px 0; color: var(--text-muted); font-size: 9.5px;">
+                  <span>Labour GST:</span>
+                  <span class="cell-mono">₹${Number(inv.labour_gst_amount || 0).toFixed(2)}</span>
+                </div>
+              ` : ''}
               ${(Number(cgstAmount) > 0 || Number(sgstAmount) > 0) ? `
                 <div style="display: flex; justify-content: space-between; padding: 1px 0; color: var(--text-muted); font-size: 10px;">
-                  <span>CGST (${cgstRate}%) + SGST (${sgstRate}%):</span>
+                  <span>Total GST (CGST ${cgstRate}% + SGST ${sgstRate}%):</span>
                   <span class="cell-mono">₹${(Number(cgstAmount) + Number(sgstAmount)).toFixed(2)}</span>
                 </div>
               ` : `
@@ -23978,8 +24822,18 @@ ${activeMsg}
                 <span>Net Invoice Total:</span>
                 <span class="cell-mono">₹${netPayable}</span>
               </div>
+              ${Number(inv.advance_adjusted || 0) > 0 ? `
+                <div style="display: flex; justify-content: space-between; padding: 1px 0; color: #34d399; font-weight: 700; font-size: 10.5px;">
+                  <span>Advance Adjusted:</span>
+                  <span class="cell-mono">₹${Number(inv.advance_adjusted).toFixed(2)}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 1px 0; color: var(--text-secondary); font-size: 10.5px;">
+                  <span>Remaining Payment Collected:</span>
+                  <span class="cell-mono">₹${Math.max(0, Number(amountPaid) - Number(inv.advance_adjusted)).toFixed(2)}</span>
+                </div>
+              ` : ''}
               <div style="display: flex; justify-content: space-between; padding: 1px 0; color: #10b981; font-weight: 700; font-size: 11px;">
-                <span>Amount Paid:</span>
+                <span>Total Amount Settled:</span>
                 <span class="cell-mono">₹${amountPaid}</span>
               </div>
               ${Number(balanceDue) > 0 ? `
@@ -24379,13 +25233,22 @@ ${activeMsg}
     const draftBills = window.DB.getAll('draftBills') || [];
     let addedAny = false;
 
-    // 1. Process settled/finalized bills
+    // 1. Process settled/finalized/partially-paid bills
     finalBills.forEach(b => {
-      if (!b) return;
+      if (!b || b.status === 'CANCELLED') return;
       const balance = Number(b.balance_due !== undefined ? b.balance_due : (b.balance_amount !== undefined ? b.balance_amount : ((b.grand_total || b.net_payable || 0) - (b.amount_paid || b.amount_received || 0))));
       const settlement = this.calculateSettlementStatus(b);
-      const isSettled = (settlement.code === 'FULLY_SETTLED' || b.status === 'PAID' || balance <= 0 || b.status === 'FINALIZED');
-      if (!isSettled) return;
+      const isEligible = (
+        settlement.code === 'FULLY_SETTLED' ||
+        settlement.code === 'PARTIALLY_SETTLED' ||
+        settlement.code === 'SETTLED_VIA_WRITE_OFF' ||
+        b.status === 'PAID' ||
+        b.status === 'PARTIALLY_PAID' ||
+        b.status === 'REVISED_PAYMENT_PENDING' ||
+        b.status === 'FINALIZED' ||
+        balance <= 0
+      );
+      if (!isEligible) return;
 
       const jc = (b.job_card_id && window.DB.getById('jobCards', b.job_card_id)) || 
                  jobCards.find(j => j.job_card_no === b.job_card_no);
@@ -24581,9 +25444,892 @@ ${activeMsg}
     this.refresh();
   },
 
+  setDeliverySubTab(tab) {
+    this.deliverySubTab = tab || 'DELIVERIES';
+    this.refresh();
+  },
+
+  getHandoverApprovals() {
+    if (!window.DB || typeof window.DB.getAll !== 'function') return [];
+    if (!Array.isArray(window.DB.data.vehicleHandoverApprovals)) {
+      window.DB.data.vehicleHandoverApprovals = [];
+    }
+    return window.DB.getAll('vehicleHandoverApprovals') || [];
+  },
+
+  getHandoverRecoveries() {
+    if (!window.DB || typeof window.DB.getAll !== 'function') return [];
+    if (!Array.isArray(window.DB.data.vehicleHandoverRecoveries)) {
+      window.DB.data.vehicleHandoverRecoveries = [];
+    }
+    const recoveries = window.DB.getAll('vehicleHandoverRecoveries') || [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    recoveries.forEach(r => {
+      if (r.recovery_status !== 'SETTLED' && r.recovery_status !== 'WRITTEN_OFF') {
+        if (!r.initial_promised_date && r.promised_payment_date) r.initial_promised_date = r.promised_payment_date;
+        if (r.promised_payment_date) {
+          const pDate = new Date(r.promised_payment_date);
+          pDate.setHours(0, 0, 0, 0);
+          r.days_overdue = Math.max(0, Math.floor((today - pDate) / 86400000));
+        } else {
+          r.days_overdue = 0;
+        }
+        const anchorStr = r.initial_promised_date || r.created_at || r.promised_payment_date;
+        const anchorDate = anchorStr ? new Date(anchorStr) : today;
+        anchorDate.setHours(0, 0, 0, 0);
+        const agingDays = Math.max(0, Math.floor((today - anchorDate) / 86400000));
+        r.aging_days = agingDays;
+        r.aging_bucket = agingDays <= 7 ? '0-7 Days' : (agingDays <= 15 ? '8-15 Days' : (agingDays <= 30 ? '16-30 Days' : (agingDays <= 60 ? '31-60 Days' : '>60 Days')));
+      } else {
+        r.aging_bucket = r.recovery_status === 'WRITTEN_OFF' ? 'Written Off' : 'Settled';
+        r.days_overdue = 0;
+      }
+    });
+    return recoveries;
+  },
+
+  getActiveApprovalForDelivery(del) {
+    if (!del) return null;
+    const approvals = this.getHandoverApprovals();
+    const matched = approvals.filter(a =>
+      a && (
+        (del.job_card_no && a.job_card_no === del.job_card_no) ||
+        (del.job_card_id && a.job_card_id === del.job_card_id) ||
+        (del.invoice_no && del.invoice_no !== '--' && a.invoice_no === del.invoice_no)
+      )
+    );
+    if (matched.length === 0) return null;
+    matched.sort((a, b) => new Date(b.created_at || b.requested_at || 0) - new Date(a.created_at || a.requested_at || 0));
+    return matched[0];
+  },
+
+  calculatePartsVsLabourSplit(jobCardId, invoiceNo) {
+    const allFinalBills = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('finalBills') || []) : [];
+    const allDraftBills = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('draftBills') || []) : [];
+    const allJobCards = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('jobCards') || []) : [];
+    const jc = allJobCards.find(j => j.id === jobCardId || j.job_card_no === jobCardId);
+    const matchesInv = (b) => b && invoiceNo && invoiceNo !== '--' && (b.invoice_no === invoiceNo || b.bill_no === invoiceNo || b.id === invoiceNo);
+    const matchesJc = (b) => b && ((jobCardId && (b.job_card_id === jobCardId || b.job_card_no === jobCardId)) || (jc && (b.job_card_id === jc.id || b.job_card_no === jc.job_card_no)));
+    let candidates = allFinalBills.filter(b => b.status !== 'CANCELLED' && matchesInv(b));
+    if (candidates.length === 0) candidates = allFinalBills.filter(b => b.status !== 'CANCELLED' && matchesJc(b));
+    if (candidates.length === 0) candidates = allDraftBills.filter(b => b.status !== 'CANCELLED' && (matchesInv(b) || matchesJc(b)));
+    candidates.sort((a, b) => new Date(b.created_at || b.date || 0) - new Date(a.created_at || a.date || 0));
+    const bill = candidates[0] || null;
+
+    let partsTotal = 0;
+    let laborTotal = 0;
+    const items = (bill && (bill.items || bill.line_items)) || (jc && jc.items) || [];
+    items.forEach(it => {
+      const amt = Number(it.total || it.total_amount || it.amount || (Number(it.qty || 1) * Number(it.rate || it.unit_price || 0))) || 0;
+      const t = String(it.item_type || it.type || '').toUpperCase();
+      if (t.includes('LABOR') || t.includes('SERVICE') || t.includes('LABOUR') || it.is_labor) laborTotal += amt;
+      else partsTotal += amt;
+    });
+
+    const netTotal = Number(bill ? (bill.net_payable !== undefined ? bill.net_payable : (bill.grand_total !== undefined ? bill.grand_total : 0)) : (partsTotal + laborTotal)) || 0;
+    let paidTotal = Number(bill ? (bill.amount_paid !== undefined ? bill.amount_paid : (bill.amount_received || 0)) : 0) || 0;
+    if (bill && typeof this.getBillReceipts === 'function') {
+      const activeReceipts = (this.getBillReceipts(bill.id) || []).filter(r => r && r.status !== 'CANCELLED');
+      const rSum = activeReceipts.reduce((s, r) => s + Number(r.total_settled !== undefined ? r.total_settled : ((Number(r.amount_paid) || 0) + (Number(r.advance_adjusted) || 0))), 0);
+      if (rSum > paidTotal) paidTotal = rSum;
+    }
+    const writeOff = Number(bill && bill.write_off_amount ? bill.write_off_amount : 0) || 0;
+    const balanceDue = (bill && bill.status === 'WRITTEN_OFF') ? 0 : Math.max(0, Math.round((netTotal - paidTotal - writeOff) * 100) / 100);
+    const totalCalc = (partsTotal + laborTotal) || 1;
+    const outstandingParts = Math.round(balanceDue * (partsTotal / totalCalc));
+    const outstandingLabor = Math.max(0, balanceDue - outstandingParts);
+
+    return {
+      invoiceNo: (bill && (bill.invoice_no || bill.bill_no)) || invoiceNo || '--',
+      netTotal,
+      paidTotal,
+      balanceDue,
+      partsTotal,
+      laborTotal,
+      outstandingParts,
+      outstandingLabor
+    };
+  },
+
+  showHandoverApprovalRequestModal(jobCardNo, invoiceNo, deliveryId) {
+    const allDeliveries = window.DB.getAll('vehicleDeliveries') || [];
+    const del = allDeliveries.find(d => d.id === deliveryId || d.job_card_no === jobCardNo || d.invoice_no === invoiceNo);
+    if (!del) return;
+    const split = this.calculatePartsVsLabourSplit(del.job_card_id || del.job_card_no, invoiceNo || del.invoice_no);
+    const resolvedInvNo = split.invoiceNo || del.invoice_no || '--';
+    const defaultPromisedDate = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0];
+
+    const contentHtml = `
+      <form onsubmit="event.preventDefault(); window.BillingModule.submitHandoverApprovalRequest();" style="display: flex; flex-direction: column; gap: 14px;">
+        <input type="hidden" id="req-del-id" value="${del.id}" />
+        <input type="hidden" id="req-jc-id" value="${del.job_card_id || del.job_card_no}" />
+        <input type="hidden" id="req-jc-no" value="${del.job_card_no}" />
+        <input type="hidden" id="req-inv-no" value="${resolvedInvNo}" />
+        <input type="hidden" id="req-veh-reg" value="${del.vehicle_reg_no}" />
+        <input type="hidden" id="req-cust-name" value="${del.customer_name}" />
+        <input type="hidden" id="req-cust-mobile" value="${del.customer_mobile || ''}" />
+        <input type="hidden" id="req-plant-id" value="${del.plant_id || 'PLANT-01'}" />
+        <input type="hidden" id="req-total-amt" value="${split.netTotal}" />
+        <input type="hidden" id="req-paid-amt" value="${split.paidTotal}" />
+        <input type="hidden" id="req-bal-amt" value="${split.balanceDue}" />
+        <input type="hidden" id="req-parts-amt" value="${split.outstandingParts}" />
+        <input type="hidden" id="req-labor-amt" value="${split.outstandingLabor}" />
+
+        <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 10px 14px; font-size: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div><span style="color: var(--text-muted);">Customer:</span> <strong>${del.customer_name}</strong> (${del.customer_mobile || '—'})</div>
+          <div><span style="color: var(--text-muted);">Vehicle Reg:</span> <strong class="cell-mono">${del.vehicle_reg_no}</strong></div>
+          <div><span style="color: var(--text-muted);">Job Card:</span> <strong class="cell-mono">${del.job_card_no}</strong></div>
+          <div><span style="color: var(--text-muted);">Invoice Ref:</span> <strong class="cell-mono" style="color: var(--primary-300);">${resolvedInvNo}</strong></div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+          <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); padding: 8px 10px; border-radius: var(--radius-sm);">
+            <div style="font-size: 11px; color: var(--text-muted);">Total Bill</div>
+            <div style="font-size: 15px; font-weight: 800;">₹${split.netTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+          </div>
+          <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); padding: 8px 10px; border-radius: var(--radius-sm);">
+            <div style="font-size: 11px; color: var(--text-muted);">Paid Amount</div>
+            <div style="font-size: 15px; font-weight: 800; color: var(--color-success);">₹${split.paidTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+          </div>
+          <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); padding: 8px 10px; border-radius: var(--radius-sm);">
+            <div style="font-size: 11px; color: var(--color-danger); font-weight: 600;">Pending Balance Due</div>
+            <div style="font-size: 15px; font-weight: 800; color: var(--color-danger);">₹${split.balanceDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label class="form-label" style="font-size: 12px; font-weight: 700;">Promised Payment Date <span style="color: var(--color-danger)">*</span></label>
+            <input type="date" id="req-promised-date" class="form-control cell-mono" value="${defaultPromisedDate}" min="${this.getTodayDateStr()}" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size: 12px; font-weight: 700;">Handover Reason <span style="color: var(--color-danger)">*</span></label>
+            <select id="req-reason-cat" class="form-control" required>
+              <option value="Customer Daily UPI / ATM Limit Reached">Customer Daily UPI / ATM Limit Reached</option>
+              <option value="Corporate / Fleet Credit Account">Corporate / Fleet Credit Account</option>
+              <option value="Customer Promised Counter Payment">Customer Promised Counter Payment</option>
+              <option value="Insurance / Warranty Pending Settlement">Insurance / Warranty Pending Settlement</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="font-size: 12px; font-weight: 700;">Customer Commitment / Promise Note <span style="color: var(--color-danger)">*</span></label>
+          <textarea id="req-commitment" class="form-control" rows="2" required>Customer promised to clear outstanding balance of ₹${split.balanceDue.toFixed(2)} on or before ${defaultPromisedDate}.</textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.State.closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" style="background: #f59e0b; border-color: #d97706; color: #000; font-weight: 700;">🚀 Submit Handover Approval Request</button>
+        </div>
+      </form>
+    `;
+    window.State.showModal({ title: 'Request Handover Approval for Pending Payment', contentHtml, maxWidth: '640px' });
+  },
+
+  submitHandoverApprovalRequest() {
+    const promisedDate = document.getElementById('req-promised-date')?.value?.trim();
+    const reason = document.getElementById('req-reason-cat')?.value?.trim() || 'Pending Balance Authorized';
+    const commitment = document.getElementById('req-commitment')?.value?.trim();
+    if (!promisedDate || !commitment) {
+      window.State.showToast('Promised Payment Date and Commitment Note are mandatory.', 'warning');
+      return;
+    }
+    const curUser = (window.State && window.State.currentUser && (window.State.currentUser.full_name || window.State.currentUser.name)) || 'Service Staff';
+    const approvals = this.getHandoverApprovals();
+    const rec = {
+      id: `HA-${Date.now()}`,
+      approval_no: `HA/${new Date().getFullYear()}/${String(approvals.length + 1).padStart(5, '0')}`,
+      plant_id: document.getElementById('req-plant-id')?.value || 'PLANT-01',
+      delivery_id: document.getElementById('req-del-id')?.value || '',
+      job_card_id: document.getElementById('req-jc-id')?.value || '',
+      job_card_no: document.getElementById('req-jc-no')?.value || '',
+      invoice_no: document.getElementById('req-inv-no')?.value || '--',
+      vehicle_reg_no: document.getElementById('req-veh-reg')?.value || '',
+      customer_name: document.getElementById('req-cust-name')?.value || '',
+      customer_mobile: document.getElementById('req-cust-mobile')?.value || '',
+      total_amount: Number(document.getElementById('req-total-amt')?.value || 0),
+      paid_amount: Number(document.getElementById('req-paid-amt')?.value || 0),
+      outstanding_amount: Number(document.getElementById('req-bal-amt')?.value || 0),
+      parts_amount: Number(document.getElementById('req-parts-amt')?.value || 0),
+      labor_amount: Number(document.getElementById('req-labor-amt')?.value || 0),
+      promised_payment_date: promisedDate,
+      customer_commitment: commitment,
+      reason,
+      requested_by: curUser,
+      requested_at: new Date().toISOString(),
+      valid_until: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      status: 'PENDING_APPROVAL',
+      created_at: new Date().toISOString()
+    };
+    window.DB.upsert('vehicleHandoverApprovals', rec);
+    window.DB.emitChange('vehicleHandoverApprovals');
+    fetch('/api/handover-approvals', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rec)
+    }).catch(() => {});
+
+    window.State.closeModal();
+    window.State.showToast(`Handover Approval Request ${rec.approval_no} submitted!`, 'success');
+    this.deliverySubTab = 'APPROVALS';
+    this.refresh();
+  },
+
+  setApprovalFromDate(val) {
+    this.approvalFromDate = val || '';
+    this.refresh();
+  },
+  setApprovalToDate(val) {
+    this.approvalToDate = val || '';
+    this.refresh();
+  },
+  setApprovalStatusFilter(val) {
+    this.approvalStatusFilter = val || 'ALL';
+    this.refresh();
+  },
+  setApprovalSearch(val) {
+    this.approvalSearchTerm = val || '';
+    this.refresh();
+  },
+
+  setRecoveryFromDate(val) {
+    this.recoveryFromDate = val || '';
+    this.refresh();
+  },
+  setRecoveryToDate(val) {
+    this.recoveryToDate = val || '';
+    this.refresh();
+  },
+  setRecoveryStatusFilter(val) {
+    this.recoveryStatusFilter = val || 'ALL';
+    this.refresh();
+  },
+  setRecoverySearch(val) {
+    this.recoverySearchTerm = val || '';
+    this.refresh();
+  },
+
+  getMonthStartDateStr() {
+    const today = this.getTodayDateStr();
+    return today ? (today.slice(0, 8) + '01') : '';
+  },
+
+  renderHandoverApprovalsSubView() {
+    const allApprovals = this.getHandoverApprovals();
+    if (this.approvalFromDate === undefined) this.approvalFromDate = this.getMonthStartDateStr();
+    if (this.approvalToDate === undefined) this.approvalToDate = this.getTodayDateStr();
+    const fromDate = this.approvalFromDate || '';
+    const toDate = this.approvalToDate || '';
+    const statusFilter = this.approvalStatusFilter || 'ALL';
+    const search = (this.approvalSearchTerm || '').toLowerCase().trim();
+
+    const filtered = allApprovals.filter(a => {
+      const aDate = this.getRecordDate(a) || (a.promised_payment_date ? String(a.promised_payment_date).slice(0, 10) : '');
+      if (fromDate && (!aDate || aDate < fromDate)) return false;
+      if (toDate && (!aDate || aDate > toDate)) return false;
+      if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
+      if (search) {
+        const hay = `${a.approval_no || ''} ${a.job_card_no || ''} ${a.invoice_no || ''} ${a.customer_name || ''} ${a.vehicle_reg_no || ''} ${a.reason || ''}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    return `
+      <div class="content-card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <div style="font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+            <span>Vehicle Handover Approval Requests</span>
+            <span class="badge badge-primary" style="font-size: 11px;">${filtered.length} of ${allApprovals.length} Requests</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">From:</span>
+                <input type="date" id="approval-from-date" class="form-control form-control-sm cell-mono" style="width: 125px; height: 28px; font-size: 11px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" value="${fromDate}" onchange="window.BillingModule.setApprovalFromDate(this.value)" />
+              </div>
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">To:</span>
+                <input type="date" id="approval-to-date" class="form-control form-control-sm cell-mono" style="width: 125px; height: 28px; font-size: 11px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" value="${toDate}" onchange="window.BillingModule.setApprovalToDate(this.value)" />
+              </div>
+            </div>
+            <select class="form-control form-control-sm" style="width: auto; min-width: 150px;" onchange="window.BillingModule.setApprovalStatusFilter(this.value)">
+              <option value="ALL" ${statusFilter === 'ALL' ? 'selected' : ''}>All Status</option>
+              <option value="PENDING_APPROVAL" ${statusFilter === 'PENDING_APPROVAL' ? 'selected' : ''}>Pending Approval</option>
+              <option value="APPROVED" ${statusFilter === 'APPROVED' ? 'selected' : ''}>Approved</option>
+              <option value="CONSUMED" ${statusFilter === 'CONSUMED' ? 'selected' : ''}>Consumed</option>
+              <option value="REJECTED" ${statusFilter === 'REJECTED' ? 'selected' : ''}>Rejected</option>
+            </select>
+            <div style="position: relative; min-width: 200px; max-width: 260px;">
+              <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-muted); pointer-events: none;">🔍</span>
+              <input type="text" id="approval-search-input" class="form-control form-control-sm" style="padding-left: 32px !important; padding-right: 28px !important;" placeholder="Search approval, jc, reg, name..." value="${this.approvalSearchTerm || ''}" oninput="window.BillingModule.setApprovalSearch(this.value)" />
+              ${this.approvalSearchTerm ? `<button type="button" onclick="window.BillingModule.setApprovalSearch('')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;" title="Clear search">✕</button>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Approval No</th>
+                <th>Job Card / Invoice</th>
+                <th>Customer & Vehicle</th>
+                <th>Outstanding Due</th>
+                <th>Promised Date</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.length === 0 ? '<tr><td colspan="8" style="text-align: center; padding: 32px; color: var(--text-muted);">No matching handover approval requests found.</td></tr>' : filtered.map(a => `
+                <tr>
+                  <td class="cell-mono font-bold" style="color: var(--primary-300);">${a.approval_no}</td>
+                  <td><div class="cell-mono font-bold">${a.job_card_no}</div><div class="cell-mono" style="font-size: 11px; color: var(--text-muted);">${a.invoice_no}</div></td>
+                  <td><div style="font-weight: 600;">${a.customer_name}</div><div class="cell-mono" style="font-size: 11px;">${a.vehicle_reg_no}</div></td>
+                  <td class="cell-mono font-bold" style="color: var(--color-danger);">₹${Number(a.outstanding_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                  <td class="cell-mono font-bold" style="color: #10b981;">${window.formatDate(a.promised_payment_date)}</td>
+                  <td style="font-size: 11.5px;">${a.reason}</td>
+                  <td><span class="badge ${a.status === 'APPROVED' ? 'badge-success' : (a.status === 'REJECTED' ? 'badge-danger' : (a.status === 'CONSUMED' ? 'badge-info' : 'badge-warning'))}">${a.status}</span></td>
+                  <td class="text-right" style="white-space: nowrap;">
+                    ${a.status === 'PENDING_APPROVAL' ? `
+                      <button class="btn btn-success btn-sm" style="font-size: 11px; padding: 3px 8px; background: #10b981; border-color: #059669;" onclick="window.BillingModule.approveHandoverRequest('${a.id}')">✓ Approve</button>
+                      <button class="btn btn-danger btn-sm" style="font-size: 11px; padding: 3px 8px; margin-left: 4px;" onclick="window.BillingModule.rejectHandoverRequest('${a.id}')">✕ Reject</button>
+                    ` : '<span style="font-size: 11px; color: var(--text-muted);">Processed</span>'}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  approveHandoverRequest(approvalId) {
+    const approvals = this.getHandoverApprovals();
+    const a = approvals.find(x => x.id === approvalId);
+    if (!a) return;
+    const remarks = prompt(`Approve Handover for ${a.customer_name} (${a.vehicle_reg_no}, Due: ₹${Number(a.outstanding_amount || 0).toFixed(2)})?\n\nEnter approval remarks:`, 'Approved for credit handover');
+    if (remarks === null) return;
+    const curUser = (window.State && window.State.currentUser && (window.State.currentUser.full_name || window.State.currentUser.name)) || 'Workshop Manager';
+    a.status = 'APPROVED';
+    a.approved_by = curUser;
+    a.approved_at = new Date().toISOString();
+    a.approval_remarks = remarks || 'Approved';
+    window.DB.upsert('vehicleHandoverApprovals', a);
+    window.DB.emitChange('vehicleHandoverApprovals');
+    fetch(`/api/handover-approvals/${approvalId}/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approved_by: curUser, approval_remarks: a.approval_remarks, allow_self_approve: true })
+    }).catch(() => {});
+    window.State.showToast(`Handover Request ${a.approval_no} APPROVED! You can now issue the Gate Pass.`, 'success');
+    this.deliverySubTab = 'DELIVERIES';
+    this.refresh();
+  },
+
+  rejectHandoverRequest(approvalId) {
+    const approvals = this.getHandoverApprovals();
+    const a = approvals.find(x => x.id === approvalId);
+    if (!a) return;
+    const remarks = prompt(`Reject Handover for ${a.customer_name} (${a.vehicle_reg_no})?\n\nEnter rejection reason:`, 'Payment required before delivery');
+    if (!remarks || !remarks.trim()) return;
+    const curUser = (window.State && window.State.currentUser && (window.State.currentUser.full_name || window.State.currentUser.name)) || 'Workshop Manager';
+    a.status = 'REJECTED';
+    a.approved_by = curUser;
+    a.rejection_remarks = remarks.trim();
+    window.DB.upsert('vehicleHandoverApprovals', a);
+    window.DB.emitChange('vehicleHandoverApprovals');
+    fetch(`/api/handover-approvals/${approvalId}/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rejected_by: curUser, rejection_remarks: a.rejection_remarks })
+    }).catch(() => {});
+    window.State.showToast(`Handover Request ${a.approval_no} REJECTED.`, 'warning');
+    this.refresh();
+  },
+
+  renderRecoveryTrackerSubView() {
+    const allRecoveries = this.getHandoverRecoveries();
+    if (this.recoveryFromDate === undefined) this.recoveryFromDate = this.getMonthStartDateStr();
+    if (this.recoveryToDate === undefined) this.recoveryToDate = this.getTodayDateStr();
+    const fromDate = this.recoveryFromDate || '';
+    const toDate = this.recoveryToDate || '';
+    const statusFilter = this.recoveryStatusFilter || 'ALL';
+    const search = (this.recoverySearchTerm || '').toLowerCase().trim();
+
+    const recoveries = allRecoveries.filter(r => {
+      const rDate = this.getRecordDate(r) || (r.promised_payment_date ? String(r.promised_payment_date).slice(0, 10) : '');
+      if (fromDate && (!rDate || rDate < fromDate)) return false;
+      if (toDate && (!rDate || rDate > toDate)) return false;
+      if (statusFilter !== 'ALL' && r.recovery_status !== statusFilter) return false;
+      if (search) {
+        const hay = `${r.gate_pass_no || ''} ${r.invoice_no || ''} ${r.job_card_no || ''} ${r.customer_name || ''} ${r.customer_mobile || ''} ${r.vehicle_reg_no || ''}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    return `
+      <div class="content-card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <div style="font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+            <span>Post-Delivery Payment Recovery Tracker</span>
+            <span class="badge badge-primary" style="font-size: 11px;">${recoveries.length} of ${allRecoveries.length} Accounts</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">From:</span>
+                <input type="date" id="recovery-from-date" class="form-control form-control-sm cell-mono" style="width: 125px; height: 28px; font-size: 11px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" value="${fromDate}" onchange="window.BillingModule.setRecoveryFromDate(this.value)" />
+              </div>
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">To:</span>
+                <input type="date" id="recovery-to-date" class="form-control form-control-sm cell-mono" style="width: 125px; height: 28px; font-size: 11px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" value="${toDate}" onchange="window.BillingModule.setRecoveryToDate(this.value)" />
+              </div>
+            </div>
+            <select class="form-control form-control-sm" style="width: auto; min-width: 150px;" onchange="window.BillingModule.setRecoveryStatusFilter(this.value)">
+              <option value="ALL" ${statusFilter === 'ALL' ? 'selected' : ''}>All Status</option>
+              <option value="OUTSTANDING" ${statusFilter === 'OUTSTANDING' ? 'selected' : ''}>Outstanding</option>
+              <option value="PARTIALLY_RECOVERED" ${statusFilter === 'PARTIALLY_RECOVERED' ? 'selected' : ''}>Partially Recovered</option>
+              <option value="SETTLED" ${statusFilter === 'SETTLED' ? 'selected' : ''}>Settled</option>
+              <option value="WRITTEN_OFF" ${statusFilter === 'WRITTEN_OFF' ? 'selected' : ''}>Written Off</option>
+            </select>
+            <div style="position: relative; min-width: 200px; max-width: 260px;">
+              <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-muted); pointer-events: none;">🔍</span>
+              <input type="text" id="recovery-search-input" class="form-control form-control-sm" style="padding-left: 32px !important; padding-right: 28px !important;" placeholder="Search gate pass, reg, name, inv..." value="${this.recoverySearchTerm || ''}" oninput="window.BillingModule.setRecoverySearch(this.value)" />
+              ${this.recoverySearchTerm ? `<button type="button" onclick="window.BillingModule.setRecoverySearch('')" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;" title="Clear search">✕</button>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Gate Pass Ref</th>
+                <th>Customer & Vehicle</th>
+                <th>Invoice Ref</th>
+                <th>Initial Balance</th>
+                <th>Current Due (₹)</th>
+                <th>Promised Date</th>
+                <th>Aging Bucket</th>
+                <th>Status</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${recoveries.length === 0 ? '<tr><td colspan="9" style="text-align: center; padding: 32px; color: var(--text-muted);">No matching recovery accounts found.</td></tr>' : recoveries.map(r => {
+                const isWrittenOff = r.recovery_status === 'WRITTEN_OFF';
+                const isSettled = r.recovery_status === 'SETTLED' || isWrittenOff || Number(r.current_balance || 0) <= 0.01;
+                const logs = Array.isArray(r.followup_logs) ? r.followup_logs : [];
+                const lastFollowupText = logs.length > 0 ? `${logs[0].mode}: ${logs[0].remarks}` : (r.followup_notes ? String(r.followup_notes).split('\n')[0] : '');
+                return `
+                  <tr>
+                    <td class="cell-mono font-bold" style="color: var(--primary-300);">${r.gate_pass_no}</td>
+                    <td><div style="font-weight: 600;">${r.customer_name}</div><div class="cell-mono" style="font-size: 11px;">${r.vehicle_reg_no} (${r.customer_mobile || '—'})</div></td>
+                    <td class="cell-mono font-bold">${r.invoice_no}</td>
+                    <td class="cell-mono">₹${Number(r.initial_outstanding || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td class="cell-mono font-bold" style="color: ${isSettled ? 'var(--color-success)' : 'var(--color-danger)'};">₹${Number(r.current_balance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td>
+                      <div class="cell-mono">${window.formatDate(r.promised_payment_date)}</div>
+                      ${lastFollowupText ? `<div style="font-size: 10.5px; color: var(--text-muted); max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${lastFollowupText.replace(/"/g, '&quot;')}">📞 ${lastFollowupText}</div>` : ''}
+                    </td>
+                    <td><span class="badge ${isSettled ? 'badge-success' : 'badge-warning'}">${r.aging_bucket}</span></td>
+                    <td><span class="badge ${isSettled ? 'badge-success' : 'badge-warning'}">${r.recovery_status}</span></td>
+                    <td class="text-right" style="white-space: nowrap;">
+                      ${!isSettled ? `
+                        <button type="button" class="btn btn-secondary btn-sm" style="font-size: 11px; padding: 4px 9px; margin-right: 4px;" onclick="window.BillingModule.showRecoveryFollowUpModal('${r.id}')" title="Log Follow-Up & Update Promised Date">📞 Follow Up${logs.length > 0 ? ` (${logs.length})` : ''}</button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="font-size: 11px; padding: 4px 9px; margin-right: 4px; color: #ef4444; border-color: rgba(239,68,68,0.4);" onclick="window.BillingModule.showRecoveryWriteOffModal('${r.id}')" title="Write Off Outstanding Balance">✂️ Write Off</button>
+                        <button type="button" class="btn btn-success btn-sm" style="font-size: 11px; padding: 4px 10px; background: #10b981; border-color: #059669;" onclick="window.BillingModule.showSettleRecoveryModal('${r.id}')">💰 Settle Balance</button>
+                      ` : (isWrittenOff ? '<span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">✂️ Written Off</span>' : '<span style="font-size: 11px; color: var(--color-success); font-weight: 600;">✓ Settled</span>')}
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  showSettleRecoveryModal(recoveryId) {
+    const r = this.getHandoverRecoveries().find(x => x.id === recoveryId);
+    if (!r) return;
+    const contentHtml = `
+      <form onsubmit="event.preventDefault(); window.BillingModule.submitSettleRecovery('${r.id}');" style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="font-size: 12.5px;">Customer: <strong>${r.customer_name}</strong> (${r.vehicle_reg_no}) &bull; Current Due: <strong style="color: var(--color-danger);">₹${Number(r.current_balance || 0).toFixed(2)}</strong></div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label class="form-label" style="font-size: 12px; font-weight: 700;">Settlement Amount (₹) *</label>
+            <input type="number" id="settle-amount" class="form-control cell-mono" value="${r.current_balance}" max="${r.current_balance}" min="1" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size: 12px; font-weight: 700;">Payment Mode *</label>
+            <select id="settle-mode" class="form-control">
+              <option value="UPI">UPI / QR</option>
+              <option value="Cash">Cash</option>
+              <option value="Card">Card</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="font-size: 12px; font-weight: 600;">Reference / UTR *</label>
+          <input type="text" id="settle-ref" class="form-control cell-mono" required />
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.State.closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-success btn-sm" style="background: #10b981; border-color: #059669; font-weight: 700;">💰 Settle Balance</button>
+        </div>
+      </form>
+    `;
+    window.State.showModal({ title: 'Collect Post-Delivery Receivable', contentHtml, maxWidth: '500px' });
+  },
+
+  submitSettleRecovery(recoveryId) {
+    const amount = Number(document.getElementById('settle-amount')?.value) || 0;
+    const mode = document.getElementById('settle-mode')?.value || 'Cash';
+    const ref = document.getElementById('settle-ref')?.value?.trim() || 'Settlement';
+    const recoveries = this.getHandoverRecoveries();
+    const r = recoveries.find(x => x.id === recoveryId);
+    if (!r) return;
+
+    r.amount_recovered = (Number(r.amount_recovered) || 0) + amount;
+    r.current_balance = Math.max(0, Math.round(((Number(r.current_balance) || 0) - amount) * 100) / 100);
+    r.recovery_status = r.current_balance <= 0.01 ? 'SETTLED' : 'PARTIALLY_RECOVERED';
+    r.last_payment_date = new Date().toISOString();
+    r.last_payment_ref = `${mode}: ${ref}`;
+
+    const allFinalBills = window.DB.getAll('finalBills') || [];
+    const b = allFinalBills.find(bill => bill && bill.status !== 'CANCELLED' && (bill.invoice_no === r.invoice_no || (r.job_card_no && bill.job_card_no === r.job_card_no)));
+    if (b) {
+      const net = Number(b.net_payable !== undefined ? b.net_payable : (b.grand_total || 0));
+      const newPaid = Math.round(((Number(b.amount_paid !== undefined ? b.amount_paid : (b.amount_received || 0)) || 0) + amount) * 100) / 100;
+      const newBal = Math.max(0, Math.round((net - newPaid) * 100) / 100);
+      b.amount_paid = newPaid;
+      b.amount_received = newPaid;
+      b.balance_due = newBal;
+      b.balance_amount = newBal;
+      b.status = newBal <= 0.01 ? 'PAID' : 'PARTIALLY_PAID';
+      b.payment_status = b.status;
+      window.DB.upsert('finalBills', b);
+      window.DB.emitChange('finalBills');
+
+      const rcptSeq = String((window.DB.getAll('paymentReceipts') || []).length + 1).padStart(6, '0');
+      window.DB.upsert('paymentReceipts', {
+        id: `RCP-${Date.now()}`,
+        receipt_no: `RCP/MSC1/${new Date().getFullYear()}/${rcptSeq}`,
+        bill_id: b.id,
+        invoice_no: b.invoice_no || b.bill_no,
+        job_card_no: b.job_card_no || r.job_card_no,
+        customer_name: b.customer_name || r.customer_name,
+        amount_paid: amount,
+        total_settled: amount,
+        payment_mode: mode,
+        payment_ref: ref,
+        payment_date: new Date().toISOString().split('T')[0],
+        created_at: new Date().toISOString(),
+        status: 'PAID',
+        is_recovery_payment: true,
+        recovery_id: r.id
+      });
+      window.DB.emitChange('paymentReceipts');
+    }
+
+    if (window.DB.saveData) window.DB.saveData();
+    fetch(`/api/handover-recoveries/${recoveryId}/settle`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount, payment_mode: mode, payment_ref: ref })
+    }).catch(() => {});
+
+    window.State.closeModal();
+    window.State.showToast(`Payment of ₹${amount.toFixed(2)} recorded!`, 'success');
+    this.refresh();
+  },
+
+  showRecoveryFollowUpModal(recoveryId) {
+    const r = this.getHandoverRecoveries().find(x => x.id === recoveryId);
+    if (!r) return;
+    const logs = Array.isArray(r.followup_logs) ? r.followup_logs : [];
+    const defaultPromised = (r.promised_payment_date && String(r.promised_payment_date).slice(0, 10)) || this.getTodayDateStr();
+    const contentHtml = `
+      <form onsubmit="event.preventDefault(); window.BillingModule.submitRecoveryFollowUp('${r.id}');" style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="font-size: 12.5px; padding: 8px 10px; background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.25); border-radius: 6px;">
+          Customer: <strong>${r.customer_name}</strong> (${r.vehicle_reg_no} &bull; ${r.customer_mobile || '—'})<br/>
+          Invoice: <strong class="cell-mono">${r.invoice_no}</strong> &bull; Current Due: <strong style="color: var(--color-danger);">₹${Number(r.current_balance || 0).toFixed(2)}</strong>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label class="form-label" style="font-size: 12px; font-weight: 700;">Follow-Up Mode *</label>
+            <select id="rec-followup-mode" class="form-control">
+              <option value="Phone Call">📞 Phone Call</option>
+              <option value="WhatsApp">💬 WhatsApp</option>
+              <option value="SMS">📱 SMS</option>
+              <option value="In-Person Visit">🏠 In-Person Visit</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size: 12px; font-weight: 700;">Next Promised Date</label>
+            <input type="date" id="rec-followup-promised" class="form-control" value="${defaultPromised}" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="font-size: 12px; font-weight: 700;">Follow-Up Remarks / Outcome *</label>
+          <textarea id="rec-followup-remarks" class="form-control" rows="3" required placeholder="e.g., Called customer; promised UPI payment by Friday evening."></textarea>
+        </div>
+        ${(logs.length > 0 || r.followup_notes) ? `
+          <div style="max-height: 120px; overflow-y: auto; font-size: 11px; padding: 8px; background: rgba(0,0,0,0.18); border: 1px solid var(--border-subtle); border-radius: 6px;">
+            <div style="font-weight: 700; margin-bottom: 4px; color: var(--text-secondary);">Previous Follow-Ups:</div>
+            ${logs.length > 0 ? logs.map(l => `
+              <div style="padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,0.08);">
+                <strong>${window.formatDate(l.date)}</strong> &bull; ${l.mode} (${l.by || 'Staff'}): ${l.remarks}
+              </div>
+            `).join('') : `<div style="white-space: pre-wrap;">${r.followup_notes}</div>`}
+          </div>
+        ` : ''}
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.State.closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" style="font-weight: 700;">📞 Save Follow-Up</button>
+        </div>
+      </form>
+    `;
+    window.State.showModal({ title: 'Log Recovery Follow-Up', contentHtml, maxWidth: '540px' });
+  },
+
+  submitRecoveryFollowUp(recoveryId) {
+    const mode = document.getElementById('rec-followup-mode')?.value || 'Phone Call';
+    const promisedDate = document.getElementById('rec-followup-promised')?.value || '';
+    const remarks = document.getElementById('rec-followup-remarks')?.value?.trim() || '';
+    if (!remarks) {
+      alert('Please enter follow-up remarks.');
+      return;
+    }
+
+    const recoveries = this.getHandoverRecoveries();
+    const r = recoveries.find(x => x.id === recoveryId);
+    if (!r) return;
+
+    const by = (window.State && window.State.currentUser && (window.State.currentUser.full_name || window.State.currentUser.name)) || 'Staff';
+    const nowIso = new Date().toISOString();
+    const noteEntry = `[${nowIso.split('T')[0]} | ${mode} | ${by}] ${remarks}${promisedDate ? ` (Promised: ${promisedDate})` : ''}`;
+
+    r.followup_logs = Array.isArray(r.followup_logs) ? r.followup_logs : [];
+    r.followup_logs.unshift({ date: nowIso, mode, promised_date: promisedDate, remarks, by });
+    r.followup_notes = r.followup_notes ? `${noteEntry}\n${r.followup_notes}` : noteEntry;
+    r.last_followup_date = nowIso;
+    if (promisedDate) r.promised_payment_date = promisedDate;
+    r.updated_at = nowIso;
+
+    if (window.DB && typeof window.DB.logAudit === 'function') {
+      window.DB.logAudit('RECOVERY_FOLLOWUP', 'HANDOVER_RECOVERY', r.id, `${mode} follow-up for ${r.invoice_no}: ${remarks}`);
+    }
+    if (window.DB && window.DB.saveData) window.DB.saveData();
+
+    fetch(`/api/handover-recoveries/${recoveryId}/followup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, promised_payment_date: promisedDate, remarks, by })
+    }).catch(() => {});
+
+    window.State.closeModal();
+    window.State.showToast('Recovery follow-up saved!', 'success');
+    this.refresh();
+  },
+
+  showRecoveryWriteOffModal(recoveryId) {
+    const r = this.getHandoverRecoveries().find(x => x.id === recoveryId);
+    if (!r) return;
+    const due = Number(r.current_balance || 0);
+    const contentHtml = `
+      <form onsubmit="event.preventDefault(); window.BillingModule.submitRecoveryWriteOff('${r.id}');" style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="font-size: 12.5px; padding: 8px 10px; background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.35); border-radius: 6px;">
+          Customer: <strong>${r.customer_name}</strong> (${r.vehicle_reg_no})<br/>
+          Invoice: <strong class="cell-mono">${r.invoice_no}</strong> &bull; Outstanding Due: <strong style="color: var(--color-danger);">₹${due.toFixed(2)}</strong>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label class="form-label" style="font-size: 12px; font-weight: 700;">Write-Off Amount (₹) *</label>
+            <input type="number" id="rec-wo-amount" class="form-control cell-mono" value="${due.toFixed(2)}" max="${due}" min="0.01" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size: 12px; font-weight: 700;">Write-Off Category *</label>
+            <select id="rec-wo-category" class="form-control">
+              <option value="Bad Debt / Unrecoverable">Bad Debt / Unrecoverable</option>
+              <option value="Customer Dispute Settlement">Customer Dispute Settlement</option>
+              <option value="Goodwill / Management Waiver">Goodwill / Management Waiver</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="font-size: 12px; font-weight: 700;">Mandatory Write-Off Justification *</label>
+          <textarea id="rec-wo-reason" class="form-control" rows="3" required placeholder="Enter approval remarks / reason for write-off..."></textarea>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.State.closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-danger btn-sm" style="font-weight: 700;">✂️ Confirm Write-Off</button>
+        </div>
+      </form>
+    `;
+    window.State.showModal({ title: 'Write Off Recovery Balance', contentHtml, maxWidth: '520px' });
+  },
+
+  submitRecoveryWriteOff(recoveryId) {
+    const amount = Number(document.getElementById('rec-wo-amount')?.value) || 0;
+    const category = document.getElementById('rec-wo-category')?.value || 'Bad Debt';
+    const remarks = document.getElementById('rec-wo-reason')?.value?.trim() || '';
+    if (amount <= 0) {
+      alert('Please enter a valid write-off amount.');
+      return;
+    }
+    if (!remarks) {
+      alert('Please enter mandatory write-off justification.');
+      return;
+    }
+
+    const recoveries = this.getHandoverRecoveries();
+    const r = recoveries.find(x => x.id === recoveryId);
+    if (!r) return;
+
+    const woAmount = Math.min(Number(r.current_balance || 0), amount);
+    const approvedBy = (window.State && window.State.currentUser && (window.State.currentUser.full_name || window.State.currentUser.name)) || 'Owner';
+    const fullReason = `${category}: ${remarks}`;
+    const nowIso = new Date().toISOString();
+
+    r.write_off_amount = Math.round(((Number(r.write_off_amount) || 0) + woAmount) * 100) / 100;
+    r.current_balance = Math.max(0, Math.round(((Number(r.current_balance) || 0) - woAmount) * 100) / 100);
+    r.recovery_status = r.current_balance <= 0.01 ? 'WRITTEN_OFF' : 'PARTIALLY_RECOVERED';
+    if (r.recovery_status === 'WRITTEN_OFF') r.aging_bucket = 'Written Off';
+    r.write_off_reason = fullReason;
+    r.written_off_by = approvedBy;
+    r.written_off_at = nowIso;
+    r.followup_notes = (r.followup_notes ? r.followup_notes + '\n' : '') + `[Written off ₹${woAmount.toFixed(2)} by ${approvedBy}: ${fullReason}]`;
+    r.updated_at = nowIso;
+
+    const allFinalBills = window.DB.getAll('finalBills') || [];
+    const b = allFinalBills.find(bill => bill && bill.status !== 'CANCELLED' && (bill.invoice_no === r.invoice_no || (r.job_card_no && bill.job_card_no === r.job_card_no)));
+    if (b) {
+      const net = Number(b.net_payable !== undefined ? b.net_payable : (b.grand_total || 0)) || 0;
+      const paid = Number(b.amount_paid !== undefined ? b.amount_paid : (b.amount_received || 0)) || 0;
+      const newWo = Math.round(((Number(b.write_off_amount) || 0) + woAmount) * 100) / 100;
+      const newBal = Math.max(0, Math.round((net - paid - newWo) * 100) / 100);
+      b.write_off_amount = newWo;
+      b.balance_due = newBal;
+      b.balance_amount = newBal;
+      b.write_off_reason = fullReason;
+      b.written_off_by = approvedBy;
+      if (newBal <= 0.01) {
+        b.status = 'WRITTEN_OFF';
+        b.payment_status = 'WRITTEN_OFF';
+      }
+      window.DB.upsert('finalBills', b);
+      window.DB.upsert('writeOffRequests', {
+        id: `WO-${Date.now()}`,
+        bill_id: b.id,
+        invoice_no: b.invoice_no || r.invoice_no,
+        customer_name: b.customer_name || r.customer_name,
+        customer_cin: b.customer_cin || '',
+        amount: woAmount,
+        reason: fullReason,
+        approved_by: approvedBy,
+        status: 'APPROVED',
+        created_at: nowIso
+      });
+      window.DB.emitChange('finalBills');
+    }
+
+    if (window.DB && typeof window.DB.logAudit === 'function') {
+      window.DB.logAudit('RECOVERY_WRITE_OFF', 'HANDOVER_RECOVERY', r.id, `Written off ₹${woAmount.toFixed(2)} for ${r.invoice_no} (${fullReason})`);
+    }
+    if (window.DB && window.DB.saveData) window.DB.saveData();
+
+    fetch(`/api/handover-recoveries/${recoveryId}/write-off`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: woAmount, reason: fullReason, approved_by: approvedBy })
+    }).catch(() => {});
+
+    window.State.closeModal();
+    window.State.showToast(`₹${woAmount.toFixed(2)} written off for ${r.invoice_no}.`, 'warning');
+    this.refresh();
+  },
+
   renderDeliveryTab() {
     this.syncEligibleDeliveries();
     const allDeliveries = window.DB.getAll('vehicleDeliveries') || [];
+    const subTab = this.deliverySubTab || 'DELIVERIES';
+
+    if (!this.deliveryFromDate && this.deliveryFromDate !== 'ALL') {
+      this.deliveryFromDate = this.getTodayDateStr();
+    }
+    if (!this.deliveryToDate && this.deliveryToDate !== 'ALL') {
+      this.deliveryToDate = this.getTodayDateStr();
+    }
+    const delFrom = this.deliveryFromDate === 'ALL' ? '' : (this.deliveryFromDate || this.getTodayDateStr());
+    const delTo = this.deliveryToDate === 'ALL' ? '' : (this.deliveryToDate || this.getTodayDateStr());
+    const activeFacForCount = this.getDashboardFacilityFilter();
+    const dateFilteredDeliveriesForCount = allDeliveries.filter(d => {
+      const dDate = this.getRecordDate(d);
+      if (delFrom && (!dDate || dDate < delFrom)) return false;
+      if (delTo && (!dDate || dDate > delTo)) return false;
+      if (activeFacForCount && activeFacForCount !== 'ALL') {
+        const dFac = d.plant_id || d.facility_id || d.branch_id;
+        if (dFac && dFac !== activeFacForCount) return false;
+      }
+      return true;
+    });
+
+    if (this.approvalFromDate === undefined) this.approvalFromDate = this.getMonthStartDateStr();
+    if (this.approvalToDate === undefined) this.approvalToDate = this.getTodayDateStr();
+    const apprFrom = this.approvalFromDate || '';
+    const apprTo = this.approvalToDate || '';
+    const allApprovals = this.getHandoverApprovals();
+    const dateFilteredApprovals = allApprovals.filter(a => {
+      const aDate = this.getRecordDate(a) || (a.promised_payment_date ? String(a.promised_payment_date).slice(0, 10) : '');
+      if (apprFrom && (!aDate || aDate < apprFrom)) return false;
+      if (apprTo && (!aDate || aDate > apprTo)) return false;
+      return true;
+    });
+    const pendingApprCount = dateFilteredApprovals.filter(a => a.status === 'PENDING_APPROVAL').length;
+
+    if (this.recoveryFromDate === undefined) this.recoveryFromDate = this.getMonthStartDateStr();
+    if (this.recoveryToDate === undefined) this.recoveryToDate = this.getTodayDateStr();
+    const recFrom = this.recoveryFromDate || '';
+    const recTo = this.recoveryToDate || '';
+    const allRecoveries = this.getHandoverRecoveries();
+    const dateFilteredRecoveries = allRecoveries.filter(r => {
+      const rDate = this.getRecordDate(r) || (r.promised_payment_date ? String(r.promised_payment_date).slice(0, 10) : '');
+      if (recFrom && (!rDate || rDate < recFrom)) return false;
+      if (recTo && (!rDate || rDate > recTo)) return false;
+      return true;
+    });
+    const dueRecCount = dateFilteredRecoveries.filter(r => r.recovery_status !== 'SETTLED' && r.recovery_status !== 'WRITTEN_OFF' && Number(r.current_balance || 0) > 0.01).length;
+
+    const subTabBtnStyle = 'width: auto !important; flex: 0 0 auto !important; display: inline-flex !important; align-items: center; gap: 6px; padding: 6px 14px; font-weight: 600; white-space: nowrap;';
+    const subTabNavHtml = `
+      <div style="display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 0 auto !important; padding: 6px 16px 2px 16px; margin-bottom: 0; width: 100%;">
+        <button type="button" class="btn btn-sm ${subTab === 'DELIVERIES' ? 'btn-primary' : 'btn-secondary'}" style="${subTabBtnStyle}" onclick="window.BillingModule.setDeliverySubTab('DELIVERIES')">
+          <span>🛵 Deliveries & Gate Passes</span> <span class="badge badge-subtle" style="margin-left: 2px; font-size: 10px;">${dateFilteredDeliveriesForCount.length}</span>
+        </button>
+        <button type="button" class="btn btn-sm ${subTab === 'APPROVALS' ? 'btn-primary' : 'btn-secondary'}" style="${subTabBtnStyle}" onclick="window.BillingModule.setDeliverySubTab('APPROVALS')">
+          <span>📋 Handover Approvals</span> ${pendingApprCount > 0 ? `<span class="badge badge-warning" style="margin-left: 2px; font-size: 10px;">${pendingApprCount} PENDING</span>` : `<span class="badge badge-subtle" style="margin-left: 2px; font-size: 10px;">${dateFilteredApprovals.length}</span>`}
+        </button>
+        <button type="button" class="btn btn-sm ${subTab === 'RECOVERY' ? 'btn-primary' : 'btn-secondary'}" style="${subTabBtnStyle}" onclick="window.BillingModule.setDeliverySubTab('RECOVERY')">
+          <span>💰 Recovery Tracker</span> ${dueRecCount > 0 ? `<span class="badge badge-danger" style="margin-left: 2px; font-size: 10px;">${dueRecCount} DUE</span>` : `<span class="badge badge-subtle" style="margin-left: 2px; font-size: 10px;">${dateFilteredRecoveries.length}</span>`}
+        </button>
+      </div>
+    `;
+
+    if (subTab === 'APPROVALS') {
+      return `<div style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; width: 100%;">${subTabNavHtml}${this.renderHandoverApprovalsSubView()}</div>`;
+    }
+    if (subTab === 'RECOVERY') {
+      return `<div style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; width: 100%;">${subTabNavHtml}${this.renderRecoveryTrackerSubView()}</div>`;
+    }
 
     const search = (this.deliverySearchTerm || '').toLowerCase().trim();
     const statusFilter = this.deliveryStatusFilter || 'ALL';
@@ -24630,6 +26376,8 @@ ${activeMsg}
     const readyCount = dateFilteredDeliveries.filter(d => d.status === 'READY_FOR_DELIVERY').length;
 
     return `
+      <div style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; width: 100%;">
+      ${subTabNavHtml}
       <div class="content-card">
         <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
           <div>
@@ -24763,7 +26511,20 @@ ${activeMsg}
                     ${d.vehicle_model ? `<div style="font-size: 11px; color: var(--text-muted);">${d.vehicle_model}</div>` : ''}
                   </td>
                   <td>
-                    <span style="font-size: 12px; color: var(--color-success); font-weight: 600;">✓ QC OK &bull; ✓ Bill Settled</span>
+                    ${(() => {
+                      const split = this.calculatePartsVsLabourSplit(d.job_card_id || d.job_card_no, d.invoice_no);
+                      const appr = this.getActiveApprovalForDelivery(d);
+                      if (split.balanceDue > 0.01) {
+                        if (appr && appr.status === 'APPROVED') {
+                          return `<span style="font-size: 11.5px; color: #10b981; font-weight: 700;">✓ QC OK &bull; ✓ Approved (Due: ₹${split.balanceDue.toFixed(0)})</span>`;
+                        }
+                        if (appr && appr.status === 'PENDING_APPROVAL') {
+                          return `<span style="font-size: 11.5px; color: #f59e0b; font-weight: 700;">✓ QC OK &bull; ⏳ Approval Pending (₹${split.balanceDue.toFixed(0)})</span>`;
+                        }
+                        return `<span style="font-size: 11.5px; color: #ef4444; font-weight: 700;">✓ QC OK &bull; ⚠️ Due: ₹${split.balanceDue.toFixed(2)}</span>`;
+                      }
+                      return `<span style="font-size: 12px; color: var(--color-success); font-weight: 600;">✓ QC OK &bull; ✓ Bill Settled</span>`;
+                    })()}
                   </td>
                   <td>
                     ${nextSvcDate ? `
@@ -24782,11 +26543,29 @@ ${activeMsg}
                     `}
                   </td>
                   <td class="text-right" style="white-space: nowrap;">
-                    ${isReady ? `
-                      <button class="btn btn-primary btn-sm" style="font-weight: 600; font-size: 11.5px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px;" onclick="window.BillingModule.showNewGatePassModal('${d.job_card_id || d.job_card_no}', '${d.invoice_no}', '${d.id}')" title="Issue Delivery Gate Pass">
-                        <span>⚡ Issue Gate Pass</span>
-                      </button>
-                    ` : `
+                    ${isReady ? (() => {
+                      const split = this.calculatePartsVsLabourSplit(d.job_card_id || d.job_card_no, d.invoice_no);
+                      const appr = this.getActiveApprovalForDelivery(d);
+                      if (split.balanceDue > 0.01 && (!appr || appr.status !== 'APPROVED')) {
+                        if (appr && appr.status === 'PENDING_APPROVAL') {
+                          return `
+                            <button class="btn btn-secondary btn-sm" style="font-weight: 700; font-size: 11px; padding: 4px 10px; color: #f59e0b; border-color: rgba(245, 158, 11, 0.4);" onclick="window.BillingModule.setDeliverySubTab('APPROVALS')" title="Pending manager authorization">
+                              <span>⏳ Approval Pending</span>
+                            </button>
+                          `;
+                        }
+                        return `
+                          <button class="btn btn-primary btn-sm" style="font-weight: 700; font-size: 11px; padding: 4px 10px; background: #f59e0b; border-color: #d97706; color: #000;" onclick="window.BillingModule.showHandoverApprovalRequestModal('${d.job_card_no}', '${split.invoiceNo || d.invoice_no || ''}', '${d.id}')" title="Submit Handover Approval Request for Partial/Pending Payment">
+                            <span>🚀 Request Approval</span>
+                          </button>
+                        `;
+                      }
+                      return `
+                        <button class="btn btn-primary btn-sm" style="font-weight: 600; font-size: 11.5px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px;" onclick="window.BillingModule.showNewGatePassModal('${d.job_card_id || d.job_card_no}', '${split.invoiceNo || d.invoice_no}', '${d.id}')" title="Issue Delivery Gate Pass">
+                          <span>⚡ Issue Gate Pass</span>
+                        </button>
+                      `;
+                    })() : `
                       ${canChangeDate ? `
                         <button class="btn btn-icon btn-sm" title="Change Next Service Date (Sync to Bill UI & Print)" onclick="window.BillingModule.showEditNextServiceDateModal('${d.id}')" style="margin-right: 2px;">📅</button>
                       ` : `
@@ -24811,6 +26590,7 @@ ${activeMsg}
           onPageChange: 'window.BillingModule.setDeliveryPage(%p%)',
           onPageSizeChange: 'window.BillingModule.setDeliveryPageSize(%s%)'
         }) : ''}
+      </div>
       </div>
     `;
   },
@@ -24961,17 +26741,11 @@ ${activeMsg}
         <!-- Header Card: Auto Gate Pass Number & Handover Timestamp -->
         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px 12px; background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
           <div class="form-group">
-            <label class="form-label" style="font-size: 11.5px; font-weight: 600; display: flex; justify-content: space-between;">
-              <span>Gate Pass No</span>
-              <span style="font-size: 9.5px; color: var(--color-success); font-weight: 700;">Rule 1: Series Master</span>
-            </label>
+            <label class="form-label" style="font-size: 11.5px; font-weight: 600;">Gate Pass No</label>
             <input type="text" id="new-gp-no" class="form-control cell-mono font-bold" value="${nextGpNo}" readonly style="background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.3); color: #10b981;" />
           </div>
           <div class="form-group">
-            <label class="form-label" style="font-size: 11.5px; font-weight: 600; display: flex; justify-content: space-between;">
-              <span>Handover Date & Time</span>
-              <span style="font-size: 9.5px; color: var(--primary-300); font-weight: 700;">Rule 6: Auto-captured</span>
-            </label>
+            <label class="form-label" style="font-size: 11.5px; font-weight: 600;">Handover Date & Time</label>
             <input type="datetime-local" id="new-gp-date" class="form-control" value="${now}" readonly style="background: rgba(255, 255, 255, 0.04);" />
           </div>
           <div class="form-group">
@@ -24993,7 +26767,7 @@ ${activeMsg}
           <div class="alert alert-warning" style="background: rgba(245, 158, 11, 0.12); border: 1.5px solid #f59e0b; border-radius: var(--radius-md); padding: 12px 14px;">
             <div style="font-weight: 700; color: #b45309; display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
               <span>⚠️ Outstanding Payment Warning: ₹${balanceDue.toFixed(2)} Pending</span>
-              <span style="font-size: 10px; font-weight: 800; background: #b45309; color: #fff; padding: 2px 8px; border-radius: 4px;">Rule 5: Approval Required</span>
+              <span style="font-size: 10px; font-weight: 800; background: #b45309; color: #fff; padding: 2px 8px; border-radius: 4px;">Approval Required</span>
             </div>
             <div style="font-size: 11.5px; color: #92400e; margin-top: 4px; line-height: 1.4;">
               This customer bill has an unsettled balance of <b>₹${balanceDue.toFixed(2)}</b> (Bill Total: ₹${netTotal.toFixed(2)}, Paid: ₹${paidTotal.toFixed(2)}). As per policy, releasing the vehicle requires authorized management approval.
@@ -25125,7 +26899,7 @@ ${activeMsg}
           <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px;">
             <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
               <input type="checkbox" id="chk-qc" checked required />
-              <span><strong>1. Rule 3: Quality Control & Test Ride Completed:</strong> Supervisor approved all repairs and test ride signed off.</span>
+              <span><strong>1. Quality Control & Test Ride Completed:</strong> Supervisor approved all repairs and test ride signed off.</span>
             </label>
             <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
               <input type="checkbox" id="chk-bill" checked required />
@@ -25321,6 +27095,46 @@ ${activeMsg}
     delRecord.print_count = 1;
 
     window.DB.upsert('vehicleDeliveries', delRecord);
+
+    // Consume Handover Approval & create Post-Delivery Recovery record if outstanding balance exists
+    const split = this.calculatePartsVsLabourSplit(delRecord.job_card_id || delRecord.job_card_no, delRecord.invoice_no);
+    if (split.balanceDue > 0.01) {
+      const appr = this.getActiveApprovalForDelivery(delRecord);
+      if (appr && appr.status === 'APPROVED') {
+        appr.status = 'CONSUMED';
+        appr.consumed_at = nowIso;
+        appr.gate_pass_no = gpNo;
+        window.DB.upsert('vehicleHandoverApprovals', appr);
+        window.DB.emitChange('vehicleHandoverApprovals');
+      }
+      const recObj = {
+        id: `REC-${Date.now()}`,
+        delivery_id: delRecord.id,
+        gate_pass_no: gpNo,
+        approval_id: appr ? appr.id : '',
+        approval_no: appr ? appr.approval_no : '',
+        job_card_id: delRecord.job_card_id || (jc && jc.id) || '',
+        job_card_no: delRecord.job_card_no || (jc && jc.job_card_no) || '',
+        invoice_no: split.invoiceNo || delRecord.invoice_no || '--',
+        customer_name: delRecord.customer_name || 'Customer',
+        customer_mobile: delRecord.customer_mobile || '',
+        vehicle_reg_no: delRecord.vehicle_reg_no || '',
+        initial_outstanding: split.balanceDue,
+        current_balance: split.balanceDue,
+        amount_recovered: 0,
+        promised_payment_date: (appr && appr.promised_payment_date) || nextServiceDate || this.getTodayDateStr(),
+        initial_promised_date: (appr && appr.promised_payment_date) || nextServiceDate || this.getTodayDateStr(),
+        recovery_status: 'OUTSTANDING',
+        created_at: nowIso
+      };
+      window.DB.upsert('vehicleHandoverRecoveries', recObj);
+      window.DB.emitChange('vehicleHandoverRecoveries');
+      fetch('/api/handover-recoveries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(recObj)
+      }).catch(() => {});
+    }
 
     // Rule 7: Update Job Card status to DELIVERED
     if (jc && jc.id) {
@@ -26751,5 +28565,598 @@ ${activeMsg}
       window.State.closeModal();
       window.State.showToast(`Gate Pass dispatched to WhatsApp!`, 'success');
     }
+  },
+  // =========================================================================
+  // COUNTER SALE (OTC) MODULE (#/counter-sale)
+  // =========================================================================
+  getActiveCounterSale() {
+    if (!window.DB) return null;
+    if (!Array.isArray(window.DB.data.counterSales)) {
+      window.DB.data.counterSales = [];
+    }
+    if (this._activeCounterSale && this._activeCounterSale._isNewUnsaved) {
+      this.recalculateBillTotals(this._activeCounterSale);
+      return this._activeCounterSale;
+    }
+    if (this.activeCounterSaleId) {
+      const found = (window.DB.getAll('counterSales') || []).find(s => s.id === this.activeCounterSaleId);
+      if (found) {
+        this.recalculateBillTotals(found);
+        return found;
+      }
+    }
+    return null;
+  },
+
+  createNewCounterSale() {
+    const activeFac = this.getDashboardFacilityFilter();
+    const plantId = activeFac !== 'ALL' ? activeFac : 'PLANT-01';
+    const warehouses = (window.DB && typeof window.DB.getActiveWarehouses === 'function') ? window.DB.getActiveWarehouses() : [];
+    const store = warehouses.find(w => w.plant_id === plantId || w.facility_id === plantId) || warehouses[0];
+    const sale = {
+      id: 'CS-' + Date.now(),
+      _isNewUnsaved: true,
+      invoice_no: 'Draft (New Counter Sale)',
+      date: this.getTodayDateStr(),
+      plant_id: plantId,
+      branch_id: plantId,
+      facility_id: plantId,
+      store_id: store ? store.id : '',
+      customer_name: 'Walk-in Customer',
+      customer_mobile: '',
+      vehicle_reg_no: '',
+      items: [],
+      discount_scope: 'BILL',
+      discount_type: 'AMOUNT',
+      discount_value: 0,
+      discount_amount: 0,
+      payment_mode: 'Cash',
+      payment_ref: '',
+      status: 'DRAFT'
+    };
+    this.recalculateBillTotals(sale);
+    this._activeCounterSale = sale;
+    this.activeCounterSaleId = sale.id;
+    this.refresh();
+  },
+
+  openCounterSale(saleId) {
+    this._activeCounterSale = null;
+    this.activeCounterSaleId = saleId;
+    this.refresh();
+  },
+
+  backToCounterSaleQueue() {
+    this._activeCounterSale = null;
+    this.activeCounterSaleId = null;
+    this.refresh();
+  },
+
+  updateCounterSaleField(field, val) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED') return;
+    sale[field] = val;
+    if (!sale._isNewUnsaved) {
+      window.DB.upsert('counterSales', sale);
+      window.DB.saveData();
+    }
+  },
+
+  setCounterSaleDiscountScope(scope) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED') return;
+    sale.discount_scope = scope === 'LINE' ? 'LINE' : 'BILL';
+    if (sale.discount_scope === 'LINE') {
+      sale.discount_value = 0;
+      sale.discount_amount = 0;
+    } else if (Array.isArray(sale.items)) {
+      sale.items.forEach(it => { it.discount_value = 0; it.discount_amount = 0; });
+    }
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  setCounterSaleItemDiscountType(itemId, type) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED' || !Array.isArray(sale.items)) return;
+    const it = sale.items.find(i => i.id === itemId);
+    if (!it) return;
+    it.discount_type = (type === 'PERCENT' || type === '%') ? 'PERCENT' : 'AMOUNT';
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  updateCounterSaleItemDiscount(itemId, val) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED' || !Array.isArray(sale.items)) return;
+    const it = sale.items.find(i => i.id === itemId);
+    if (!it) return;
+    it.discount_value = Math.max(0, parseFloat(val) || 0);
+    this.clampLineDiscountByTgp(it, sale);
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  setCounterSaleDiscountType(type) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED') return;
+    sale.discount_scope = 'BILL';
+    sale.discount_type = (type === 'PERCENT' || type === '%') ? 'PERCENT' : 'AMOUNT';
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  updateCounterSaleDiscount(val) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED') return;
+    const num = Math.max(0, parseFloat(val) || 0);
+    sale.discount_value = sale.discount_type === 'PERCENT' ? Math.min(100, num) : num;
+    this.clampBillDiscountByTgp(sale);
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+
+    const taxableEl = document.getElementById('cs-taxable-display');
+    const cgstSgstEl = document.getElementById('cs-cgst-sgst-display');
+    const roundEl = document.getElementById('cs-roundoff-display');
+    const totalEl = document.getElementById('cs-net-payable-display');
+    const hintEl = document.getElementById('cs-discount-hint');
+    if (taxableEl) taxableEl.innerText = `₹${Number(sale.taxable_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (cgstSgstEl) cgstSgstEl.innerText = `₹${Number(sale.cgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} / ₹${Number(sale.sgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (roundEl) { const ro = Number(sale.round_off || 0); roundEl.innerText = `${ro >= 0 ? '+' : '-'}₹${Math.abs(ro).toFixed(2)}`; }
+    if (totalEl) totalEl.innerText = `₹${Number(sale.net_payable || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (hintEl) {
+      if (sale.discount_type === 'PERCENT') hintEl.innerText = `-₹${Number(sale.discount_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      else if (sale.subtotal > 0 && sale.discount_amount > 0) hintEl.innerText = `(${((sale.discount_amount / sale.subtotal) * 100).toFixed(1)}%)`;
+      else hintEl.innerText = '';
+    }
+  },
+
+  updateCounterSaleItemQty(itemId, val) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED' || !Array.isArray(sale.items)) return;
+    const it = sale.items.find(i => i.id === itemId);
+    if (!it) return;
+    const maxAvail = this.getAvailableItemStock(it.item_id || it.code || it.name, sale.store_id);
+    let q = Math.max(1, parseInt(val, 10) || 1);
+    if (maxAvail > 0 && q > maxAvail) {
+      q = maxAvail;
+      window.State.showToast(`Adjusted quantity to available store stock (${maxAvail}).`, 'warning');
+    }
+    it.qty = q;
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  updateCounterSaleItemRate(itemId, val) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED' || !Array.isArray(sale.items)) return;
+    const it = sale.items.find(i => i.id === itemId);
+    if (!it) return;
+    it.rate = Math.max(0, parseFloat(val) || 0);
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  removeCounterSaleItem(itemId, idx) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED' || !Array.isArray(sale.items)) return;
+    sale.items = sale.items.filter((x, i) => itemId ? x.id !== itemId : i !== idx);
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+    this.refresh();
+  },
+
+  showCounterSaleAddItemModal() {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED') return;
+    const allItems = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('items') || []) : [];
+    const balances = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
+    const plantId = sale.plant_id || 'PLANT-01';
+
+    const rows = allItems.filter(i => {
+      const tp = (i.item_type || i.type || '').toUpperCase();
+      return !tp.includes('LABOUR') && !tp.includes('SERVICE');
+    }).map(i => {
+      const det = (window.DB && typeof window.DB.getItemStockDetails === 'function')
+        ? window.DB.getItemStockDetails({ itemId: i.id, itemCode: i.code, warehouseId: sale.store_id, plantId })
+        : { available: Number(i.current_stock || i.stock || 0), uom: i.stock_uom || 'NOS' };
+      const itemBals = balances.filter(b =>
+        (b.item_id === i.id || b.item_code === i.code || b.item_id === i.code) &&
+        (!plantId || b.plant_id === plantId) &&
+        Number(b.available || b.on_hand || 0) > 0
+      );
+      const batch = itemBals[0] ? (itemBals[0].batch_number || itemBals[0].batch_no || '') : '';
+      const exp = itemBals[0] ? (itemBals[0].expiry_date || itemBals[0].exp_date || '') : '';
+      const rate = Number(i.counter_sale_price || i.workshop_sale_price || i.sale_price || i.mrp || 0);
+      return { item: i, stock: Number(det.available || 0), uom: det.uom || i.stock_uom || 'NOS', batch, exp, rate };
+    }).sort((a, b) => {
+      if ((b.stock > 0) !== (a.stock > 0)) return b.stock > 0 ? 1 : -1;
+      return b.stock - a.stock;
+    });
+
+    const contentHtml = `
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <input type="text" id="cs-item-search" class="form-control" placeholder="Search item by code or name..." oninput="document.querySelectorAll('.cs-modal-row').forEach(r=>{r.style.display=r.dataset.search.includes(this.value.toLowerCase())?'table-row':'none';})" />
+        <div class="table-responsive" style="max-height: 320px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 6px;">
+          <table class="data-table" style="width: 100%; font-size: 12px;">
+            <thead><tr><th>Code</th><th>Item</th><th>Batch / Exp</th><th style="text-align: right;">Stock</th><th style="text-align: right;">Rate (₹)</th><th style="text-align: center;">Action</th></tr></thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr class="cs-modal-row" data-search="${(r.item.code + ' ' + r.item.name).toLowerCase()}">
+                  <td class="cell-mono" style="font-weight: 700; color: var(--primary-300);">${r.item.code}</td>
+                  <td>${r.item.name}</td>
+                  <td class="cell-mono" style="font-size: 11px;">${r.batch || '—'}${r.exp ? ' (' + r.exp + ')' : ''}</td>
+                  <td style="text-align: right; font-weight: 700; color: ${r.stock > 0 ? '#10b981' : '#ef4444'};" class="cell-mono">${r.stock} ${r.uom}</td>
+                  <td style="text-align: right;" class="cell-mono">₹${r.rate.toFixed(2)}</td>
+                  <td style="text-align: center;">
+                    <button type="button" class="btn btn-xs btn-primary" ${r.stock <= 0 ? 'disabled style="opacity:0.45;"' : ''} onclick="window.BillingModule.addCounterSaleItem('${r.item.id}')">+ Add</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    window.State.showModal({ title: 'Add Counter Sale Item', contentHtml, maxWidth: '720px' });
+  },
+
+  addCounterSaleItem(itemId) {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED') return;
+    const allItems = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('items') || []) : [];
+    const item = allItems.find(i => i.id === itemId || i.code === itemId);
+    if (!item) return;
+    const plantId = sale.plant_id || 'PLANT-01';
+    const balances = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
+    const itemBal = balances.find(b => (b.item_id === item.id || b.item_code === item.code) && (!plantId || b.plant_id === plantId) && Number(b.available || b.on_hand || 0) > 0);
+    const rate = Number(item.counter_sale_price || item.workshop_sale_price || item.sale_price || item.mrp || 0);
+
+    const existing = sale.items.find(x => x.item_id === item.id || x.code === item.code);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      sale.items.push({
+        id: 'CSI-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        item_id: item.id,
+        code: item.code,
+        name: item.name,
+        type: 'PART',
+        qty: 1,
+        rate: rate,
+        batch_no: itemBal ? (itemBal.batch_number || itemBal.batch_no || '') : '',
+        expiry_date: itemBal ? (itemBal.expiry_date || itemBal.exp_date || '') : '',
+        discount_type: 'AMOUNT',
+        discount_value: 0,
+        discount_amount: 0
+      });
+    }
+    this.recalculateBillTotals(sale);
+    if (!sale._isNewUnsaved) { window.DB.upsert('counterSales', sale); window.DB.saveData(); }
+    window.State.closeModal();
+    this.refresh();
+  },
+
+  finalizeCounterSale() {
+    const sale = this.getActiveCounterSale();
+    if (!sale || sale.status === 'FINALIZED') return;
+    if (!Array.isArray(sale.items) || sale.items.length === 0) {
+      window.State.showToast('Please add at least one item before finalizing Counter Sale.', 'warning');
+      return;
+    }
+    if (!this.validateDocBatchAndExpiry(sale, 'Counter Sale')) return;
+    if (!this.validateDocTgpDiscounts(sale)) return;
+
+    this.recalculateBillTotals(sale);
+    const allSales = window.DB.getAll('counterSales') || [];
+    const plant = (window.DB.getAll('plants') || []).find(p => p.id === sale.plant_id);
+    const brCode = (plant && (plant.branch_code || plant.code)) || 'MSC1';
+    const seq = String(allSales.filter(s => s.status === 'FINALIZED').length + 1).padStart(6, '0');
+    sale.invoice_no = `CS/${brCode}/${new Date().getFullYear()}/${seq}`;
+    sale.status = 'FINALIZED';
+    sale._isNewUnsaved = false;
+    sale.amount_paid = sale.net_payable;
+    sale.amount_received = sale.net_payable;
+    sale.balance_due = 0;
+    sale.finalized_at = new Date().toISOString();
+
+    // Deduct stock from inventoryBalances
+    const balances = window.DB.getAll('inventoryBalances') || [];
+    sale.items.forEach(it => {
+      let rem = Number(it.qty || 1);
+      balances.forEach(b => {
+        if (rem <= 0) return;
+        if ((b.item_id === it.item_id || b.item_code === it.code) && (!sale.plant_id || b.plant_id === sale.plant_id)) {
+          const avail = Number(b.available !== undefined ? b.available : (b.on_hand || 0));
+          if (avail > 0) {
+            const take = Math.min(avail, rem);
+            b.available = Number((avail - take).toFixed(2));
+            if (b.on_hand !== undefined) b.on_hand = Number((Math.max(0, Number(b.on_hand) - take)).toFixed(2));
+            rem -= take;
+          }
+        }
+      });
+    });
+
+    window.DB.upsert('counterSales', sale);
+    window.DB.saveData();
+    this._activeCounterSale = null;
+    this.activeCounterSaleId = sale.id;
+    window.State.showToast(`Counter Sale ${sale.invoice_no} finalized (₹${sale.net_payable.toLocaleString('en-IN')})`, 'success');
+    this.refresh();
+  },
+
+  printCounterSaleReceipt(saleId) {
+    const allSales = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('counterSales') || []) : [];
+    const sale = allSales.find(s => s.id === saleId) || this.getActiveCounterSale();
+    if (!sale) return;
+    const rowsHtml = (sale.items || []).map((it, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${it.code}</td>
+        <td>${it.name}</td>
+        <td>${it.batch_no || '—'}</td>
+        <td style="text-align:center;">${it.qty}</td>
+        <td style="text-align:right;">₹${Number(it.rate || 0).toFixed(2)}</td>
+        <td style="text-align:right;">-₹${Number(it.discount_amount || 0).toFixed(2)}</td>
+        <td style="text-align:right;">₹${Number(it.tax_amount || 0).toFixed(2)}</td>
+        <td style="text-align:right;">₹${Number(it.taxable_amount || it.amount || 0).toFixed(2)}</td>
+      </tr>`).join('');
+    this.printDocumentA4({
+      title: 'Counter Sale - ' + (sale.invoice_no || sale.id),
+      contentHtml: `<div style="padding: 20px; font-family: sans-serif;">
+        <h2 style="margin:0 0 6px 0;">COUNTER SALE INVOICE</h2>
+        <p style="margin:2px 0;"><strong>Invoice No:</strong> ${sale.invoice_no} &nbsp;|&nbsp; <strong>Date:</strong> ${window.formatDate ? window.formatDate(sale.date) : sale.date}</p>
+        <p style="margin:2px 0 12px 0;"><strong>Customer:</strong> ${sale.customer_name || 'Walk-in'} ${sale.customer_mobile ? '(' + sale.customer_mobile + ')' : ''} ${sale.vehicle_reg_no ? '| Reg: ' + sale.vehicle_reg_no : ''}</p>
+        <table border="1" cellspacing="0" cellpadding="6" style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead><tr><th>#</th><th>Code</th><th>Item</th><th>Batch</th><th>Qty</th><th>Rate</th><th>Disc</th><th>Tax</th><th>Amount</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div style="margin-top:14px; text-align:right; font-size:13px;">
+          <div>Gross Amount: ₹${Number(sale.gross_amount || 0).toFixed(2)}</div>
+          <div>Discount: -₹${Number(sale.discount_amount || 0).toFixed(2)}</div>
+          <div>Taxable Value: ₹${Number(sale.taxable_amount || 0).toFixed(2)}</div>
+          <div>CGST (${Number(sale.cgst_rate || 0)}%): ₹${Number(sale.cgst_amount || 0).toFixed(2)} | SGST (${Number(sale.sgst_rate || 0)}%): ₹${Number(sale.sgst_amount || 0).toFixed(2)}</div>
+          <div>Round-off: ${Number(sale.round_off || 0) >= 0 ? '+' : '-'}₹${Math.abs(Number(sale.round_off || 0)).toFixed(2)}</div>
+          <div style="font-size:16px; font-weight:800; margin-top:4px;">NET PAYABLE: ₹${Number(sale.net_payable || 0).toFixed(2)} (${sale.payment_mode || 'Cash'})</div>
+        </div>
+      </div>`
+    });
+  },
+
+  renderCounterSaleTab() {
+    const activeSale = this.getActiveCounterSale();
+    const activeFac = this.getDashboardFacilityFilter();
+    const allSales = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('counterSales') || []) : [];
+    const facSales = allSales.filter(s => activeFac === 'ALL' || !s.plant_id || s.plant_id === activeFac);
+
+    if (!activeSale) {
+      return `
+        <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 12px;">
+          <div class="card" style="padding: 14px 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+              <div>
+                <h3 style="margin: 0; font-size: 16px; font-weight: 800;">🛒 Counter Sale (OTC)</h3>
+                <div style="font-size: 12px; color: var(--text-muted);">Walk-in &amp; over-the-counter spare parts / lubricants sales</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-primary" style="font-weight: 700;" onclick="window.BillingModule.createNewCounterSale()">+ New Counter Sale</button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" style="width: 100%; font-size: 12.5px;">
+                <thead>
+                  <tr>
+                    <th>Invoice #</th>
+                    <th>Date</th>
+                    <th>Customer &amp; Mobile</th>
+                    <th>Items</th>
+                    <th style="text-align: right;">Gross (₹)</th>
+                    <th style="text-align: right;">Discount (₹)</th>
+                    <th style="text-align: right;">Tax (₹)</th>
+                    <th style="text-align: right;">Net Payable (₹)</th>
+                    <th>Mode</th>
+                    <th>Status</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${facSales.length === 0 ? `
+                    <tr><td colspan="11" style="text-align: center; padding: 28px; color: var(--text-muted);">No counter sales yet. Click <strong>+ New Counter Sale</strong> to start.</td></tr>
+                  ` : facSales.slice().reverse().map(s => `
+                    <tr style="cursor: pointer;" onclick="if(!event.target.closest('button')) window.BillingModule.openCounterSale('${s.id}')">
+                      <td class="cell-mono" style="font-weight: 700; color: var(--primary-300);">${s.invoice_no || s.id}</td>
+                      <td>${window.formatDate ? window.formatDate(s.date) : s.date}</td>
+                      <td><strong>${s.customer_name || 'Walk-in'}</strong>${s.customer_mobile ? `<div style="font-size:11px; color:var(--text-muted);">${s.customer_mobile}</div>` : ''}</td>
+                      <td>${(s.items || []).length} Items</td>
+                      <td style="text-align: right;" class="cell-mono">₹${Number(s.gross_amount || 0).toFixed(2)}</td>
+                      <td style="text-align: right;" class="cell-mono">-₹${Number(s.discount_amount || 0).toFixed(2)}</td>
+                      <td style="text-align: right;" class="cell-mono">₹${Number(s.total_tax || 0).toFixed(2)}</td>
+                      <td style="text-align: right; font-weight: 700;" class="cell-mono">₹${Number(s.net_payable || 0).toFixed(2)}</td>
+                      <td>${s.payment_mode || 'Cash'}</td>
+                      <td><span class="badge ${s.status === 'FINALIZED' ? 'badge-success' : 'badge-warning'}" style="font-size: 10.5px;">${s.status || 'DRAFT'}</span></td>
+                      <td style="text-align: right; white-space: nowrap;">
+                        <button type="button" class="btn btn-xs btn-ghost" onclick="window.BillingModule.openCounterSale('${s.id}')">👁️</button>
+                        <button type="button" class="btn btn-xs btn-ghost" onclick="window.BillingModule.printCounterSaleReceipt('${s.id}')">🖨️</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const isFinalized = activeSale.status === 'FINALIZED';
+    const items = activeSale.items || [];
+    const discScope = (activeSale.discount_scope || 'BILL').toUpperCase();
+    const discType = (activeSale.discount_type || 'AMOUNT').toUpperCase();
+    const discVal = activeSale.discount_value || 0;
+    const subtotal = Number(activeSale.gross_amount !== undefined ? activeSale.gross_amount : (activeSale.subtotal || 0));
+    const discount = Number(activeSale.discount_amount || 0);
+    const taxable = Number(activeSale.taxable_amount || 0);
+
+    return `
+      <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 10px;">
+        <div class="card" style="padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <strong style="font-size: 15px;">🛒 Counter Sale</strong>
+            <span class="badge ${isFinalized ? 'badge-success' : 'badge-warning'}">${isFinalized ? 'Finalized' : 'Draft'}</span>
+            <span class="cell-mono" style="color: var(--primary-300); font-weight: 700;">${activeSale.invoice_no}</span>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-sm btn-ghost" onclick="window.BillingModule.backToCounterSaleQueue()">← Back to List</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.BillingModule.createNewCounterSale()">+ New Counter Sale</button>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 12px 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+          <div>
+            <label class="form-label" style="font-size: 11px; font-weight: 700;">Customer Name</label>
+            <input type="text" class="form-control form-control-sm" ${isFinalized ? 'disabled' : ''} value="${(activeSale.customer_name || '').replace(/"/g, '&quot;')}" onchange="window.BillingModule.updateCounterSaleField('customer_name', this.value)" />
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 11px; font-weight: 700;">Mobile Number</label>
+            <input type="text" class="form-control form-control-sm cell-mono" ${isFinalized ? 'disabled' : ''} value="${activeSale.customer_mobile || ''}" placeholder="10-digit mobile" onchange="window.BillingModule.updateCounterSaleField('customer_mobile', this.value)" />
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 11px; font-weight: 700;">Vehicle Reg No (Optional)</label>
+            <input type="text" class="form-control form-control-sm cell-mono" ${isFinalized ? 'disabled' : ''} value="${activeSale.vehicle_reg_no || ''}" placeholder="MH12AB1234" onchange="window.BillingModule.updateCounterSaleField('vehicle_reg_no', this.value.toUpperCase())" />
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 11px; font-weight: 700;">Payment Mode</label>
+            <select class="form-control form-control-sm" ${isFinalized ? 'disabled' : ''} onchange="window.BillingModule.updateCounterSaleField('payment_mode', this.value)">
+              <option value="Cash" ${activeSale.payment_mode === 'Cash' ? 'selected' : ''}>Cash</option>
+              <option value="UPI" ${activeSale.payment_mode === 'UPI' ? 'selected' : ''}>UPI</option>
+              <option value="Card" ${activeSale.payment_mode === 'Card' ? 'selected' : ''}>Card</option>
+              <option value="Bank Transfer" ${activeSale.payment_mode === 'Bank Transfer' ? 'selected' : ''}>Bank Transfer</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 12px 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-size: 13.5px; font-weight: 800;">Counter Sale Items (${items.length})</span>
+            ${!isFinalized ? '<button type="button" class="btn btn-sm btn-secondary" onclick="window.BillingModule.showCounterSaleAddItemModal()">+ Add Item</button>' : ''}
+          </div>
+          <div class="table-responsive" style="border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);">
+            <table class="data-table" style="width: 100%; font-size: 12px;">
+              <thead>
+                <tr>
+                  <th style="width:35px; text-align:center;">#</th>
+                  <th>Code</th>
+                  <th>Item</th>
+                  <th>Batch / Lot #</th>
+                  <th>Expiry</th>
+                  <th style="text-align:center;">Qty</th>
+                  <th style="text-align:right;">Rate (₹)</th>
+                  <th style="text-align:right;">Discount</th>
+                  <th style="text-align:right;">Tax (₹)</th>
+                  <th style="text-align:right;">Amount (₹)</th>
+                  ${!isFinalized ? '<th style="width:40px; text-align:center;">Act</th>' : ''}
+                </tr>
+              </thead>
+              <tbody>
+                ${items.length === 0 ? `
+                  <tr><td colspan="${!isFinalized ? 11 : 10}" style="text-align:center; padding: 20px; color: var(--text-muted);">No items added yet. Click <strong>+ Add Item</strong> above.</td></tr>
+                ` : items.map((it, idx) => {
+                  const lt = this.getLineItemTaxDisplay(it, activeSale);
+                  const tgpInfo = this.getLineItemTgpInfo(it, activeSale);
+                  const dType = (it.discount_type || 'AMOUNT').toUpperCase();
+                  const dVal = it.discount_value || 0;
+                  const dAmt = Number(it.discount_amount || 0);
+                  return `
+                    <tr>
+                      <td style="text-align:center;">${idx + 1}</td>
+                      <td class="cell-mono" style="font-weight:700; color:var(--primary-300);">${it.code}</td>
+                      <td style="font-weight:600;">${it.name}</td>
+                      <td class="cell-mono">${it.batch_no || '—'}</td>
+                      <td class="cell-mono">${it.expiry_date || '—'}</td>
+                      <td style="text-align:center;">
+                        ${isFinalized ? it.qty : `<input type="number" min="1" max="999999" step="1" class="form-control form-control-sm cell-mono" style="width:55px; margin:0 auto; text-align:center;" value="${it.qty}" onkeydown="return window.BillingModule.onWholeQtyKeyDown(event)" oninput="window.BillingModule.sanitizeWholeQtyInput(this, 999999)" onchange="window.BillingModule.updateCounterSaleItemQty('${it.id}', this.value)" />`}
+                      </td>
+                      <td style="text-align:right;">
+                        ${isFinalized ? '₹' + Number(it.rate).toFixed(2) : `<input type="number" min="0" max="9999999.99" step="0.01" class="form-control form-control-sm cell-mono" style="width:82px; margin-left:auto; text-align:right;" value="${it.rate}" onkeydown="return window.BillingModule.onDecimalKeyDown(event)" oninput="window.BillingModule.sanitizeDecimalInput(this, 9999999.99)" onchange="window.BillingModule.updateCounterSaleItemRate('${it.id}', this.value)" />`}
+                      </td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        ${discScope !== 'LINE' ? `<span style="color:var(--text-muted);">—</span>${tgpInfo.badgeHtml}` : (isFinalized ? `-₹${dAmt.toFixed(2)}${tgpInfo.badgeHtml}` : `
+                          <div><div style="display:inline-flex; align-items:center; gap:3px;">
+                            <button type="button" class="btn btn-xs ${dType === 'AMOUNT' ? 'btn-primary' : 'btn-ghost'}" ${tgpInfo.isLocked ? 'disabled' : ''} style="padding:1px 4px; font-size:10px;" onclick="window.BillingModule.setCounterSaleItemDiscountType('${it.id}','AMOUNT')">₹</button>
+                            <button type="button" class="btn btn-xs ${dType === 'PERCENT' ? 'btn-primary' : 'btn-ghost'}" ${tgpInfo.isLocked ? 'disabled' : ''} style="padding:1px 4px; font-size:10px;" onclick="window.BillingModule.setCounterSaleItemDiscountType('${it.id}','PERCENT')">%</button>
+                            <input type="number" min="0" max="${dType === 'PERCENT' ? tgpInfo.maxDiscountPct : Number((((Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0) * tgpInfo.maxDiscountPct) / 100).toFixed(2))}" step="0.01" class="form-control form-control-sm cell-mono" ${tgpInfo.isLocked ? 'disabled style="opacity:0.45; cursor:not-allowed;"' : ''} style="width:58px; text-align:right;" value="${tgpInfo.isLocked ? 0 : dVal}" onkeydown="return window.BillingModule.onDecimalKeyDown(event)" oninput="window.BillingModule.sanitizeDecimalInput(this, ${dType === 'PERCENT' ? tgpInfo.maxDiscountPct : Number((((Number(it.gross_amount !== undefined ? it.gross_amount : it.amount) || 0) * tgpInfo.maxDiscountPct) / 100).toFixed(2))})" onchange="window.BillingModule.updateCounterSaleItemDiscount('${it.id}', this.value)" />
+                          </div>${tgpInfo.badgeHtml}</div>
+                        `)}
+                      </td>
+                      <td style="text-align:right;" class="cell-mono">₹${lt.taxAmount.toFixed(2)}${lt.rate > 0 ? ` <span style="font-size:10px; color:var(--text-muted);">(${lt.rate}%)</span>` : ''}</td>
+                      <td style="text-align:right; font-weight:700;" class="cell-mono">₹${Number(it.taxable_amount !== undefined ? it.taxable_amount : it.amount).toFixed(2)}</td>
+                      ${!isFinalized ? `<td style="text-align:center;"><button type="button" class="btn btn-ghost btn-xs" style="color:var(--color-danger);" onclick="window.BillingModule.removeCounterSaleItem('${it.id}', ${idx})">✕</button></td>` : ''}
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end;">
+          <div class="card" style="width: 100%; max-width: 460px; padding: 12px 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <strong style="font-size: 13px;">📊 Counter Sale Summary</strong>
+              ${!isFinalized ? `
+                <div class="btn-group" style="display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 4px; overflow: hidden; height: 22px;">
+                  <button type="button" class="btn btn-xs ${discScope === 'BILL' ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 8px; font-size: 10.5px; font-weight: 700; border-radius: 0;" onclick="window.BillingModule.setCounterSaleDiscountScope('BILL')">Bill-wise</button>
+                  <button type="button" class="btn btn-xs ${discScope === 'LINE' ? 'btn-primary' : 'btn-ghost'}" style="padding: 1px 8px; font-size: 10.5px; font-weight: 700; border-radius: 0;" onclick="window.BillingModule.setCounterSaleDiscountScope('LINE')">Line-wise</button>
+                </div>
+              ` : ''}
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px;">
+              <div style="display: flex; justify-content: space-between;"><span>Gross Amount:</span><span class="cell-mono font-bold">₹${subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <span>Discount:</span>
+                  ${!isFinalized && discScope === 'BILL' ? `
+                    <div class="btn-group" style="display:inline-flex; border:1px solid var(--border-subtle); border-radius:4px; overflow:hidden; height:22px;">
+                      <button type="button" class="btn btn-xs ${discType === 'AMOUNT' ? 'btn-primary' : 'btn-ghost'}" style="padding:1px 7px; font-size:11px; font-weight:700;" onclick="window.BillingModule.setCounterSaleDiscountType('AMOUNT')">₹</button>
+                      <button type="button" class="btn btn-xs ${discType === 'PERCENT' ? 'btn-primary' : 'btn-ghost'}" style="padding:1px 7px; font-size:11px; font-weight:700;" onclick="window.BillingModule.setCounterSaleDiscountType('PERCENT')">%</button>
+                    </div>
+                  ` : ''}
+                </div>
+                <div>
+                  ${(isFinalized || discScope === 'LINE') ? `<span class="cell-mono font-bold">-₹${discount.toFixed(2)} ${discScope === 'LINE' ? '(Line-wise)' : ''}</span>` : `
+                    <span id="cs-discount-hint" class="cell-mono" style="font-size:11px; color:var(--text-muted); margin-right:6px;"></span>
+                    <input type="number" min="0" max="${discType === 'PERCENT' ? '100' : ''}" step="any" class="form-control form-control-sm cell-mono" style="width:85px; display:inline-block; text-align:right; font-weight:700;" value="${discVal}" oninput="window.BillingModule.updateCounterSaleDiscount(this.value)" onchange="window.BillingModule.updateCounterSaleDiscount(this.value)" />
+                  `}
+                </div>
+              </div>
+              <div style="display: flex; justify-content: space-between; color: var(--text-muted);"><span>Taxable Value:</span><span id="cs-taxable-display" class="cell-mono">₹${taxable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>
+              ${!isFinalized ? `
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span style="font-size: 11.5px; color: var(--text-secondary);">Parts GST %:</span>
+                <select class="form-control form-control-sm" style="width: auto; font-size: 11px; padding: 2px 6px;" onchange="window.BillingModule.updateCounterSaleComponentGst(this.value)">
+                  ${(window.DB && typeof window.DB.renderTaxSelectOptions === 'function') ? window.DB.renderTaxSelectOptions(activeSale.parts_gst_rate !== undefined ? activeSale.parts_gst_rate : '', true, 'Default (Item Master)', activeSale.plant_id) : '<option value="">Default</option>'}
+                </select>
+              </div>` : ''}
+              <div style="display: flex; justify-content: space-between;"><span>CGST / SGST:</span><span id="cs-cgst-sgst-display" class="cell-mono">₹${Number(activeSale.cgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} / ₹${Number(activeSale.sgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>
+              <div style="display: flex; justify-content: space-between; color: var(--text-muted);"><span>Round-off:</span><span id="cs-roundoff-display" class="cell-mono">${Number(activeSale.round_off || 0) >= 0 ? '+' : '-'}₹${Math.abs(Number(activeSale.round_off || 0)).toFixed(2)}</span></div>
+              <div style="border-top: 1.5px solid var(--border-medium); padding-top: 6px; margin-top: 4px; display: flex; justify-content: space-between; align-items: center;">
+                <strong style="font-size: 14.5px;">NET PAYABLE:</strong>
+                <strong id="cs-net-payable-display" class="cell-mono" style="font-size: 19px; color: var(--primary-300);">₹${Number(activeSale.net_payable || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
+              </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+              ${isFinalized
+                ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.BillingModule.printCounterSaleReceipt('${activeSale.id}')">🖨️ Print Counter Sale Invoice</button>`
+                : `<button type="button" class="btn btn-sm btn-success" style="font-weight: 700;" onclick="window.BillingModule.finalizeCounterSale()">✅ Finalize &amp; Collect Payment</button>`}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
   }
 };

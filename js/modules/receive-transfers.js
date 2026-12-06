@@ -5,9 +5,11 @@
 
 window.ReceiveTransfersModule = {
   _activeTab: 'PENDING',
+  _storeFilter: 'ALL',
   _editingReceiptId: null,
   _search: '',
   _fromDate: '',
+  _toDate: '',
   getTodayDateStr() {
     const d = new Date();
     const y = d.getFullYear();
@@ -31,12 +33,19 @@ window.ReceiveTransfersModule = {
     this.render();
   },
 
+  clearDateFilter() {
+    this.setAllDatesFilter();
+  },
+
   render(container) {
     if (container) this.container = container;
     const target = this.container || document.getElementById('view-container') || document.getElementById('main-content');
     if (!target) return;
 
-    if (!this._fromDate && this._fromDate !== 'ALL') this._fromDate = this.getTodayDateStr();
+    if (!this._fromDate && this._fromDate !== 'ALL') {
+      const tStr = this.getTodayDateStr();
+      this._fromDate = tStr ? `${tStr.slice(0, 8)}01` : tStr;
+    }
     if (!this._toDate && this._toDate !== 'ALL') this._toDate = this.getTodayDateStr();
     const displayFrom = this._fromDate === 'ALL' ? '' : this._fromDate;
     const displayTo = this._toDate === 'ALL' ? '' : this._toDate;
@@ -44,10 +53,10 @@ window.ReceiveTransfersModule = {
     const plantId = window.State.currentPlantId;
     const allTransfers = window.DB.getAll('stockTransfers') || [];
     
-    // Filter transfers by destination plant (or source plant if ALL)
+    // Filter transfers strictly by destination facility (To Facility) so sending facility cannot receive its own outgoing transfer
     const transfers = allTransfers.filter(t => {
       if (!window.DB.isPlantActive(t.source_plant_id) || !window.DB.isPlantActive(t.dest_plant_id)) return false;
-      return plantId === 'ALL' || t.dest_plant_id === plantId || t.source_plant_id === plantId;
+      return plantId === 'ALL' || t.dest_plant_id === plantId;
     });
 
     const plants = window.DB.getActivePlants() || [];
@@ -62,12 +71,15 @@ window.ReceiveTransfersModule = {
 
     const searchLower = (this._search || '').toLowerCase().trim();
     const filtered = transfers.filter(t => {
-      if (this._storeFilter !== 'ALL' && (t.dest_warehouse_id || '') !== this._storeFilter) return false;
+      if (this._storeFilter && this._storeFilter !== 'ALL' && (t.dest_warehouse_id || '') !== this._storeFilter) return false;
 
       const rawDate = t.dispatched_at || t.created_at || '';
       let isoDate = '';
       if (rawDate) {
-        try { isoDate = new Date(rawDate).toISOString().split('T')[0]; } catch(e) { isoDate = String(rawDate).slice(0, 10); }
+        try {
+          const dt = new Date(rawDate);
+          isoDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        } catch(e) { isoDate = String(rawDate).slice(0, 10); }
       }
       if (this._fromDate && this._fromDate !== 'ALL' && isoDate && isoDate < this._fromDate) return false;
       if (this._toDate && this._toDate !== 'ALL' && isoDate && isoDate > this._toDate) return false;
@@ -98,18 +110,46 @@ window.ReceiveTransfersModule = {
     target.innerHTML = `
       ${window.renderInventoryLogisticsTabs ? window.renderInventoryLogisticsTabs('#/receive-transfers') : ''}
       
-      <div class="content-card">
-        <!-- Header Toolbar with Master Name, Count Badge & Filters (Matching Manufacturer Master) -->
-        <!-- Header Toolbar with Master Title, Count Badge & Inline Filters on a Single Line -->
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--border-subtle, #e2e8f0);">
-          <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-            <span style="font-size: 15px; font-weight: 700; color: var(--text-primary); white-space: nowrap;">Receive Stock Transfer</span>
-            <span class="badge badge-primary" style="font-size: 11px; white-space: nowrap;">${filtered.length} of ${transfers.length} Transfers</span>
+      <div class="content-card" style="margin-top: 0; border-top: none; border-top-left-radius: 0; border-top-right-radius: 0;">
+        <!-- Master Header: Title, Controls, Search & Filter -->
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--border-subtle); margin: 0;">
+          <div>
+            <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+              <span>Receive Stock Transfer</span>
+            </div>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <!-- Date Range Filter (From Date & To Date) -->
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">From:</span>
+                <input 
+                  type="date" 
+                  id="rcv-from-date"
+                  class="form-control form-control-sm" 
+                  style="width: 125px; height: 28px; font-size: 11.5px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" 
+                  value="${displayFrom}" 
+                  title="Filter by Dispatch Date From (Default: Today)"
+                  onchange="window.ReceiveTransfersModule.onFromDateChange(this.value)"
+                />
+              </div>
+              <div style="display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px;">
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">To:</span>
+                <input 
+                  type="date" 
+                  id="rcv-to-date"
+                  class="form-control form-control-sm" 
+                  style="width: 125px; height: 28px; font-size: 11.5px; padding: 2px 4px; border: none; background: transparent; color: var(--text-primary);" 
+                  value="${displayTo}" 
+                  title="Filter by Dispatch Date To (Default: Today)"
+                  onchange="window.ReceiveTransfersModule.onToDateChange(this.value)"
+                />
+              </div>
+            </div>
+
             <!-- Receipt Status Filter Dropdown -->
-            <select id="rcv-status-dropdown" class="filter-select form-control form-control-sm" onchange="window.ReceiveTransfersModule.switchTab(this.value)" style="width: auto; height: 32px; font-size: 12px; margin: 0; padding: 2px 8px; cursor: pointer;">
+            <select id="rcv-status-dropdown" class="form-control form-control-sm" onchange="window.ReceiveTransfersModule.switchTab(this.value)" style="width: auto; min-width: 140px;">
               <option value="PENDING" ${this._activeTab === 'PENDING' ? 'selected' : ''}>Pending Inward (${pendingCount})</option>
               <option value="PARTIAL" ${this._activeTab === 'PARTIAL' ? 'selected' : ''}>Partially Received (${partialCount})</option>
               <option value="COMPLETED" ${this._activeTab === 'COMPLETED' ? 'selected' : ''}>Completed Receipts (${completedCount})</option>
@@ -118,58 +158,32 @@ window.ReceiveTransfersModule = {
             </select>
 
             <!-- Destination Store Filter -->
-            <select id="rcv-store-filter" class="filter-select form-control form-control-sm" onchange="window.ReceiveTransfersModule.onStoreFilterChange(this.value)" style="width: auto; max-width: 150px; height: 32px; font-size: 12px; margin: 0; padding: 2px 8px;">
+            <select id="rcv-store-filter" class="form-control form-control-sm" onchange="window.ReceiveTransfersModule.onStoreFilterChange(this.value)" style="width: auto; min-width: 140px;">
               <option value="ALL" ${this._storeFilter === 'ALL' ? 'selected' : ''}>All Destination Stores</option>
               ${destWarehouses.map(w => `<option value="${w.id}" ${this._storeFilter === w.id ? 'selected' : ''}>${w.name}</option>`).join('')}
             </select>
 
-            <!-- From Date -->
-            <div style="display: flex; align-items: center; gap: 4px; white-space: nowrap;">
-              <span style="font-size: 11.5px; font-weight: 600; color: var(--text-secondary);">From Date:</span>
-              <input type="date" id="rcv-from-date" class="filter-input form-control form-control-sm" style="height: 32px; font-size: 11.5px; margin: 0; padding: 2px 6px; width: 120px;" value="${displayFrom}" onchange="window.ReceiveTransfersModule.onFromDateChange(this.value)" title="Filter by Dispatch Date From (Default: Today)">
-            </div>
-
-            <!-- To Date -->
-            <div style="display: flex; align-items: center; gap: 4px; white-space: nowrap;">
-              <span style="font-size: 11.5px; font-weight: 600; color: var(--text-secondary);">To Date:</span>
-              <input type="date" id="rcv-to-date" class="filter-input form-control form-control-sm" style="height: 32px; font-size: 11.5px; margin: 0; padding: 2px 6px; width: 120px;" value="${displayTo}" onchange="window.ReceiveTransfersModule.onToDateChange(this.value)" title="Filter by Dispatch Date To (Default: Today)">
-            </div>
-
-            <div style="display: inline-flex; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; height: 32px;">
-              <button 
-                type="button" 
-                class="btn btn-xs ${(this._fromDate === this.getTodayDateStr() && this._toDate === this.getTodayDateStr()) ? 'btn-primary' : 'btn-ghost'}" 
-                style="padding: 0 8px; font-size: 11px; border-radius: 0; font-weight: 600; height: 30px;"
-                onclick="window.ReceiveTransfersModule.setTodayFilter()"
-                title="Show Today's Transfers"
-              >Today</button>
-              <button 
-                type="button" 
-                class="btn btn-xs ${(this._fromDate === 'ALL' || (!this._fromDate && !this._toDate)) ? 'btn-primary' : 'btn-ghost'}" 
-                style="padding: 0 8px; font-size: 11px; border-radius: 0; font-weight: 600; height: 30px;"
-                onclick="window.ReceiveTransfersModule.setAllDatesFilter()"
-                title="Show All Dates"
-              >All</button>
-            </div>
-
-            <!-- Search Input with Magnifier Icon -->
-            <div style="position: relative; width: 180px;">
-              <span style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-muted); pointer-events: none;">🔍</span>
+            <!-- Search Input -->
+            <div style="position: relative; min-width: 180px; max-width: 230px;">
+              <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-muted); pointer-events: none;">🔍</span>
               <input 
                 type="text" 
                 id="rcv-search" 
                 class="form-control form-control-sm" 
-                style="padding-left: 28px !important; padding-right: 8px !important; height: 32px; font-size: 12px; margin: 0; width: 100%;" 
+                style="padding-left: 32px !important; padding-right: 28px !important;" 
                 placeholder="Search transfer #, vehicle..." 
                 value="${this._search || ''}" 
                 oninput="window.ReceiveTransfersModule.onSearchInput(this.value)" 
                 onkeydown="if(event.key==='Enter') window.ReceiveTransfersModule.filterTable()"
               />
+              ${this._search ? `
+                <button type="button" onclick="window.ReceiveTransfersModule.onSearchInput(''); window.ReceiveTransfersModule.filterTable();" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12px;" title="Clear search">✕</button>
+              ` : ''}
             </div>
 
             <!-- Reset Button -->
-            <button type="button" class="btn btn-secondary btn-sm" onclick="window.ReceiveTransfersModule.resetFilters()" title="Reset Filters" style="height: 32px; padding: 0 10px; font-size: 12px; white-space: nowrap;">
-              Reset
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.ReceiveTransfersModule.resetFilters()" title="Reset Filters" style="display: inline-flex; align-items: center; gap: 4px;">
+              <span>Reset</span>
             </button>
           </div>
         </div>
@@ -191,12 +205,22 @@ window.ReceiveTransfersModule = {
                 <th style="text-align: right; width: 95px;">Received</th>
                 <th style="text-align: right; width: 95px;">Pending</th>
                 <th style="width: 120px; text-align: center;">Status</th>
-                <th style="min-width: 160px; text-align: center;">Action</th>
+                <th class="text-right" style="white-space: nowrap; min-width: 190px;">Actions</th>
               </tr>
             </thead>
             <tbody>
               ${paged.items.length === 0 ? `
-                <tr><td colspan="13" style="text-align:center; padding:36px; color:var(--text-muted);">No stock transfers awaiting receipt matching criteria.</td></tr>
+                <tr>
+                  <td colspan="13" style="text-align: center; padding: 36px 20px; color: var(--text-muted);">
+                    <div>No stock transfers awaiting receipt matching criteria.</div>
+                    ${transfers.length > 0 ? `
+                      <div style="font-size: 12px; margin-top: 6px;">
+                        There are ${transfers.length} transfer records in total. 
+                        <button type="button" class="btn btn-link btn-xs" style="text-decoration: underline; padding: 0; color: var(--primary-400, #38bdf8); cursor: pointer;" onclick="window.ReceiveTransfersModule.switchTab('ALL'); window.ReceiveTransfersModule.setAllDatesFilter();">View All Transfers</button>
+                      </div>
+                    ` : ''}
+                  </td>
+                </tr>
               ` : paged.items.map((t, idx) => {
                 const sPlant = window.DB.getById('plants', t.source_plant_id);
                 const dPlant = window.DB.getById('plants', t.dest_plant_id);
@@ -242,22 +266,36 @@ window.ReceiveTransfersModule = {
                       </span>
                       ${t.has_discrepancy ? `<div style="font-size: 10px; color: #ef4444; font-weight: 700; margin-top: 2px;">⚠️ Discrepancy</div>` : ''}
                     </td>
-                    <td>
-                      <div style="display:flex; gap:5px; align-items:center; justify-content:center; flex-wrap:nowrap;">
+                    <td class="text-right" style="white-space: nowrap;">
+                      <div style="display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end;">
+                        <!-- View Button -->
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.ReceiveTransfersModule.viewTransfer('${t.id}')" title="View Transfer Details">
+                          ${window.AppIcons ? window.AppIcons.svgView : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>'}
+                        </button>
+
+                        <!-- Edit Button (Opens Receive Modal if pending, or View Receipt History if completed) -->
+                        <button type="button" class="btn btn-icon btn-sm" onclick="${canReceive ? `window.ReceiveTransfersModule.openReceiveModal('${t.id}')` : `window.ReceiveTransfersModule.viewReceiptHistory('${t.id}')`}" title="${canReceive ? 'Inward / Receive Stock' : 'View Inward Receipt History'}" style="color: var(--primary-300, #38bdf8);">
+                          ${window.AppIcons ? window.AppIcons.svgEdit : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>'}
+                        </button>
+
+                        <!-- Print Button -->
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.ReceiveTransfersModule.printTransfer('${t.id}')" title="Print Inward Gate Pass / Transfer Document" style="color: #a855f7;">
+                          ${window.AppIcons && window.AppIcons.svgPrint ? window.AppIcons.svgPrint : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>'}
+                        </button>
+
+                        <!-- Delete Button -->
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.ReceiveTransfersModule.deleteTransferReceipt('${t.id}')" title="Delete Transfer / Revert Receipt" style="color: var(--color-danger, #ef4444);">
+                          ${window.AppIcons ? window.AppIcons.svgDelete : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>'}
+                        </button>
+
+                        <!-- Workflow Button -->
                         ${canReceive ? `
-                          <button class="btn btn-success btn-sm" onclick="window.ReceiveTransfersModule.openReceiveModal('${t.id}')" title="Receive Stock into Store" style="padding: 3px 10px; font-size: 11.5px; font-weight: 700;">
-                            📥 Receive
-                          </button>
-                        ` : ''}
-                        <button class="btn btn-secondary btn-sm" onclick="window.ReceiveTransfersModule.viewTransfer('${t.id}')" title="View Transfer Details" style="padding: 3px 8px; font-size: 11.5px;">
-                          View
-                        </button>
-                        <button class="btn btn-secondary btn-sm" onclick="window.ReceiveTransfersModule.viewReceiptHistory('${t.id}')" title="View Inward History & Discrepancies" style="padding: 3px 8px; font-size: 11.5px;">
-                          History
-                        </button>
-                        <button class="btn btn-secondary btn-sm" onclick="window.ReceiveTransfersModule.printTransfer('${t.id}')" title="Print Inward Gate Pass" style="padding: 3px 8px; font-size: 11.5px;">
-                          Print
-                        </button>
+                          <button type="button" class="btn btn-warning btn-xs" onclick="window.ReceiveTransfersModule.openReceiveModal('${t.id}')" title="Receive Stock into Store" style="height: 26px; padding: 0 8px; font-weight: 600;">📥 Receive</button>
+                        ` : (t.status === 'RECEIVED' ? `
+                          <button type="button" class="btn btn-success btn-xs" disabled title="Stock transfer received and completed" style="height: 26px; padding: 0 8px; font-weight: 600; cursor: default;">✓ Received</button>
+                        ` : `
+                          <button type="button" class="btn btn-secondary btn-xs" disabled style="height: 26px; padding: 0 8px; font-weight: 600; opacity: 0.5;">✓ Locked</button>
+                        `)}
                       </div>
                     </td>
                   </tr>
@@ -349,17 +387,37 @@ window.ReceiveTransfersModule = {
     const today = (window.DB && typeof window.DB.getTodayDateStr === 'function') ? window.DB.getTodayDateStr() : new Date().toLocaleDateString('en-CA');
     const receiptNo = `RTS-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`;
 
+    const allBalances = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
     const items = (t.items || []).map(i => {
       const itemObj = window.DB.getById('items', i.item_id) || {};
+      const srcBal = allBalances.find(b =>
+        b &&
+        (b.warehouse_id === t.source_warehouse_id || b.store_id === t.source_warehouse_id) &&
+        (b.item_id === i.item_id || b.item_code === (itemObj.code || i.code)) &&
+        String(b.batch_number || b.batch_no || 'DEFAULT').trim().toLowerCase() === String(i.batch_number || 'DEFAULT').trim().toLowerCase()
+      ) || {};
       const dispatched = Number(i.dispatched || i.requested || 0);
       const previouslyReceived = Number(i.received || 0);
       const pending = Math.max(0, dispatched - previouslyReceived);
+      const mappedTrfBin = (window.DB && typeof window.DB.resolveItemMappedBin === 'function')
+        ? window.DB.resolveItemMappedBin(itemObj || i.item_id || i.item_code, i.bin_id)
+        : { bin_id: i.bin_id || (itemObj && itemObj.bin_id) || '' };
+      const purchasePrice = Number(i.purchase_price ?? i.valuation_rate ?? srcBal.purchase_price ?? srcBal.valuation_rate ?? itemObj.cost_price ?? itemObj.purchase_price ?? 0) || 0;
+      const mrpVal = Number(i.mrp ?? i.sale_price ?? srcBal.mrp ?? srcBal.sale_price ?? itemObj.mrp ?? itemObj.sale_price ?? 0) || 0;
+      const expiryDate = i.expiry_date || srcBal.expiry_date || srcBal.exp_date || null;
+      const mfgDate = i.mfg_date || srcBal.mfg_date || null;
       return {
         ...i,
         name: itemObj.name || i.name || i.item_name || 'Material Item',
         code: itemObj.code || i.code || i.item_code || '',
         category: itemObj.category || 'Spare Part',
         uom: i.uom || itemObj.base_uom || 'PCS',
+        expiry_date: expiryDate,
+        mfg_date: mfgDate,
+        purchase_price: purchasePrice,
+        valuation_rate: purchasePrice,
+        mrp: mrpVal,
+        sale_price: mrpVal,
         dispatched_qty: dispatched,
         prev_received_qty: previouslyReceived,
         pending_qty: pending,
@@ -367,7 +425,7 @@ window.ReceiveTransfersModule = {
         accepted_qty: pending,
         short_qty: 0,
         damaged_qty: 0,
-        bin_id: 'BIN-RMS-A01-01',
+        bin_id: mappedTrfBin.bin_id || '',
         remarks: ''
       };
     });
@@ -431,7 +489,8 @@ window.ReceiveTransfersModule = {
                 <tr style="background:rgba(0,0,0,0.02);">
                   <th style="width:40px; text-align:center;">#</th>
                   <th style="min-width:180px;">Material Item</th>
-                  <th style="width:120px;">Batch / Lot</th>
+                  <th style="width:150px;">Batch / Expiry</th>
+                  <th style="width:120px; text-align:right;">Purchase / MRP</th>
                   <th style="width:65px;">UOM</th>
                   <th style="width:85px; text-align:right;">Dispatched</th>
                   <th style="width:85px; text-align:right;">Prev Recv</th>
@@ -507,7 +566,14 @@ window.ReceiveTransfersModule = {
           <b class="cell-strong">${item.code}</b>
           <div style="font-size:11px; color:var(--text-secondary);">${item.name}</div>
         </td>
-        <td class="cell-mono">${item.batch_number || 'DEFAULT'}</td>
+        <td>
+          <div class="cell-mono font-bold">${item.batch_number || 'DEFAULT'}</div>
+          ${item.expiry_date ? `<div style="font-size:10.5px; color:#f59e0b;">Exp: ${window.formatDate ? window.formatDate(item.expiry_date) : item.expiry_date}</div>` : '<div style="font-size:10.5px; color:var(--text-muted);">Exp: —</div>'}
+        </td>
+        <td class="cell-mono text-right" style="font-size:11px;">
+          <div>Pur: ₹${Number(item.purchase_price || item.valuation_rate || 0).toFixed(2)}</div>
+          <div style="color:var(--primary-300); font-weight:600;">MRP: ₹${Number(item.mrp || item.sale_price || 0).toFixed(2)}</div>
+        </td>
         <td>${item.uom}</td>
         <td class="cell-num text-right">${item.dispatched_qty}</td>
         <td class="cell-num text-right" style="color:var(--text-muted);">${item.prev_received_qty}</td>
@@ -551,13 +617,16 @@ window.ReceiveTransfersModule = {
           >
         </td>
         <td>
-          <input 
-            type="text" 
+          <select 
             class="form-control cell-mono" 
             id="rcv-bin-${idx}" 
-            value="${item.bin_id || 'BIN-RMS-A01-01'}" 
-            style="height:28px; font-size:11px;"
+            style="height:28px; font-size:11px; padding:2px 4px;"
           >
+            ${(window.DB && typeof window.DB.buildBinSelectOptionsHtml === 'function')
+              ? window.DB.buildBinSelectOptionsHtml(item.bin_id || '', null, '-- Select Bin --')
+              : `<option value="${item.bin_id || ''}">${item.bin_id || '-- Select Bin --'}</option>`
+            }
+          </select>
         </td>
         <td>
           <input 
@@ -690,6 +759,23 @@ window.ReceiveTransfersModule = {
       return;
     }
 
+    if (window.DB && typeof window.DB.validateStoreTransactionQty === 'function') {
+      for (const item of items) {
+        const acc = Number(item.accepted_qty || 0);
+        if (acc > 0) {
+          const qCheck = window.DB.validateStoreTransactionQty(t.dest_warehouse_id, 'STOCK_TRANSFER', acc, {
+            label: `Accepted Qty (${item.code || item.name || item.item_id})`,
+            uom: item.uom || 'NOS',
+            allowTrailingDotZero: true
+          });
+          if (!qCheck.valid) {
+            window.State.showToast(qCheck.error, 'error');
+            return;
+          }
+        }
+      }
+    }
+
     const receiptNo = document.getElementById('rcv-doc-num')?.textContent || `RTS-2026-${Date.now().toString().slice(-5)}`;
     const receiptDate = document.getElementById('rcv-actual-date')?.value || new Date().toISOString().split('T')[0];
     const receivingOfficer = document.getElementById('rcv-officer')?.value || 'Store Officer';
@@ -699,10 +785,16 @@ window.ReceiveTransfersModule = {
     // 1. Post Accepted Stock into Destination Warehouse (Inventory Ledger & Balances)
     items.forEach((item, idx) => {
       const accepted = Number(item.accepted_qty || 0);
-      const binId = document.getElementById(`rcv-bin-${idx}`)?.value || item.bin_id || 'BIN-RMS-A01-01';
+      const rawBin = document.getElementById(`rcv-bin-${idx}`)?.value || item.bin_id || '';
+      const resolvedTrfBin = (window.DB && typeof window.DB.resolveItemMappedBin === 'function')
+        ? window.DB.resolveItemMappedBin(item.item_id || item.code, rawBin)
+        : { bin_id: rawBin, bin_code: rawBin };
+      const binId = resolvedTrfBin.bin_id || '';
       const lineRemarks = document.getElementById(`rcv-rem-${idx}`)?.value || '';
 
       if (accepted > 0) {
+        const targetBatch = String(item.batch_number || 'DEFAULT').trim();
+        let addedViaDb = false;
         try {
           if (window.DB && typeof window.DB.addStock === 'function') {
             window.DB.addStock({
@@ -711,41 +803,87 @@ window.ReceiveTransfersModule = {
               binId: binId,
               itemId: item.item_id,
               itemCode: item.code,
-              batchNumber: item.batch_number || 'DEFAULT',
+              itemName: item.name,
+              uom: item.uom,
+              batchNumber: targetBatch,
               qty: accepted,
+              unitCost: Number(item.purchase_price || item.valuation_rate || 0) || 0,
+              purchasePrice: Number(item.purchase_price || item.valuation_rate || 0) || 0,
+              mrp: Number(item.mrp || item.sale_price || 0) || 0,
+              salePrice: Number(item.sale_price || item.mrp || 0) || 0,
+              mfgDate: item.mfg_date || null,
+              expiryDate: item.expiry_date || null,
               reason: `Transfer Inward Receipt ${receiptNo} for ${t.transfer_number}`
             });
+            addedViaDb = true;
           }
         } catch (err) {
           console.warn('DB.addStock note:', err);
         }
 
-        // Direct sync with inventoryBalances collection for safety
-        const balances = (window.DB && typeof window.DB.getAll === 'function') ? window.DB.getAll('inventoryBalances') : [];
-        let bal = balances.find(b => 
-          (b.warehouse_id === t.dest_warehouse_id) && 
-          (b.item_id === item.item_id || b.item_code === item.code) &&
-          (!item.batch_number || b.batch_number === item.batch_number)
-        );
+        if (!addedViaDb) {
+          // Fallback sync with inventoryBalances collection
+          const balances = (window.DB && typeof window.DB.getAll === 'function') ? window.DB.getAll('inventoryBalances') : [];
+          let bal = balances.find(b => 
+            (b.warehouse_id === t.dest_warehouse_id || b.store_id === t.dest_warehouse_id) && 
+            (b.item_id === item.item_id || b.item_code === item.code) &&
+            String(b.batch_number || b.batch_no || '').trim().toLowerCase() === targetBatch.toLowerCase()
+          );
 
-        if (bal) {
-          bal.on_hand = (Number(bal.on_hand) || 0) + accepted;
-          bal.available = (Number(bal.available) || 0) + accepted;
-        } else {
-          balances.push({
-            id: `BAL-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-            plant_id: t.dest_plant_id,
-            warehouse_id: t.dest_warehouse_id,
-            bin_id: binId,
-            item_id: item.item_id,
-            item_code: item.code,
-            batch_number: item.batch_number || 'DEFAULT',
-            on_hand: accepted,
-            available: accepted,
-            reserved: 0,
-            stock_status: 'AVAILABLE',
-            updated_at: new Date().toISOString()
-          });
+          if (bal) {
+            bal.on_hand = (Number(bal.on_hand) || 0) + accepted;
+            bal.available = (Number(bal.available) || 0) + accepted;
+            if (binId) {
+              bal.bin_id = binId;
+              bal.bin_code = resolvedTrfBin.bin_code || binId;
+            }
+          } else {
+            balances.push({
+              id: `BAL-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+              plant_id: t.dest_plant_id,
+              warehouse_id: t.dest_warehouse_id,
+              store_id: t.dest_warehouse_id,
+              bin_id: binId || null,
+              bin_code: resolvedTrfBin.bin_code || '',
+              item_id: item.item_id,
+              item_code: item.code,
+              item_name: item.name,
+              uom: item.uom || 'NOS',
+              batch_number: targetBatch,
+              batch_no: targetBatch,
+              on_hand: accepted,
+              available: accepted,
+              in_transit: 0,
+              reserved: 0,
+              valuation_rate: Number(item.purchase_price || item.valuation_rate || 0) || 0,
+              purchase_price: Number(item.purchase_price || item.valuation_rate || 0) || 0,
+              mrp: Number(item.mrp || item.sale_price || 0) || 0,
+              sale_price: Number(item.sale_price || item.mrp || 0) || 0,
+              mfg_date: item.mfg_date || null,
+              expiry_date: item.expiry_date || null,
+              stock_status: 'AVAILABLE',
+              updated_at: new Date().toISOString()
+            });
+          }
+        }
+
+        // Release transit hold and permanently deduct on-hand from source warehouse batch
+        try {
+          if (window.DB && typeof window.DB.deductItemStock === 'function' && t.source_warehouse_id) {
+            window.DB.deductItemStock({
+              itemId: item.item_id,
+              itemCode: item.code,
+              qty: accepted,
+              warehouseId: t.source_warehouse_id,
+              plantId: t.source_plant_id,
+              batchNumber: targetBatch,
+              docType: 'Invoice',
+              docNo: receiptNo,
+              isPermanent: true
+            });
+          }
+        } catch (err) {
+          console.warn('Source transit settlement note:', err);
         }
       }
 
@@ -930,7 +1068,9 @@ window.ReceiveTransfersModule = {
                       <td class="cell-num text-right" style="color:#f59e0b;">${r.total_short || 0}</td>
                       <td class="cell-num text-right" style="color:#ef4444;">${r.total_damaged || 0}</td>
                       <td style="text-align:center;">
-                        <button class="btn btn-secondary btn-sm" onclick="window.ReceiveTransfersModule.printReceiptDoc('${r.id}')" style="padding:2px 8px; font-size:11px;">Print</button>
+                        <button type="button" class="btn btn-icon btn-sm" onclick="window.ReceiveTransfersModule.printReceiptDoc('${r.id}')" title="Print Receipt Note" style="color: #a855f7;">
+                          ${window.AppIcons && window.AppIcons.svgPrint ? window.AppIcons.svgPrint : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>'}
+                        </button>
                       </td>
                     </tr>
                   `).join('')}
@@ -989,10 +1129,15 @@ window.ReceiveTransfersModule = {
     const r = receipts.find(x => x.id === receiptId || x.receipt_number === receiptId);
     if (!r) return;
 
-    window.State.showModal({
-      title: `Inward Goods Receipt Voucher: ${r.receipt_number}`,
-      maxWidth: '680px',
-      contentHtml: `
+    const facId = r.plant_id || 'PLANT-01';
+
+    let printHtml = '';
+    if (window.DocPrintConfigModule && typeof window.DocPrintConfigModule.generatePrintHtml === 'function') {
+      printHtml = window.DocPrintConfigModule.generatePrintHtml('RECEIVE_TRANSFER', facId, r);
+    }
+
+    if (!printHtml) {
+      printHtml = `
         <div id="printable-receipt" style="font-family: var(--font-sans); padding: 10px;">
           <div style="text-align: center; border-bottom: 2px solid var(--border-subtle); padding-bottom: 12px; margin-bottom: 14px;">
             <h2 style="margin: 0; font-size: 18px;">STOCK TRANSFER RECEIPT VOUCHER</h2>
@@ -1048,11 +1193,66 @@ window.ReceiveTransfersModule = {
             </div>
           </div>
         </div>
-      `,
+      `;
+    }
+
+    window.State.showModal({
+      title: `🖨️ Print Stock Transfer Receipt Voucher: ${r.receipt_number}`,
+      maxWidth: '850px',
+      contentHtml: printHtml,
       footerHtml: `
-        <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>
         <button class="btn btn-secondary" onclick="window.State.closeModal()">Close</button>
+        <button class="btn btn-primary" onclick="if (window.DocPrintConfigModule && typeof window.DocPrintConfigModule.printConfiguredDocument === 'function') { window.DocPrintConfigModule.printConfiguredDocument('RECEIVE_TRANSFER', '${facId}', '${r.id || r.receipt_number}'); } else { window.print(); }">
+          🖨️ Print / Save as PDF
+        </button>
       `
     });
+  },
+
+  deleteTransferReceipt(trfId) {
+    const t = window.DB.getById('stockTransfers', trfId);
+    if (!t) return;
+    if (typeof window.confirm === 'function' && !window.confirm(`Are you sure you want to delete / revert receipt for Stock Transfer ${t.transfer_number || trfId}?`)) {
+      return;
+    }
+
+    if ((t.status === 'RECEIVED' || t.status === 'PARTIALLY_RECEIVED') && Array.isArray(t.items)) {
+      t.items.forEach(i => {
+        const receivedQty = Number(i.received || 0);
+        if (receivedQty > 0 && window.DB && typeof window.DB.deductStock === 'function') {
+          try {
+            window.DB.deductStock({
+              plantId: t.dest_plant_id,
+              warehouseId: t.dest_warehouse_id,
+              itemId: i.item_id,
+              qty: receivedQty,
+              batchNumber: i.batch_number,
+              reason: `Reverted Inward Receipt for Transfer ${t.transfer_number}`
+            });
+          } catch (err) {
+            console.warn('Could not deduct reverted stock:', err);
+          }
+        }
+        i.received = 0;
+      });
+      t.status = 'IN_TRANSIT';
+      t.has_discrepancy = false;
+      if (typeof window.DB.saveData === 'function') window.DB.saveData();
+    } else {
+      if (window.TransfersModule && typeof window.TransfersModule.deleteTransfer === 'function') {
+        window.TransfersModule.deleteTransfer(trfId);
+        return;
+      } else if (window.DB && typeof window.DB.delete === 'function') {
+        window.DB.delete('stockTransfers', trfId);
+      }
+    }
+
+    if (window.State && window.State.showToast) {
+      window.State.showToast(`Transfer receipt ${t.transfer_number || trfId} reverted / removed successfully.`, 'info');
+    }
+    const viewContainer = document.getElementById('view-container') || document.getElementById('main-content');
+    if (viewContainer) {
+      this.render(viewContainer);
+    }
   }
 };

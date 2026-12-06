@@ -346,6 +346,7 @@ window.ItemSetupModule = {
     const itemStockMap = {};
     allBalances.forEach(b => {
       itemStockMap[b.item_id] = (itemStockMap[b.item_id] || 0) + (Number(b.on_hand) || 0);
+      if (b.item_code) itemStockMap[b.item_code] = (itemStockMap[b.item_code] || 0) + (Number(b.on_hand) || 0);
     });
 
     // KPI Metrics
@@ -382,7 +383,11 @@ window.ItemSetupModule = {
         const matchOem = (item.oem_part_number || '').toLowerCase().includes(q);
         const matchBarcode = (item.barcode || '').toLowerCase().includes(q);
         const matchBrand = (item.brand || '').toLowerCase().includes(q);
-        if (!matchCode && !matchName && !matchPart && !matchOem && !matchBarcode && !matchBrand) return false;
+        const mappedBin = window.DB && typeof window.DB.resolveItemMappedBin === 'function'
+          ? window.DB.resolveItemMappedBin(item)
+          : { bin_code: item.bin_code || item.bin_id || '' };
+        const matchBin = (mappedBin.bin_code || '').toLowerCase().includes(q);
+        if (!matchCode && !matchName && !matchPart && !matchOem && !matchBarcode && !matchBrand && !matchBin) return false;
       }
       return true;
     });
@@ -476,6 +481,7 @@ window.ItemSetupModule = {
                 <th>Part #</th>
                 <th>Category</th>
                 <th>Brand</th>
+                <th>Mapped Bin</th>
                 <th>Stock UOM</th>
                 <th class="text-right">Stock</th>
                 <th class="text-right">Price (₹)</th>
@@ -486,7 +492,7 @@ window.ItemSetupModule = {
             <tbody>
               ${filtered.length === 0 ? `
                 <tr>
-                  <td colspan="10" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                  <td colspan="11" style="text-align: center; padding: 40px; color: var(--text-muted);">
                     <div style="font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">No items match criteria</div>
                     <div style="font-size: 12px;">Adjust your search or register a new item in the catalog.</div>
                   </td>
@@ -495,6 +501,10 @@ window.ItemSetupModule = {
                 const catInfo = this.resolveCategoryInfo(item);
                 const stock = itemStockMap[item.id] || 0;
                 const isActive = (item.status === 'Active' || !item.status);
+                const binInfo = (window.DB && typeof window.DB.resolveItemMappedBin === 'function')
+                  ? window.DB.resolveItemMappedBin(item)
+                  : { bin_code: item.bin_code || item.bin_id || '', bin: null };
+                const binLabel = binInfo.bin_code || '';
 
                 return `
                   <tr>
@@ -514,6 +524,12 @@ window.ItemSetupModule = {
                     </td>
                     <td>
                       <span style="font-size: 12px;">${item.brand || 'OEM'}</span>
+                    </td>
+                    <td>
+                      ${binLabel
+                        ? `<span class="badge badge-primary cell-mono" style="font-size: 10.5px; font-weight: 600;" title="${binInfo.bin && binInfo.bin.rack ? `Rack ${binInfo.bin.rack} • Shelf ${binInfo.bin.shelf || '-'}` : 'Mapped Storage Bin'}">${binLabel}</span>`
+                        : `<span style="font-size: 11px; color: var(--text-muted);">Unassigned</span>`
+                      }
                     </td>
                     <td>
                       <span class="badge badge-subtle" style="font-size: 10px; font-weight: 600;">${item.stock_uom || item.base_uom || 'NOS'}</span>
@@ -822,7 +838,24 @@ window.ItemSetupModule = {
     if (getVal('item-form-fac') !== undefined) d.facility_id = getVal('item-form-fac');
     if (getVal('item-form-store') !== undefined) d.default_store_id = getVal('item-form-store');
     if (getVal('item-form-zone') !== undefined) d.zone_id = getVal('item-form-zone');
-    if (getVal('item-form-bin') !== undefined) d.bin_id = getVal('item-form-bin');
+
+    // Capture facility-wise flags (Is GST Applicable, Batch Mandatory, Expiry Mandatory)
+    const facFlagRows = document.querySelectorAll('[data-fac-flag-plant]');
+    if (facFlagRows.length > 0) {
+      d.facility_flags = d.facility_flags && typeof d.facility_flags === 'object' ? { ...d.facility_flags } : {};
+      facFlagRows.forEach(row => {
+        const pid = row.getAttribute('data-fac-flag-plant');
+        if (!pid) return;
+        const gstEl = row.querySelector('.item-fac-flag-gst');
+        const batchEl = row.querySelector('.item-fac-flag-batch');
+        const expEl = row.querySelector('.item-fac-flag-expiry');
+        d.facility_flags[pid] = {
+          is_gst_applicable: gstEl ? gstEl.checked : false,
+          batch_mandatory: batchEl ? batchEl.checked : false,
+          expiry_mandatory: expEl ? expEl.checked : false
+        };
+      });
+    }
 
     // Job Card tab
     if (getVal('item-form-jc-app') !== undefined) d.job_card_applicable_yn = getVal('item-form-jc-app');
@@ -1019,7 +1052,7 @@ window.ItemSetupModule = {
               </select>
             </div>
 
-            <div class="form-group" style="grid-column: span 2;">
+            <div class="form-group" style="grid-column: span 3;">
               <label class="form-label" style="font-size: 12px; font-weight: 600;">Item Technical Description</label>
               <textarea id="item-form-desc" class="form-control" rows="2" placeholder="Full part specifications, fitment details, compound material...">${item.description || ''}</textarea>
             </div>
@@ -1078,6 +1111,17 @@ window.ItemSetupModule = {
               </div>
               <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
                 The item will be available for inventory, job cards, requisitions and billing only at the mapped facilities.
+              </div>
+            </div>
+
+            <!-- Facility-Wise Flags (Is GST Applicable, Batch Mandatory, Expiry Mandatory) -->
+            <div class="form-group" style="grid-column: span 3; margin-top: 4px;">
+              <label class="form-label" style="font-size: 12px; font-weight: 700;">Facility-Wise Item Flags (GST, Batch &amp; Expiry)</label>
+              <div id="item-facility-flags-wrapper" style="border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; background: rgba(255,255,255,0.02);">
+                ${this.renderFacilityFlagsTableHtml(item, allPlants, selectedFacIds)}
+              </div>
+              <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 4px;">
+                <strong>Is GST Applicable:</strong> Auto-applies GST in Estimates &amp; Bills. <strong>Batch / Expiry Mandatory:</strong> Enforces Batch &amp; Expiry in Opening Balance, PO, GRN, Job Card, Estimate &amp; Bill for that facility.
               </div>
             </div>
           </div>
@@ -1243,8 +1287,8 @@ window.ItemSetupModule = {
 
         <!-- Tab 10: AUDIT HISTORY -->
         <div id="tab-pane-audit" style="display: ${this.modalActiveTab === 'AUDIT' ? 'block' : 'none'};">
-          <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 14px;">
-            <div style="font-weight: 600; font-size: 13px; color: var(--primary-300); margin-bottom: 8px;">Audit History & Traceability (BRD Section 29)</div>
+          <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
+            <div style="font-weight: 600; font-size: 13px; color: var(--primary-300); margin-bottom: 8px;">Audit History &amp; Traceability</div>
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 12px;">
               <div><strong>Created By:</strong> ${item.created_by || 'System Administrator'}</div>
               <div><strong>Created Date:</strong> ${item.created_date ? window.formatDateTime(item.created_date) : 'Baseline Upload'}</div>
@@ -1327,8 +1371,10 @@ window.ItemSetupModule = {
     // Audit stamps
     item.updated_by = window.State && window.State.getCurrentUser ? (window.State.getCurrentUser()?.full_name || 'Store Manager') : 'Store Manager';
     item.updated_date = new Date().toISOString();
-
+    item.bin_id = null;
+    item.bin_code = '';
     window.DB.upsert('items', item);
+
     window.DB.emitChange('items');
     window.State.closeModal();
     window.State.showToast(`Item "${item.name}" saved successfully!`, 'success');
@@ -1363,11 +1409,61 @@ window.ItemSetupModule = {
     }
 
     if (this.editingItemDraft) {
+      this.captureFormFields();
       this.editingItemDraft.facility_ids = checkboxes.map(cb => cb.value);
       if (this.editingItemDraft.facility_ids.length > 0) {
         this.editingItemDraft.facility_id = this.editingItemDraft.facility_ids[0];
       }
+      const flagsWrap = document.getElementById('item-facility-flags-wrapper');
+      if (flagsWrap) {
+        flagsWrap.innerHTML = this.renderFacilityFlagsTableHtml(this.editingItemDraft, allPlants, this.editingItemDraft.facility_ids);
+      }
     }
+  },
+
+  renderFacilityFlagsTableHtml(item, allPlants, selectedFacIds) {
+    const facIds = Array.isArray(selectedFacIds) && selectedFacIds.length > 0
+      ? selectedFacIds
+      : (allPlants || []).map(p => p.id);
+    const plantsToShow = (allPlants || []).filter(p => facIds.includes(p.id));
+    if (plantsToShow.length === 0) {
+      return `<div style="padding: 10px 12px; font-size: 12px; color: var(--text-muted);">Select at least one Facility above to configure GST, Batch &amp; Expiry flags.</div>`;
+    }
+    const flagsMap = (item && item.facility_flags && typeof item.facility_flags === 'object') ? item.facility_flags : {};
+    return `
+      <table class="data-table" style="width: 100%; font-size: 12px; margin: 0;">
+        <thead>
+          <tr style="background: rgba(255,255,255,0.03);">
+            <th style="padding: 6px 10px;">Facility</th>
+            <th style="padding: 6px 10px; text-align: center;">Is GST Applicable</th>
+            <th style="padding: 6px 10px; text-align: center;">Batch Mandatory</th>
+            <th style="padding: 6px 10px; text-align: center;">Expiry Mandatory</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${plantsToShow.map(p => {
+            const f = flagsMap[p.id] || {};
+            const gstChecked = f.is_gst_applicable !== undefined ? Boolean(f.is_gst_applicable) : (Number(item?.gst_rate_pct || 0) > 0);
+            const batchChecked = f.batch_mandatory !== undefined ? Boolean(f.batch_mandatory) : Boolean(item?.is_batch_controlled);
+            const expChecked = f.expiry_mandatory !== undefined ? Boolean(f.expiry_mandatory) : Boolean(item?.has_expiry);
+            return `
+              <tr data-fac-flag-plant="${p.id}">
+                <td style="padding: 6px 10px; font-weight: 600;">📍 ${p.name}</td>
+                <td style="padding: 6px 10px; text-align: center;">
+                  <input type="checkbox" class="item-fac-flag-gst" ${gstChecked ? 'checked' : ''} style="width: 15px; height: 15px; accent-color: var(--primary-500); cursor: pointer;" />
+                </td>
+                <td style="padding: 6px 10px; text-align: center;">
+                  <input type="checkbox" class="item-fac-flag-batch" ${batchChecked ? 'checked' : ''} style="width: 15px; height: 15px; accent-color: var(--primary-500); cursor: pointer;" />
+                </td>
+                <td style="padding: 6px 10px; text-align: center;">
+                  <input type="checkbox" class="item-fac-flag-expiry" ${expChecked ? 'checked' : ''} style="width: 15px; height: 15px; accent-color: var(--primary-500); cursor: pointer;" />
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
   },
 
   bulkSelectFacilities(selectAll) {
@@ -1445,7 +1541,11 @@ window.ItemSetupModule = {
         const matchOem = (item.oem_part_number || '').toLowerCase().includes(q);
         const matchBarcode = (item.barcode || '').toLowerCase().includes(q);
         const matchBrand = (item.brand || '').toLowerCase().includes(q);
-        if (!matchCode && !matchName && !matchPart && !matchOem && !matchBarcode && !matchBrand) return false;
+        const mappedBin = window.DB && typeof window.DB.resolveItemMappedBin === 'function'
+          ? window.DB.resolveItemMappedBin(item)
+          : { bin_code: item.bin_code || item.bin_id || '' };
+        const matchBin = (mappedBin.bin_code || '').toLowerCase().includes(q);
+        if (!matchCode && !matchName && !matchPart && !matchOem && !matchBarcode && !matchBrand && !matchBin) return false;
       }
       return true;
     });
@@ -1545,13 +1645,13 @@ window.ItemSetupModule = {
     ];
 
     const sampleRows = [
-      ['2W-BRK-PAD-01', 'Front Disc Brake Pad Set - Activa / Jupiter / Access', 'Front Brake Pad Set', 'Spare Part', 'Spare Parts', 'Brake Parts', 'Nissin / OEM', 'Honda Motor Co.', '06455-KWP-D01', '06455-KWP-D01', 'SET', 'BOX', 'PLANT-01; PLANT-02', '87141000', '18', 'Y', '6', 'Active'],
-      ['2W-BRK-SHO-01', 'Rear Brake Shoe Set - Activa 6G / Splendor Plus', 'Rear Brake Shoe Set', 'Spare Part', 'Spare Parts', 'Brake Parts', 'Endurance', 'Endurance Technologies', '43125-KRP-980', '43125-KRP-980', 'SET', 'BOX', 'PLANT-01; PLANT-02', '87141000', '18', 'Y', '6', 'Active'],
-      ['2W-LUB-10W30-01', '4T 10W-30 Premium Engine Oil (1L Bottle)', 'Engine Oil 10W-30 1L', 'Lubricant', 'Lubricants', 'Engine Oil', 'Castrol Activ', 'Castrol India Ltd', 'CAS-10W30-1L', 'CAS-4T-10W30', 'BTL', 'CARTON', 'PLANT-01; PLANT-02; PLANT-03', '27101981', '18', 'N', '0', 'Active'],
-      ['2W-FLT-AIR-01', 'Foam Air Filter Element - Activa 6G', 'Activa 6G Foam Air Filter', 'Spare Part', 'Spare Parts', 'Filters', 'Honda Genuine', 'Honda Motorcycle & Scooter India', '17210-KWP-D00', '17210-KWP-D00', 'NOS', 'BOX', 'PLANT-01', '87141000', '18', 'N', '0', 'Active'],
-      ['2W-TRN-BLT-01', 'CVT Variator Drive Belt - Activa 6G / Dio', 'CVT Variator Drive Belt', 'Spare Part', 'Spare Parts', 'Transmission Parts', 'Bando', 'Bando Chemical Industries', '23100-KWP-D01', '23100-KWP-D01', 'NOS', 'BOX', 'PLANT-01; PLANT-02', '87141000', '18', 'Y', '6', 'Active'],
-      ['2W-SPK-PLG-01', 'Resistor Spark Plug CPR8EA-9', 'NGK Spark Plug CPR8EA-9', 'Spare Part', 'Spare Parts', 'Engine Parts', 'NGK', 'NGK Spark Plugs India', 'CPR8EA-9', '31918-KWP-D01', 'NOS', 'BOX', 'PLANT-01; PLANT-03', '85111000', '18', 'Y', '6', 'Active'],
-      ['2W-BAT-12V5-01', 'Maintenance Free VRLA Battery 12V 5Ah', 'VRLA Battery 12V 5Ah', 'Battery', 'Batteries', 'Battery – 2W', 'Exide Xplore', 'Exide Industries Ltd', 'FXL0-XLTZ5', '12V-5AH-MF', 'NOS', 'BOX', 'PLANT-01; PLANT-02', '85071000', '28', 'Y', '18', 'Active']
+      ['2W-BRK-PAD-01', 'Front Disc Brake Pad Set - Activa / Jupiter / Access', 'Front Brake Pad Set', 'Spare Part', 'Spare Parts', 'Brake Parts', 'Nissin / OEM', 'Honda Motor Co.', '06455-KWP-D01', '06455-KWP-D01', 'SET', 'BOX', 'MSC-01; MSC-02', '87141000', '18', 'Y', '6', 'Active'],
+      ['2W-BRK-SHO-01', 'Rear Brake Shoe Set - Activa 6G / Splendor Plus', 'Rear Brake Shoe Set', 'Spare Part', 'Spare Parts', 'Brake Parts', 'Endurance', 'Endurance Technologies', '43125-KRP-980', '43125-KRP-980', 'SET', 'BOX', 'MSC-01; MSC-02', '87141000', '18', 'Y', '6', 'Active'],
+      ['2W-LUB-10W30-01', '4T 10W-30 Premium Engine Oil (1L Bottle)', 'Engine Oil 10W-30 1L', 'Lubricant', 'Lubricants', 'Engine Oil', 'Castrol Activ', 'Castrol India Ltd', 'CAS-10W30-1L', 'CAS-4T-10W30', 'BTL', 'CARTON', 'MSC-01; MSC-02', '27101981', '18', 'N', '0', 'Active'],
+      ['2W-FLT-AIR-01', 'Foam Air Filter Element - Activa 6G', 'Activa 6G Foam Air Filter', 'Spare Part', 'Spare Parts', 'Filters', 'Honda Genuine', 'Honda Motorcycle & Scooter India', '17210-KWP-D00', '17210-KWP-D00', 'NOS', 'BOX', 'MSC-01', '87141000', '18', 'N', '0', 'Active'],
+      ['2W-TRN-BLT-01', 'CVT Variator Drive Belt - Activa 6G / Dio', 'CVT Variator Drive Belt', 'Spare Part', 'Spare Parts', 'Transmission Parts', 'Bando', 'Bando Chemical Industries', '23100-KWP-D01', '23100-KWP-D01', 'NOS', 'BOX', 'MSC-01; MSC-02', '87141000', '18', 'Y', '6', 'Active'],
+      ['2W-SPK-PLG-01', 'Resistor Spark Plug CPR8EA-9', 'NGK Spark Plug CPR8EA-9', 'Spare Part', 'Spare Parts', 'Engine Parts', 'NGK', 'NGK Spark Plugs India', 'CPR8EA-9', '31918-KWP-D01', 'NOS', 'BOX', 'MSC-01', '85111000', '18', 'Y', '6', 'Active'],
+      ['2W-BAT-12V5-01', 'Maintenance Free VRLA Battery 12V 5Ah', 'VRLA Battery 12V 5Ah', 'Battery', 'Batteries', 'Battery – 2W', 'Exide Xplore', 'Exide Industries Ltd', 'FXL0-XLTZ5', '12V-5AH-MF', 'NOS', 'BOX', 'MSC-01; MSC-02', '85071000', '28', 'Y', '18', 'Active']
     ];
 
     const csvContent = '\uFEFF' + [headers.join(','), ...sampleRows.map(r => r.map(c => `"${c}"`).join(','))].join('\r\n');

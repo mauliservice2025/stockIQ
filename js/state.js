@@ -179,19 +179,26 @@ class AppState {
       return false;
     }
 
+    // Self-approval is OFF by default even for Admin/Owner unless explicitly permitted via role_permissions (COR-01 / ALN-03)
+    const isSelfApproveCheck = (String(permCode || '').toUpperCase() === 'HR_SELF_APPROVE');
+
     // Developer / root system owner fallback account (USR-001 / Pravin Patil) and System Admin roles have universal unrestricted access
     const uName = (user.username || '').toUpperCase();
-    if (
+    if (!isSelfApproveCheck && (
       user.id === 'USR-001' || 
       user.username === 'p.patil' ||
       uName === 'PRAVINP' ||
       uName === 'PRAVIN' ||
-      user.user_type === 'Admin' ||
       user.primary_role === 'ROLE-ADMIN' ||
-      user.primary_role === 'ROLE-001' ||
-      user.primary_role_id === 'ROLE-ADMIN' ||
-      user.primary_role_id === 'ROLE-001'
-    ) {
+      user.primary_role_id === 'ROLE-ADMIN'
+    )) {
+      // System Admin (technical role) cannot approve HR monthly closure/business approvals (PM-02 / UAT-66)
+      const isPureTechAdmin = (user.primary_role === 'ROLE-ADMIN' || user.primary_role_id === 'ROLE-ADMIN') &&
+        user.id !== 'USR-001' && user.primary_role !== 'ROLE-OWNER' && user.primary_role !== 'ROLE-HR-MGR';
+      const businessApproveCodes = ['HR_MONTH_APPROVE', 'HR_MONTH_LOCK', 'HR_MONTH_REOPEN', 'HR_MANUAL_ATTENDANCE_APPROVE'];
+      if (isPureTechAdmin && businessApproveCodes.includes(String(permCode || '').toUpperCase())) {
+        return false;
+      }
       return true;
     }
 
@@ -221,11 +228,17 @@ class AppState {
       }
     }
 
-    if (
+    if (!isSelfApproveCheck && (
       candidateRoleIds.includes('ROLE-ADMIN') || 
       candidateRoleIds.includes('SYSTEM_ADMIN') ||
-      candidateRoleIds.includes('ROLE-001')
-    ) {
+      candidateRoleIds.includes('ROLE-OWNER')
+    )) {
+      const isPureTechAdmin = (candidateRoleIds.includes('ROLE-ADMIN') || candidateRoleIds.includes('SYSTEM_ADMIN')) &&
+        !candidateRoleIds.includes('ROLE-OWNER') && !candidateRoleIds.includes('ROLE-HR-MGR');
+      const businessApproveCodes = ['HR_MONTH_APPROVE', 'HR_MONTH_LOCK', 'HR_MONTH_REOPEN', 'HR_MANUAL_ATTENDANCE_APPROVE'];
+      if (isPureTechAdmin && businessApproveCodes.includes(String(permCode || '').toUpperCase())) {
+        return false;
+      }
       return true;
     }
 
@@ -258,11 +271,7 @@ class AppState {
         'ROLE_MASTER': 'USER_MANAGEMENT',
         'PERMISSIONS': 'USER_MANAGEMENT',
         'ROLE_PERM_MAP': 'USER_MANAGEMENT',
-        'USER_ROLE_MAP': 'USER_MANAGEMENT',
-        'SOD_RULES': 'USER_MANAGEMENT',
         'APPROVAL_LIMITS': 'USER_MANAGEMENT',
-        'DELEGATIONS': 'USER_MANAGEMENT',
-        'ACCESS_REQUESTS': 'USER_MANAGEMENT',
         'PASSWORD_POLICY': 'USER_MANAGEMENT',
         'LOGIN_SECURITY': 'USER_MANAGEMENT',
         'SESSIONS': 'USER_MANAGEMENT',
@@ -301,19 +310,17 @@ class AppState {
         'REMINDER_REPORTS': 'STORE_TX_JOB_CARD_ISSUE',
         'REMINDER_TEMPLATES': 'STORE_TX_JOB_CARD_ISSUE',
         'STORE_TX_STOCK_ADJUSTMENT': 'ADJUSTMENTS',
-        'STORE_TX_PHYSICAL_COUNT': 'ADJUSTMENTS',
+        'STOCK_ADJUSTMENT': 'ADJUSTMENTS',
+        'STOCK_ADJUSTMENTS': 'ADJUSTMENTS',
         'STORE_TX_STOCK_RESERVATION': 'INVENTORY',
         'STORE_TX_WALK_IN_SALE': 'DISPATCH',
         'STORE_TX_COUNTER_SALE': 'DISPATCH',
         'STORE_TX_SALES_RETURN': 'RETURNS',
-        'STORE_TX_WARRANTY_RETURN': 'RETURNS',
-        'STORE_TX_SCRAP_DISPOSAL': 'RETURNS',
         'STORE_TX_INTER_BRANCH': 'TRANSFERS',
         'STORE_TX_BIN_TRANSFER': 'PUTAWAY',
         'STORE_TX_OPENING_STOCK': 'INVENTORY',
         'STORE_TX_QUARANTINE': 'QUALITY',
         'STORE_TX_QUALITY_INSP': 'QUALITY',
-        'STORE_INVENTORY_RULES': 'INVENTORY',
         'STORE_STOCK_LEDGER': 'INVENTORY',
         'OPENING_BALANCE': 'INVENTORY',
         'RECEIVE_TRANSFERS': 'TRANSFERS',
@@ -332,7 +339,21 @@ class AppState {
         'LOC_MASTER': 'MASTERS',
         'RACK_MASTER': 'MASTERS',
         'SHELF_MASTER': 'MASTERS',
-        'BIN_MASTER': 'MASTERS'
+        'BIN_MASTER': 'MASTERS',
+        // HR Module sub-modules (BRD Section 3.9)
+        'HR_EMPLOYEE_VIEW': 'HR_EMPLOYEES',
+        'HR_EMPLOYEE_MANAGE': 'HR_EMPLOYEES',
+        'HR_ATTENDANCE_VIEW_TEAM': 'HR_DAILY_REGISTER',
+        'HR_CORRECTION_APPROVE': 'HR_CORRECTIONS',
+        'HR_MANUAL_ATTENDANCE_CREATE': 'HR_CORRECTIONS',
+        'HR_MANUAL_ATTENDANCE_APPROVE': 'HR_CORRECTIONS',
+        'HR_LEAVE_APPROVE': 'HR_LEAVE',
+        'HR_OVERTIME_APPROVE': 'HR_OVERTIME',
+        'HR_SHIFT_ASSIGN': 'HR_SHIFTS_ROSTERS',
+        'HR_MONTH_APPROVE': 'HR_MONTH_CLOSE',
+        'HR_MONTH_LOCK': 'HR_MONTH_CLOSE',
+        'HR_MONTH_REOPEN': 'HR_MONTH_CLOSE',
+        'HR_REPORT_EXPORT': 'HR_REPORTS'
       };
       let catCode = aliasMap[permCode];
       let depth = 0;
@@ -444,37 +465,6 @@ class AppState {
   }
 
   validateSoDConflict(roleId1, roleId2) {
-    const sodRules = (window.DB && window.DB.getAll('sod_rules')) || [];
-    
-    // Support either validateSoDConflict(['ROLE-A', 'ROLE-B']) or validateSoDConflict('ROLE-A', 'ROLE-B')
-    let roles = [];
-    if (Array.isArray(roleId1)) {
-      roles = roleId1.filter(Boolean);
-    } else {
-      roles = [roleId1, roleId2].filter(Boolean);
-    }
-
-    if (roles.length < 2) {
-      return null;
-    }
-
-    // Check all pairs in roles against active SoD rules
-    for (const rule of sodRules) {
-      if (rule.status && rule.status !== 'ACTIVE') continue;
-      const hasR1 = roles.includes(rule.conflicting_role_1);
-      const hasR2 = roles.includes(rule.conflicting_role_2);
-      if (hasR1 && hasR2) {
-        return {
-          rule: {
-            ...rule,
-            description: rule.description || rule.rule_description
-          },
-          role1: rule.conflicting_role_1,
-          role2: rule.conflicting_role_2
-        };
-      }
-    }
-
     return null;
   }
 
@@ -559,6 +549,7 @@ class AppState {
     let full = false;
 
     if (optionsOrTitle && typeof optionsOrTitle === 'object' && !(optionsOrTitle instanceof HTMLElement)) {
+      this._modalOnClose = (typeof optionsOrTitle.onClose === 'function') ? optionsOrTitle.onClose : null;
       title = optionsOrTitle.title || '';
       body = optionsOrTitle.contentHtml || optionsOrTitle.content || optionsOrTitle.body || '';
       footer = optionsOrTitle.footerHtml !== undefined ? optionsOrTitle.footerHtml : (optionsOrTitle.footer !== undefined ? optionsOrTitle.footer : null);
@@ -597,7 +588,10 @@ class AppState {
     if (this.isModalFullscreen) {
       container.classList.add('modal-fullscreen');
       overlay.classList.add('is-fullscreen');
-      container.style.maxWidth = '98vw';
+      container.style.width = 'calc(100vw - 12px)';
+      container.style.maxWidth = 'calc(100vw - 12px)';
+      container.style.height = 'calc(100vh - 12px)';
+      container.style.maxHeight = 'calc(100vh - 12px)';
       if (maxBtn) {
         maxBtn.innerHTML = '🗗';
         maxBtn.title = 'Restore Windowed Size';
@@ -605,7 +599,10 @@ class AppState {
     } else {
       container.classList.remove('modal-fullscreen');
       overlay.classList.remove('is-fullscreen');
+      container.style.width = '';
       container.style.maxWidth = width;
+      container.style.height = '';
+      container.style.maxHeight = '';
       if (maxBtn) {
         maxBtn.innerHTML = '🗖';
         maxBtn.title = 'Toggle Fullscreen View';
@@ -683,7 +680,10 @@ class AppState {
     if (this.isModalFullscreen) {
       container.classList.add('modal-fullscreen');
       if (overlay) overlay.classList.add('is-fullscreen');
-      container.style.maxWidth = '98vw';
+      container.style.width = 'calc(100vw - 12px)';
+      container.style.maxWidth = 'calc(100vw - 12px)';
+      container.style.height = 'calc(100vh - 12px)';
+      container.style.maxHeight = 'calc(100vh - 12px)';
       if (maxBtn) {
         maxBtn.innerHTML = '🗗';
         maxBtn.title = 'Restore Windowed Size';
@@ -691,7 +691,10 @@ class AppState {
     } else {
       container.classList.remove('modal-fullscreen');
       if (overlay) overlay.classList.remove('is-fullscreen');
+      container.style.width = '';
       container.style.maxWidth = '780px';
+      container.style.height = '';
+      container.style.maxHeight = '';
       if (maxBtn) {
         maxBtn.innerHTML = '🗖';
         maxBtn.title = 'Toggle Fullscreen View';
@@ -711,6 +714,9 @@ class AppState {
   }
 
   closeModal() {
+    if (window.HrBiometricUI && typeof window.HrBiometricUI.stopStreams === 'function') {
+      window.HrBiometricUI.stopStreams();
+    }
     const overlay = document.getElementById('global-modal-overlay');
     const container = document.getElementById('global-modal-container');
     const titleEl = document.getElementById('global-modal-title');
@@ -737,6 +743,11 @@ class AppState {
       footerEl.style.padding = '';
     }
     this.isModalFullscreen = false;
+    if (typeof this._modalOnClose === 'function') {
+      const cb = this._modalOnClose;
+      this._modalOnClose = null;
+      try { cb(); } catch (err) { console.error('Error in modal onClose:', err); }
+    }
   }
 
   getCurrentUserId() {
@@ -847,3 +858,523 @@ class AppState {
 window.State = new AppState();
 window.formatDate = (d, fb) => window.State.formatDate(d, fb);
 window.formatDateTime = (d, fb) => window.State.formatDateTime(d, fb);
+
+/* ==========================================================================
+   GLOBAL PIN CODE AUTO-FETCH UTILITY (City, District, State, Area)
+   Shared across all forms and master screens capturing Indian postal PINs.
+   ========================================================================== */
+window.PincodeHelper = {
+  _cache: {},
+  _activeTokens: {},
+
+  PINCODE_DATABASE: {
+    // Pune City & PCMC
+    '411001': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Pune H.O / Camp' },
+    '411002': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Bajirao Road / Shukrawar Peth' },
+    '411003': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Shivajinagar' },
+    '411004': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Deccan Gymkhana / Prabhat Road' },
+    '411005': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Model Colony' },
+    '411006': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Yerwada' },
+    '411007': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Aundh / Pune University' },
+    '411008': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Ganeshkhind' },
+    '411009': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Parvati / Sahakar Nagar' },
+    '411011': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Rasta Peth' },
+    '411012': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Dapodi' },
+    '411013': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Hadapsar / Magarpatta' },
+    '411014': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Viman Nagar / Vadgaon Sheri' },
+    '411015': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Vishrantwadi / Tingre Nagar' },
+    '411016': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Senapati Bapat Road' },
+    '411017': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Pimpri Colony' },
+    '411018': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Nehrunagar' },
+    '411019': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Chinchwad East' },
+    '411020': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Khadki Cantt' },
+    '411021': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Pashan / Sutarwadi' },
+    '411022': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Bhavani Peth' },
+    '411023': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Khadakwasla' },
+    '411026': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Bhosari I.I.E.' },
+    '411027': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Sangvi' },
+    '411028': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Hadapsar' },
+    '411030': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Sadashiv Peth' },
+    '411033': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Thergaon / Kalewadi' },
+    '411034': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Kasarwadi' },
+    '411035': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Chinchwadgaon' },
+    '411037': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Bibwewadi / Salisbury Park' },
+    '411038': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Kothrud / Paud Road' },
+    '411039': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Bhosari Gaon / Dighi' },
+    '411040': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Wanowrie' },
+    '411041': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Vadgaon Budruk / Sinhagad Road' },
+    '411042': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Swargate' },
+    '411043': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Dhankawadi / Katraj' },
+    '411044': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Nigdi / Pradhikaran' },
+    '411045': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Baner / Balewadi' },
+    '411046': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Katraj' },
+    '411048': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Kondhwa' },
+    '411051': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Dhayari' },
+    '411052': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Karve Nagar' },
+    '411057': { city: 'Wakad', district: 'Pune', state: 'Maharashtra', area: 'Wakad / Hinjawadi Infotech Park' },
+    '411058': { city: 'Pune', district: 'Pune', state: 'Maharashtra', area: 'Bavdhan' },
+    '411061': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Pimple Saudagar / Rahatani' },
+    '411062': { city: 'Pimpri-Chinchwad', district: 'Pune', state: 'Maharashtra', area: 'Chikhali / Akurdi' },
+
+    // Pune District & Taluka Belts
+    '410501': { city: 'Chakan', district: 'Pune', state: 'Maharashtra', area: 'Chakan Auto Hub Phase I & II' },
+    '410506': { city: 'Talegaon Dabhade', district: 'Pune', state: 'Maharashtra', area: 'Talegaon Dabhade MIDC Area' },
+    '410507': { city: 'Talegaon Dabhade', district: 'Pune', state: 'Maharashtra', area: 'Talegaon MIDC' },
+    '410401': { city: 'Lonavala', district: 'Pune', state: 'Maharashtra', area: 'Lonavala' },
+    '412101': { city: 'Haveli', district: 'Pune', state: 'Maharashtra', area: 'Haveli' },
+    '412105': { city: 'Alandi', district: 'Pune', state: 'Maharashtra', area: 'Alandi Devachi' },
+    '413102': { city: 'Baramati', district: 'Pune', state: 'Maharashtra', area: 'Baramati City' },
+    '413133': { city: 'Baramati', district: 'Pune', state: 'Maharashtra', area: 'Baramati MIDC' },
+    '413801': { city: 'Daund', district: 'Pune', state: 'Maharashtra', area: 'Daund' },
+
+    // Mumbai & MMR
+    '400001': { city: 'Mumbai', district: 'Mumbai', state: 'Maharashtra', area: 'Fort / CST / Colaba' },
+    '400050': { city: 'Mumbai', district: 'Mumbai Suburban', state: 'Maharashtra', area: 'Bandra West' },
+    '400051': { city: 'Mumbai', district: 'Mumbai Suburban', state: 'Maharashtra', area: 'Bandra Kurla Complex (BKC)' },
+    '400053': { city: 'Mumbai', district: 'Mumbai Suburban', state: 'Maharashtra', area: 'Andheri West' },
+    '400069': { city: 'Mumbai', district: 'Mumbai Suburban', state: 'Maharashtra', area: 'Andheri East' },
+    '400076': { city: 'Mumbai', district: 'Mumbai Suburban', state: 'Maharashtra', area: 'Powai' },
+    '400092': { city: 'Mumbai', district: 'Mumbai Suburban', state: 'Maharashtra', area: 'Borivali West' },
+    '400601': { city: 'Thane', district: 'Thane', state: 'Maharashtra', area: 'Thane West' },
+    '400703': { city: 'Navi Mumbai', district: 'Thane', state: 'Maharashtra', area: 'Vashi' },
+    '410210': { city: 'Navi Mumbai', district: 'Raigad', state: 'Maharashtra', area: 'Kharghar' },
+    '410206': { city: 'Panvel', district: 'Raigad', state: 'Maharashtra', area: 'Panvel' },
+    '421301': { city: 'Kalyan', district: 'Thane', state: 'Maharashtra', area: 'Kalyan West' },
+    '421201': { city: 'Dombivli', district: 'Thane', state: 'Maharashtra', area: 'Dombivli East' },
+
+    // Nashik, Khandesh & Other Maharashtra
+    '422001': { city: 'Nashik', district: 'Nashik', state: 'Maharashtra', area: 'Nashik H.O / Shalimar' },
+    '422010': { city: 'Nashik', district: 'Nashik', state: 'Maharashtra', area: 'Ambad MIDC Industrial Area' },
+    '422103': { city: 'Sinnar', district: 'Nashik', state: 'Maharashtra', area: 'Musalgaon MIDC Sinnar' },
+    '423203': { city: 'Malegaon', district: 'Nashik', state: 'Maharashtra', area: 'Malegaon Textile Camp' },
+    '425001': { city: 'Jalgaon', district: 'Jalgaon', state: 'Maharashtra', area: 'Jalgaon H.O / Station Road' },
+    '425003': { city: 'Jalgaon', district: 'Jalgaon', state: 'Maharashtra', area: 'Jalgaon MIDC' },
+    '425201': { city: 'Bhusawal', district: 'Jalgaon', state: 'Maharashtra', area: 'Bhusawal' },
+    '424001': { city: 'Dhule', district: 'Dhule', state: 'Maharashtra', area: 'Dhule City' },
+    '414001': { city: 'Ahilyanagar', district: 'Ahilyanagar', state: 'Maharashtra', area: 'Ahilyanagar (Ahmednagar)' },
+    '415001': { city: 'Satara', district: 'Satara', state: 'Maharashtra', area: 'Satara' },
+    '416001': { city: 'Kolhapur', district: 'Kolhapur', state: 'Maharashtra', area: 'Kolhapur' },
+    '416416': { city: 'Sangli', district: 'Sangli', state: 'Maharashtra', area: 'Sangli' },
+    '413001': { city: 'Solapur', district: 'Solapur', state: 'Maharashtra', area: 'Solapur' },
+    '431001': { city: 'Chhatrapati Sambhajinagar', district: 'Chhatrapati Sambhajinagar', state: 'Maharashtra', area: 'Aurangabad City' },
+    '431005': { city: 'Chhatrapati Sambhajinagar', district: 'Chhatrapati Sambhajinagar', state: 'Maharashtra', area: 'Waluj MIDC' },
+    '440001': { city: 'Nagpur', district: 'Nagpur', state: 'Maharashtra', area: 'Nagpur G.P.O' },
+    '444001': { city: 'Akola', district: 'Akola', state: 'Maharashtra', area: 'Akola' },
+    '444601': { city: 'Amravati', district: 'Amravati', state: 'Maharashtra', area: 'Amravati' },
+
+    // National Capitals & Major Cities
+    '110001': { city: 'New Delhi', district: 'Central Delhi', state: 'Delhi', area: 'Connaught Place' },
+    '122001': { city: 'Gurugram', district: 'Gurugram', state: 'Haryana', area: 'Gurugram Sector 14' },
+    '201301': { city: 'Noida', district: 'Gautam Buddha Nagar', state: 'Uttar Pradesh', area: 'Noida Sector 1' },
+    '160017': { city: 'Chandigarh', district: 'Chandigarh', state: 'Chandigarh', area: 'Sector 17' },
+    '302001': { city: 'Jaipur', district: 'Jaipur', state: 'Rajasthan', area: 'Jaipur G.P.O' },
+    '380001': { city: 'Ahmedabad', district: 'Ahmedabad', state: 'Gujarat', area: 'Ahmedabad City' },
+    '395001': { city: 'Surat', district: 'Surat', state: 'Gujarat', area: 'Surat Central' },
+    '403001': { city: 'Panaji', district: 'North Goa', state: 'Goa', area: 'Panaji City' },
+    '452001': { city: 'Indore', district: 'Indore', state: 'Madhya Pradesh', area: 'Indore G.P.O' },
+    '462001': { city: 'Bhopal', district: 'Bhopal', state: 'Madhya Pradesh', area: 'Bhopal City' },
+    '500001': { city: 'Hyderabad', district: 'Hyderabad', state: 'Telangana', area: 'Hyderabad G.P.O' },
+    '560001': { city: 'Bengaluru', district: 'Bengaluru Urban', state: 'Karnataka', area: 'Bengaluru G.P.O' },
+    '560066': { city: 'Bengaluru', district: 'Bengaluru Urban', state: 'Karnataka', area: 'Whitefield' },
+    '600001': { city: 'Chennai', district: 'Chennai', state: 'Tamil Nadu', area: 'George Town' },
+    '700001': { city: 'Kolkata', district: 'Kolkata', state: 'West Bengal', area: 'BBD Bagh' }
+  },
+
+  PRESETS: {
+    jobCard: {
+      pinId: 'new-jc-pincode',
+      cityId: 'new-jc-city',
+      districtId: 'new-jc-district',
+      stateId: 'new-jc-state',
+      spinnerId: 'new-jc-pin-spinner',
+      feedbackId: 'new-jc-pin-feedback'
+    },
+    transferCustomer: {
+      pinId: 'transfer-cust-pincode',
+      cityId: 'transfer-cust-city',
+      districtId: 'transfer-cust-district',
+      stateId: 'transfer-cust-state',
+      spinnerId: 'transfer-cust-pin-spinner',
+      feedbackId: 'transfer-cust-pin-feedback'
+    },
+    newOrg: {
+      pinId: 'new-org-pincode',
+      cityId: 'new-org-city',
+      customCityId: 'new-org-custom-city',
+      districtId: 'new-org-district',
+      stateId: 'new-org-state',
+      spinnerId: 'new-org-pin-spinner',
+      feedbackId: 'new-org-pin-feedback',
+      idleMessage: '6 digits (auto-fetches State, District & City)',
+      onStateApplied: (state) => {
+        if (window.OrganizationModule && typeof window.OrganizationModule.onStateChange === 'function') {
+          window.OrganizationModule.onStateChange(state, 'new');
+        }
+      },
+      onDistrictApplied: (district) => {
+        if (window.OrganizationModule && typeof window.OrganizationModule.onDistrictChange === 'function') {
+          window.OrganizationModule.onDistrictChange(district, 'new');
+        }
+      }
+    },
+    editOrg: {
+      pinId: 'edit-org-pincode',
+      cityId: 'edit-org-city',
+      districtId: 'edit-org-district',
+      stateId: 'edit-org-state',
+      spinnerId: 'edit-org-pin-spinner',
+      feedbackId: 'edit-org-pin-feedback',
+      onStateApplied: (state) => {
+        if (window.OrganizationModule && typeof window.OrganizationModule.onStateChange === 'function') {
+          window.OrganizationModule.onStateChange(state, 'edit');
+        }
+      },
+      onDistrictApplied: (district) => {
+        if (window.OrganizationModule && typeof window.OrganizationModule.onDistrictChange === 'function') {
+          window.OrganizationModule.onDistrictChange(district, 'edit');
+        }
+      }
+    },
+    newBranch: {
+      pinId: 'branch-pincode',
+      cityId: 'branch-city',
+      stateId: 'branch-state',
+      spinnerId: 'branch-pin-spinner',
+      feedbackId: 'branch-pin-feedback'
+    },
+    editBranch: {
+      pinId: 'edit-branch-pincode',
+      cityId: 'edit-branch-city',
+      stateId: 'edit-branch-state',
+      spinnerId: 'edit-branch-pin-spinner',
+      feedbackId: 'edit-branch-pin-feedback'
+    },
+    newSupplier: {
+      pinId: 'new-sup-pincode',
+      cityId: 'new-sup-city',
+      stateId: 'new-sup-state',
+      spinnerId: 'new-sup-pin-spinner',
+      feedbackId: 'new-sup-address-feedback',
+      preserveRaw: true
+    },
+    editSupplier: {
+      pinId: 'edit-sup-pincode',
+      cityId: 'edit-sup-city',
+      stateId: 'edit-sup-state',
+      spinnerId: 'edit-sup-pin-spinner',
+      feedbackId: 'edit-sup-address-feedback',
+      preserveRaw: true
+    },
+    newPinMaster: {
+      pinId: 'new-pin-code',
+      cityId: 'new-pin-city',
+      areaId: 'new-pin-area',
+      spinnerId: 'new-pin-spinner',
+      feedbackId: 'new-pin-feedback',
+      skipDbMaster: true,
+      skipInsertMissingOption: true,
+      onlyFillEmptyArea: true,
+      preserveRaw: true
+    },
+    editPinMaster: {
+      pinId: 'edit-pin-code',
+      cityId: 'edit-pin-city',
+      areaId: 'edit-pin-area',
+      spinnerId: 'edit-pin-spinner',
+      feedbackId: 'edit-pin-feedback',
+      skipDbMaster: true,
+      skipInsertMissingOption: true,
+      onlyFillEmptyArea: true,
+      preserveRaw: true
+    }
+  },
+
+  _resolveCfg(targetOrKey) {
+    if (typeof targetOrKey === 'string') return this.PRESETS[targetOrKey] || {};
+    return targetOrKey || {};
+  },
+
+  getHeuristic(pin) {
+    if (!pin || String(pin).length !== 6) return null;
+    const p2 = String(pin).substring(0, 2);
+    const map = {
+      '11': { state: 'Delhi', district: 'Central Delhi', city: 'New Delhi' },
+      '12': { state: 'Haryana', district: 'Gurugram', city: 'Gurugram' },
+      '13': { state: 'Haryana', district: 'Ambala', city: 'Ambala' },
+      '14': { state: 'Punjab', district: 'Ludhiana', city: 'Ludhiana' },
+      '16': { state: 'Chandigarh', district: 'Chandigarh', city: 'Chandigarh' },
+      '17': { state: 'Himachal Pradesh', district: 'Shimla', city: 'Shimla' },
+      '18': { state: 'Jammu & Kashmir', district: 'Jammu', city: 'Jammu' },
+      '20': { state: 'Uttar Pradesh', district: 'Gautam Buddha Nagar', city: 'Noida' },
+      '22': { state: 'Uttar Pradesh', district: 'Lucknow', city: 'Lucknow' },
+      '24': { state: 'Uttarakhand', district: 'Dehradun', city: 'Dehradun' },
+      '30': { state: 'Rajasthan', district: 'Jaipur', city: 'Jaipur' },
+      '38': { state: 'Gujarat', district: 'Ahmedabad', city: 'Ahmedabad' },
+      '39': { state: 'Gujarat', district: 'Surat', city: 'Surat' },
+      '40': { state: 'Maharashtra', district: 'Mumbai', city: 'Mumbai' },
+      '41': { state: 'Maharashtra', district: 'Pune', city: 'Pune' },
+      '42': { state: 'Maharashtra', district: 'Nashik', city: 'Nashik' },
+      '43': { state: 'Maharashtra', district: 'Chhatrapati Sambhajinagar', city: 'Chhatrapati Sambhajinagar' },
+      '44': { state: 'Maharashtra', district: 'Nagpur', city: 'Nagpur' },
+      '45': { state: 'Madhya Pradesh', district: 'Indore', city: 'Indore' },
+      '46': { state: 'Madhya Pradesh', district: 'Bhopal', city: 'Bhopal' },
+      '49': { state: 'Chhattisgarh', district: 'Raipur', city: 'Raipur' },
+      '50': { state: 'Telangana', district: 'Hyderabad', city: 'Hyderabad' },
+      '52': { state: 'Andhra Pradesh', district: 'Vijayawada', city: 'Vijayawada' },
+      '56': { state: 'Karnataka', district: 'Bengaluru Urban', city: 'Bengaluru' },
+      '60': { state: 'Tamil Nadu', district: 'Chennai', city: 'Chennai' },
+      '68': { state: 'Kerala', district: 'Ernakulam', city: 'Kochi' },
+      '70': { state: 'West Bengal', district: 'Kolkata', city: 'Kolkata' },
+      '80': { state: 'Bihar', district: 'Patna', city: 'Patna' }
+    };
+    return map[p2] || null;
+  },
+
+  lookupLocal(pin, opts = {}) {
+    const cleanPin = String(pin || '').trim();
+    if (!/^\d{6}$/.test(cleanPin)) return null;
+    if (this._cache[cleanPin]) return this._cache[cleanPin];
+
+    if (!opts.skipDbMaster && window.DB && typeof window.DB.getAll === 'function') {
+      const allPins = window.DB.getAll('pincodes') || [];
+      const found = allPins.find(p => String(p.pincode) === cleanPin);
+      if (found) {
+        const cityObj = found.city_id ? window.DB.getById('cities', found.city_id) : null;
+        const distObj = (found.district_id || (cityObj && cityObj.district_id))
+          ? window.DB.getById('districts', found.district_id || cityObj.district_id)
+          : null;
+        const stateObj = (found.state_id || (distObj && distObj.state_id) || (cityObj && cityObj.state_id))
+          ? window.DB.getById('states', found.state_id || (distObj && distObj.state_id) || cityObj.state_id)
+          : null;
+        return {
+          city: cityObj ? cityObj.name : '',
+          district: distObj ? distObj.name : (cityObj ? cityObj.name : ''),
+          state: stateObj ? stateObj.name : 'Maharashtra',
+          area: found.area_name || '',
+          source: 'ADDRESS_MASTER'
+        };
+      }
+    }
+
+    if (this.PINCODE_DATABASE[cleanPin]) {
+      return this.PINCODE_DATABASE[cleanPin];
+    }
+    return null;
+  },
+
+  async resolve(pin, opts = {}) {
+    const cleanPin = String(pin || '').trim();
+    if (!/^\d{6}$/.test(cleanPin)) return null;
+
+    let details = this.lookupLocal(cleanPin, opts);
+
+    if (!details && typeof fetch === 'function') {
+      try {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+        const resp = await fetch(`https://api.postalpincode.in/pincode/${cleanPin}`, controller ? { signal: controller.signal } : undefined);
+        if (timer) clearTimeout(timer);
+        if (resp && resp.ok) {
+          const data = await resp.json();
+          if (Array.isArray(data) && data[0] && data[0].Status === 'Success' && Array.isArray(data[0].PostOffice) && data[0].PostOffice.length > 0) {
+            const po = data[0].PostOffice[0];
+            const city = (po.Block && po.Block !== 'NA') ? po.Block : (po.District || po.Name);
+            const district = po.District || city;
+            const state = po.State || 'Maharashtra';
+            details = { city, district, state, area: po.Name || '', source: 'INDIA_POST_API' };
+            this._cache[cleanPin] = details;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!details) {
+      details = this.getHeuristic(cleanPin);
+    }
+    return details;
+  },
+
+  _selectOrInsertOption(selectEl, value, { customEl = null, allowInsert = true } = {}) {
+    if (!selectEl || !value) return null;
+    const norm = String(value).trim().toLowerCase();
+    const options = Array.from(selectEl.options || []);
+    const matched = options.find(o => {
+      if (o.value === 'CUSTOM') return false;
+      const ov = String(o.value || '').trim().toLowerCase();
+      const ot = String(o.textContent || '').trim().toLowerCase();
+      return ov === norm || ot === norm || ot.startsWith(norm + ' (');
+    });
+
+    if (matched) {
+      selectEl.value = matched.value;
+      if (customEl) customEl.value = '';
+      return selectEl;
+    }
+
+    const customOpt = options.find(o => o.value === 'CUSTOM');
+    if (customOpt && customEl) {
+      selectEl.value = 'CUSTOM';
+      customEl.value = value;
+      return customEl;
+    }
+
+    if (allowInsert) {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = value;
+      selectEl.appendChild(opt);
+      selectEl.value = value;
+      return selectEl;
+    }
+    return null;
+  },
+
+  _flashElements(elements) {
+    elements.filter(Boolean).forEach(el => {
+      el.style.transition = 'all 0.3s ease';
+      el.style.borderColor = 'var(--color-success, #10b981)';
+      el.style.boxShadow = '0 0 0 2px rgba(16, 185, 129, 0.25)';
+      setTimeout(() => {
+        el.style.borderColor = '';
+        el.style.boxShadow = '';
+      }, 1800);
+    });
+  },
+
+  async applyToFields(pin, targetOrKey) {
+    const cfg = this._resolveCfg(targetOrKey);
+    const cleanPin = String(pin || '').trim();
+    if (!/^\d{6}$/.test(cleanPin)) return null;
+
+    const tokenKey = cfg.pinId || cfg.feedbackId || 'default';
+    const token = `${cleanPin}_${Date.now()}_${Math.random()}`;
+    this._activeTokens[tokenKey] = token;
+
+    const spinner = cfg.spinnerId ? document.getElementById(cfg.spinnerId) : null;
+    const feedback = cfg.feedbackId ? document.getElementById(cfg.feedbackId) : null;
+
+    if (spinner) spinner.style.display = 'inline-block';
+    if (feedback) {
+      feedback.style.display = 'block';
+      feedback.style.color = 'var(--text-muted, #94a3b8)';
+      feedback.innerHTML = '🔍 Fetching City, District & State...';
+    }
+
+    const details = await this.resolve(cleanPin, { skipDbMaster: Boolean(cfg.skipDbMaster) });
+
+    if (this._activeTokens[tokenKey] !== token) return details;
+    if (spinner) spinner.style.display = 'none';
+
+    if (!details) {
+      if (feedback) {
+        feedback.style.display = 'block';
+        feedback.style.color = 'var(--text-muted, #94a3b8)';
+        feedback.innerHTML = 'ℹ️ PIN code entered. Enter City & State manually.';
+      }
+      return null;
+    }
+
+    const updatedEls = [];
+    const stateEl = cfg.stateId ? document.getElementById(cfg.stateId) : null;
+    const distEl = cfg.districtId ? document.getElementById(cfg.districtId) : null;
+    const cityEl = cfg.cityId ? document.getElementById(cfg.cityId) : null;
+    const customCityEl = cfg.customCityId ? document.getElementById(cfg.customCityId) : null;
+    const areaEl = cfg.areaId ? document.getElementById(cfg.areaId) : null;
+
+    if (stateEl && details.state) {
+      if (stateEl.tagName === 'SELECT') {
+        if (this._selectOrInsertOption(stateEl, details.state)) {
+          updatedEls.push(stateEl);
+          if (typeof cfg.onStateApplied === 'function') cfg.onStateApplied(stateEl.value);
+        }
+      } else {
+        stateEl.value = details.state;
+        stateEl.dataset.autofilled = 'true';
+        updatedEls.push(stateEl);
+      }
+    }
+
+    if (distEl && details.district) {
+      if (distEl.tagName === 'SELECT') {
+        if (this._selectOrInsertOption(distEl, details.district)) {
+          updatedEls.push(distEl);
+          if (typeof cfg.onDistrictApplied === 'function') cfg.onDistrictApplied(distEl.value);
+        }
+      } else {
+        distEl.value = details.district;
+        distEl.dataset.autofilled = 'true';
+        updatedEls.push(distEl);
+      }
+    }
+
+    if (cityEl && (details.city || details.district)) {
+      const targetCity = details.city || details.district;
+      if (cityEl.tagName === 'SELECT') {
+        const hitEl = this._selectOrInsertOption(cityEl, targetCity, {
+          customEl: customCityEl,
+          allowInsert: !cfg.skipInsertMissingOption
+        });
+        if (hitEl) updatedEls.push(hitEl);
+      } else {
+        cityEl.value = targetCity;
+        cityEl.dataset.autofilled = 'true';
+        updatedEls.push(cityEl);
+      }
+    }
+
+    if (areaEl && details.area && (!cfg.onlyFillEmptyArea || !areaEl.value.trim() || areaEl.dataset.autofilled === 'true')) {
+      areaEl.value = details.area;
+      areaEl.dataset.autofilled = 'true';
+      updatedEls.push(areaEl);
+    }
+
+    this._flashElements(updatedEls);
+
+    if (feedback) {
+      feedback.style.display = 'block';
+      feedback.style.color = 'var(--color-success, #10b981)';
+      const parts = [details.city, details.district, details.state].filter(Boolean);
+      feedback.innerHTML = `✓ Auto-fetched: <b>${parts.join(', ')}</b>`;
+    }
+
+    if (typeof cfg.onResolved === 'function') cfg.onResolved(details);
+    return details;
+  },
+
+  onInput(inputEl, targetOrKey) {
+    if (!inputEl) return;
+    const cfg = this._resolveCfg(targetOrKey);
+    if (!cfg.preserveRaw) {
+      inputEl.value = inputEl.value.replace(/\D/g, '').slice(0, 6);
+    }
+    const cleanPin = String(inputEl.value || '').trim();
+    const feedback = cfg.feedbackId ? document.getElementById(cfg.feedbackId) : null;
+    if (/^\d{6}$/.test(cleanPin)) {
+      this.applyToFields(cleanPin, cfg);
+    } else if (feedback) {
+      if (cfg.idleMessage) {
+        feedback.style.display = 'block';
+        feedback.style.color = 'var(--text-muted, #94a3b8)';
+        feedback.innerHTML = cfg.idleMessage;
+      } else {
+        feedback.style.display = 'none';
+        feedback.innerHTML = '';
+      }
+    }
+  },
+
+  onBlur(inputEl, targetOrKey) {
+    if (!inputEl) return;
+    const cfg = this._resolveCfg(targetOrKey);
+    const cleanPin = String(inputEl.value || '').trim();
+    if (/^\d{6}$/.test(cleanPin)) {
+      this.applyToFields(cleanPin, cfg);
+    }
+  },
+
+  onPaste(event, inputEl, targetOrKey) {
+    setTimeout(() => {
+      this.onInput(inputEl, targetOrKey);
+    }, 0);
+  }
+};

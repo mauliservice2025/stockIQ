@@ -13,12 +13,16 @@ window.AppIcons = {
   `,
   svgDelete: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`,
   svgView: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`,
+  svgPrint: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>`,
 
   configure(onclick, title = 'Configure', extraStyle = '') {
     return `<button class="btn btn-outline btn-sm" title="${title}" onclick="${onclick}" style="padding: 3px 8px; font-size: 11.5px; font-weight: 600; ${extraStyle}">Configure</button>`;
   },
   edit(onclick, title = 'Edit Details', extraStyle = '', extraAttrs = '') {
     return `<button class="btn btn-icon btn-sm" title="${title}" onclick="${onclick}" style="${extraStyle}" ${extraAttrs}>${this.svgEdit}</button>`;
+  },
+  print(onclick, title = 'Print Voucher', extraStyle = '', extraAttrs = '') {
+    return `<button class="btn btn-icon btn-sm" title="${title}" style="${extraStyle}" onclick="${onclick}" ${extraAttrs}>${this.svgPrint}</button>`;
   },
   lock(onclick, isActive = true, titleActive = 'Deactivate / Lock', titleInactive = 'Activate / Unlock', extraStyle = '', extraAttrs = '') {
     return `<button class="btn btn-icon btn-sm" title="${isActive ? titleActive : titleInactive}" onclick="${onclick}" style="${extraStyle}" ${extraAttrs}>${this.svgLock(isActive)}</button>`;
@@ -32,27 +36,20 @@ class AppController {
   constructor() {
     this.routes = {
       '#/dashboard': { module: window.DashboardModule, title: 'Executive Operations Dashboard', section: 'Overview' },
-      '#/purchase-planning': { module: window.PurchasePlanningModule, title: 'Purchase Planning & MRP Replenishment', section: 'Procurement' },
-      '#/requisitions': { module: window.RequisitionsModule, title: 'Purchase Requisitions (PR)', section: 'Procurement' },
+      '#/purchase-requests': { module: window.PurchaseRequestsModule, title: 'Purchase Requests (PR)', section: 'Procurement' },
       '#/orders': { module: window.PurchaseOrdersModule, title: 'Purchase Orders (PO) & Vendor Procurement', section: 'Procurement' },
       '#/grn': { module: window.GoodsReceiptModule, title: 'Goods Receipt Notes (GRN)', section: 'Procurement' },
-      '#/quality': { module: window.QualityInspectionModule, title: 'Quality Assurance & Inspection (QA/QC)', section: 'Quality & Storage' },
-      '#/putaway': { module: window.PutawayModule, title: 'Warehouse Putaway & Bin Allocation', section: 'Quality & Storage' },
-      '#/warehouse-map': { module: window.WarehouseVisualizerModule, title: 'Visual Warehouse Map & Bin Matrix', section: 'Quality & Storage' },
-      '#/inventory': { module: window.InventoryModule, title: 'Stock Balances', section: 'Inventory & Logistics' },
-      '#/opening-balance': { module: window.OpeningBalanceModule, title: 'Opening Balance Management', section: 'Inventory & Logistics' },
-      '#/inventory-opening': { module: window.OpeningBalanceModule, title: 'Inventory Opening Balance', section: 'Inventory & Logistics' },
-      '#/opening-balance-config': { module: window.OpeningBalanceModule, title: 'Opening Balance Configuration', section: 'Inventory & Logistics' },
-      '#/transfers': { module: window.TransfersModule, title: 'Stock Transfer', section: 'Inventory & Logistics' },
-      '#/receive-transfers': { module: window.ReceiveTransfersModule, title: 'Receive Stock Transfer', section: 'Inventory & Logistics' },
-      '#/receive-stock-transfer': { module: window.ReceiveTransfersModule, title: 'Receive Stock Transfer', section: 'Inventory & Logistics' },
-      '#/production': { module: window.ProductionModule, title: 'Manufacturing Execution & BOM', section: 'Manufacturing' },
-      '#/dispatch': { module: window.DispatchModule, title: 'Sales Order Dispatch & Gate Pass', section: 'Outbound' },
-      '#/returns': { module: window.ReturnsModule, title: 'Reverse Logistics & Material Returns', section: 'Control & Audit' },
-      '#/adjustments': { module: window.AdjustmentsModule, title: 'Physical Stock Counts & Adjustments', section: 'Control & Audit' },
-      '#/reports': { module: window.ReportsModule, title: 'Enterprise MIS & Analytical Reports', section: 'Control & Audit' },
-      '#/masters': { module: window.OrgLocationModule, title: 'Organization & Facility Setup', section: 'Organization & Facility Setup' },
-      '#/audit': { module: window.AuditModule, title: 'Immutable System Audit Trail', section: 'Control & Audit' },
+      '#/inventory': { module: window.InventoryModule, title: 'Stock Balances', section: 'Inventory Management' },
+      '#/adjustments': { module: window.AdjustmentsModule, title: 'Stock Adjustment', section: 'Inventory Management' },
+      '#/stock-adjustments': { module: window.AdjustmentsModule, title: 'Stock Adjustment', section: 'Inventory Management' },
+      '#/stock-adjustment': { module: window.AdjustmentsModule, title: 'Stock Adjustment', section: 'Inventory Management' },
+      '#/opening-balance': { module: window.OpeningBalanceModule, title: 'Opening Balance Management', section: 'Inventory Management' },
+      '#/inventory-opening': { module: window.OpeningBalanceModule, title: 'Inventory Opening Balance', section: 'Inventory Management' },
+      '#/transfers': { module: window.TransfersModule, title: 'Stock Transfer', section: 'Inventory Management' },
+      '#/receive-transfers': { module: window.ReceiveTransfersModule, title: 'Receive Stock Transfer', section: 'Inventory Management' },
+      '#/receive-stock-transfer': { module: window.ReceiveTransfersModule, title: 'Receive Stock Transfer', section: 'Inventory Management' },
+      '#/returns': { module: window.ReturnsModule, title: 'Return to Vendor (RTV) & Purchase Returns', section: 'Procurement' },
+      '#/reports': { module: window.ReportsModule, title: 'Enterprise MIS & Analytical Reports', section: 'MIS Reports' },
 
       // =====================================================================
       // ORGANIZATION & FACILITY SETUP MODULE
@@ -61,6 +58,7 @@ class AppController {
       '#/organizations': { module: window.OrgLocationModule, title: 'Organization Master', section: 'Organization & Facility Setup' },
       '#/branches': { module: window.OrgLocationModule, title: 'Facility Master', section: 'Organization & Facility Setup' },
       '#/facilities': { module: window.OrgLocationModule, title: 'Facility Master', section: 'Organization & Facility Setup' },
+      '#/workflow-management': { module: window.OrgLocationModule, title: 'Workflow Management', section: 'Organization & Facility Setup' },
       '#/suppliers': { module: window.MastersModule, title: 'Supplier & Vendor Master', section: 'Procurement' },
       '#/supplier-master': { module: window.MastersModule, title: 'Supplier & Vendor Master', section: 'Procurement' },
       '#/doc-print-config': { module: window.OrgLocationModule, title: 'Document Print Configuration Master', section: 'Organization & Facility Setup' },
@@ -79,16 +77,16 @@ class AppController {
       '#/shelves': { module: window.StoreInventoryModule, title: 'Shelf Master', section: 'Store Master Setup' },
       '#/bins': { module: window.StoreInventoryModule, title: 'Bin Master', section: 'Store Master Setup' },
 
-      // Address Master (Consolidated Master containing 5 Tabs: Country, State, District, City, Pin Code)
-      '#/address-master': { module: window.CommonMasterModule, title: 'Address Master', section: 'Organization & Facility Setup' },
-      '#/common-master': { module: window.CommonLookupMasterModule, title: 'Common Master', section: 'Organization & Facility Setup' },
-      '#/tax-master': { module: window.TaxMasterModule, title: 'Tax Master', section: 'Organization & Facility Setup' },
-      '#/common-masters-2': { module: window.CommonMasterModule, title: 'Address Master', section: 'Organization & Facility Setup' },
-      '#/countries': { module: window.CommonMasterModule, title: 'Country Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
-      '#/states': { module: window.CommonMasterModule, title: 'State Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
-      '#/districts': { module: window.CommonMasterModule, title: 'District Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
-      '#/cities': { module: window.CommonMasterModule, title: 'City Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
-      '#/pincodes': { module: window.CommonMasterModule, title: 'Pin Code Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
+      // Address Master, Common Master, and Tax Master (Part of Organization & Facility Setup Suite)
+      '#/address-master': { module: window.OrgLocationModule, title: 'Address Master', section: 'Organization & Facility Setup' },
+      '#/common-master': { module: window.OrgLocationModule, title: 'Common Master', section: 'Organization & Facility Setup' },
+      '#/tax-master': { module: window.OrgLocationModule, title: 'Tax Master', section: 'Organization & Facility Setup' },
+      '#/common-masters-2': { module: window.OrgLocationModule, title: 'Address Master', section: 'Organization & Facility Setup' },
+      '#/countries': { module: window.OrgLocationModule, title: 'Country Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
+      '#/states': { module: window.OrgLocationModule, title: 'State Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
+      '#/districts': { module: window.OrgLocationModule, title: 'District Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
+      '#/cities': { module: window.OrgLocationModule, title: 'City Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
+      '#/pincodes': { module: window.OrgLocationModule, title: 'Pin Code Master', section: 'Organization & Facility Setup', subSection: 'Address Master' },
 
       // Store Master Setup Suite (BRD Compliant)
       '#/store-master-setup': { module: window.StoreInventoryModule, title: 'Store Master Setup', section: 'Store Master Setup' },
@@ -101,11 +99,11 @@ class AppController {
       '#/job-cards': { module: window.BillingModule, title: 'Job Card', section: 'Billing', subSection: 'Workshop' },
       '#/job-card-parts': { module: window.BillingModule, title: 'Job Card', section: 'Billing', subSection: 'Workshop' },
       '#/billing-estimates': { module: window.BillingModule, title: 'Estimate', section: 'Billing', subSection: 'Estimate' },
-      '#/draft-bills': { module: window.BillingModule, title: 'Draft Bills & Review', section: 'Billing', subSection: 'Draft Bills' },
-      '#/final-bills': { module: window.BillingModule, title: 'Bill List & GST Invoices', section: 'Billing', subSection: 'Bill List' },
-      '#/bill-list': { module: window.BillingModule, title: 'Bill List & GST Invoices', section: 'Billing', subSection: 'Bill List' },
+      '#/final-bills': { module: window.BillingModule, title: 'Customer Billing', section: 'Billing', subSection: 'Billing' },
       '#/customer-billing': { module: window.BillingModule, title: 'Customer Billing (Draft & Final)', section: 'Billing', subSection: 'Customer Billing' },
+      '#/counter-sale': { module: window.BillingModule, title: 'Counter Sale (OTC)', section: 'Billing', subSection: 'Counter Sale' },
       '#/vehicle-delivery': { module: window.BillingModule, title: 'Vehicle Delivery & Gate Pass', section: 'Billing', subSection: 'Vehicle Delivery' },
+      '#/recovery': { module: window.RecoveryModule, title: 'Outstanding Bills & Payment Recovery', section: 'Billing' },
 
       // Consolidated MIS Reports Module (12 Comprehensive Workshop & Billing Reports)
       '#/mis-reports': { module: window.MisReportsModule, title: 'Consolidated MIS Reports', section: 'MIS Reports' },
@@ -118,12 +116,17 @@ class AppController {
       '#/reminder-history': { module: window.CustomerRemindersModule, title: 'Reminder History', section: 'Customer Relationship (CRM)' },
       '#/reminder-reports': { module: window.CustomerRemindersModule, title: 'Reminder Reports', section: 'Customer Relationship (CRM)' },
       '#/message-templates': { module: window.CustomerRemindersModule, title: 'Message Template Master', section: 'Customer Relationship (CRM)' },
+      '#/feedback': { module: window.FeedbackModule, title: 'Customer Feedback & Reputation Management', section: 'Customer Relationship (CRM)' },
+      '#/marketing': { module: window.MarketingModule, title: 'Garage Marketing & Branch Launch Playbook', section: 'Customer Relationship (CRM)' },
+      '#/society-camps': { module: window.SocietyCampModule, title: 'Society Camp, Coupon & Referral Management', section: 'Customer Relationship (CRM)' },
+      '#/offer-engine': { module: window.OfferEngineModule, title: 'Offer & Coupon Validation Engine', section: 'Customer Relationship (CRM)' },
 
       // Item Master Setup Suite
       '#/item-dashboard': { module: window.StoreInventoryModule, title: 'Item Master Dashboard', section: 'Item Master Setup' },
       '#/item-master-dashboard': { module: window.StoreInventoryModule, title: 'Item Master Dashboard', section: 'Item Master Setup' },
       '#/item-master-setup': { module: window.StoreInventoryModule, title: 'Item Master Setup', section: 'Item Master Setup' },
       '#/item-master': { module: window.StoreInventoryModule, title: 'Item Master (Two-Wheeler Spare Parts & Materials)', section: 'Item Master Setup' },
+      '#/tgp-master': { module: window.StoreInventoryModule, title: 'TGP Configuration Master', section: 'Item Master Setup' },
       '#/service-master': { module: window.StoreInventoryModule, title: 'Service Master (Labour & Workshop Services)', section: 'Item Master Setup' },
       '#/item-categories': { module: window.StoreInventoryModule, title: 'Item Category & Sub-Category Master', section: 'Item Master Setup' },
       '#/item-subcategories': { module: window.StoreInventoryModule, title: 'Item Category & Sub-Category Master', section: 'Item Master Setup' },
@@ -134,10 +137,7 @@ class AppController {
       '#/hsn-master': { module: window.StoreInventoryModule, title: 'HSN / SAC & Tax Code Master', section: 'Item Master Setup' },
       '#/store-transactions': { module: window.StoreInventoryModule, title: 'Store Master & Inventory Management', section: 'Store Master Setup' },
       '#/store-mapping': { module: window.StoreInventoryModule, title: 'Category & Store Item Mapping', section: 'Store Master Setup' },
-      '#/stock-transfers': { module: window.TransfersModule, title: 'Stock Transfer', section: 'Inventory & Logistics' },
-      '#/stock-counts': { module: window.StoreInventoryModule, title: 'Physical Stock Count & Adjustments', section: 'Item Master Setup' },
-      '#/warranty-scrap': { module: window.StoreInventoryModule, title: 'Warranty & Scrap Stores Management', section: 'Item Master Setup' },
-      '#/inventory-rules': { module: window.StoreInventoryModule, title: 'Inventory Policy Rules & Access Matrix', section: 'Item Master Setup' },
+      '#/stock-transfers': { module: window.TransfersModule, title: 'Stock Transfer', section: 'Inventory Management' },
       '#/stock-ledger': { module: window.StoreInventoryModule, title: 'Live Stock Valuation & Audit Ledger', section: 'Item Master Setup' },
 
       // User Roles & Security Suite (17 Sub-Modules conforming to BRD)
@@ -147,17 +147,32 @@ class AppController {
       '#/roles': { module: window.UserManagementModule, title: 'Role Master Definition', section: 'User Roles & Security' },
       '#/permissions': { module: window.UserManagementModule, title: 'Permission Master', section: 'User Roles & Security' },
       '#/role-permissions': { module: window.UserManagementModule, title: 'Role-Permission Mapping Matrix', section: 'User Roles & Security' },
-      '#/user-roles': { module: window.UserManagementModule, title: 'User-Role Assignment & Hierarchy Mapping', section: 'User Roles & Security' },
-      '#/sod-rules': { module: window.UserManagementModule, title: 'Segregation of Duties (SoD) Rules & Conflicts', section: 'User Roles & Security' },
       '#/approval-authorities': { module: window.UserManagementModule, title: 'Approval Authorities & Tiered Value Limits', section: 'User Roles & Security' },
-      '#/delegations': { module: window.UserManagementModule, title: 'Approval Delegations & Temporary Access', section: 'User Roles & Security' },
-      '#/access-requests': { module: window.UserManagementModule, title: 'User Access Request Workflow', section: 'User Roles & Security' },
       '#/password-policy': { module: window.UserManagementModule, title: 'Password Expiry & Policy Settings', section: 'User Roles & Security' },
       '#/login-security': { module: window.UserManagementModule, title: 'Login Security & Lockout Rules', section: 'User Roles & Security' },
       '#/sessions': { module: window.UserManagementModule, title: 'Active User Session Management', section: 'User Roles & Security' },
       '#/login-history': { module: window.UserManagementModule, title: 'User Authentication & Login History', section: 'User Roles & Security' },
       '#/access-reports': { module: window.UserManagementModule, title: 'Periodic Access Review & MIS Reports', section: 'User Roles & Security' },
       '#/user-activity': { module: window.UserManagementModule, title: 'User Activity & RBAC Audit Trail', section: 'User Roles & Security' },
+
+      // Human Resource Management (HR) Module (BRD v1.0)
+      '#/hr': { module: window.HrModule, title: 'HR Executive Dashboard', section: 'Human Resources (HR)' },
+      '#/hr-dashboard': { module: window.HrModule, title: 'HR Executive Dashboard', section: 'Human Resources (HR)' },
+      '#/hr-employees': { module: window.HrModule, title: 'Employee Master & Lifecycle', section: 'Human Resources (HR)' },
+      '#/hr-attendance': { module: window.HrModule, title: 'Attendance Punch & Branch Kiosk', section: 'Human Resources (HR)' },
+      '#/hr-kiosk': { module: window.HrModule, title: 'Branch Attendance Kiosk', section: 'Human Resources (HR)' },
+      '#/hr-biometrics': { module: window.HrModule, title: 'Face Recognition & Facility Geofence Attendance', section: 'Human Resources (HR)' },
+      '#/hr-register': { module: window.HrModule, title: 'Daily Attendance Register', section: 'Human Resources (HR)' },
+      '#/hr-shifts': { module: window.HrModule, title: 'Shifts, Rosters & Holiday Bridge', section: 'Human Resources (HR)' },
+      '#/hr-rosters': { module: window.HrModule, title: 'Weekly-Off Rosters & Shift Versions', section: 'Human Resources (HR)' },
+      '#/hr-corrections': { module: window.HrModule, title: 'Attendance Corrections, Manual & On-Duty', section: 'Human Resources (HR)' },
+      '#/hr-leave': { module: window.HrModule, title: 'Leave Management, Policy & Comp-Off', section: 'Human Resources (HR)' },
+      '#/hr-overtime': { module: window.HrModule, title: 'Overtime Pre-Approval & Caps', section: 'Human Resources (HR)' },
+      '#/hr-monthly-close': { module: window.HrModule, title: 'Monthly Attendance Lock & Payroll Export', section: 'Human Resources (HR)' },
+      '#/hr-separation': { module: window.HrModule, title: 'Employee Separation & Exit Clearance', section: 'Human Resources (HR)' },
+      '#/hr-reports': { module: window.HrModule, title: 'HR Control & Statutory Reports', section: 'Human Resources (HR)' },
+      '#/hr-productivity': { module: window.ProductivityModule, title: 'Garage Staff Productivity & Incentives', section: 'Human Resources (HR)' },
+      '#/hr-policies': { module: window.HrModule, title: 'HR Policies & Data Privacy Config', section: 'Human Resources (HR)' },
       '#/login': { module: window.AuthModule, title: 'Portal Sign In', section: 'Authentication' }
     };
 
@@ -165,6 +180,7 @@ class AppController {
   }
 
   init() {
+    this.initSubModuleNavSystem();
     window.addEventListener('hashchange', () => this.handleRoute());
     document.addEventListener('click', (e) => {
       const link = e.target.closest('a.nav-item, a.sub-nav-item');
@@ -179,7 +195,7 @@ class AppController {
         }
       }
     });
-    window.addEventListener('DOMContentLoaded', () => {
+    const onReady = () => {
       this.initTheme();
       this.initFacilityDropdowns();
       this.initPersonaDropdown();
@@ -190,16 +206,12 @@ class AppController {
         window.PinnedSubmodulesModule.init();
       }
       this.handleRoute();
-    });
+    };
 
     if (document.readyState !== 'loading') {
-      this.initSidebar();
-      this.initTheme();
-      this.initPersonaDropdown();
-      this.updateHeaderProfileInfo();
-      if (window.PinnedSubmodulesModule && typeof window.PinnedSubmodulesModule.init === 'function') {
-        window.PinnedSubmodulesModule.init();
-      }
+      onReady();
+    } else {
+      window.addEventListener('DOMContentLoaded', onReady);
     }
 
     // Reactive listener on state change
@@ -312,7 +324,7 @@ class AppController {
 
       target.maxLength = 10;
       target.pattern = '[0-9]{10}';
-      
+
       const cleanDigits = target.value.replace(/\D/g, '').slice(0, 10);
       if (target.value !== cleanDigits) {
         target.value = cleanDigits;
@@ -342,7 +354,7 @@ class AppController {
   }
 
   initSidebar() {
-    const isPinned = localStorage.getItem('STOCKIQ_SIDEBAR_PINNED') === 'true';
+    const isPinned = localStorage.getItem('STOCKIQ_SIDEBAR_PINNED') !== 'false';
     const sidebar = document.getElementById('app-sidebar');
     const pinBtn = document.getElementById('sidebar-pin-btn');
     if (sidebar) {
@@ -354,7 +366,179 @@ class AppController {
         sidebar.classList.add('collapsed');
       }
     }
+    if (pinBtn) {
+      pinBtn.classList.toggle('pinned', isPinned);
+      pinBtn.title = isPinned ? 'Minimise Sidebar' : 'Maximise Sidebar';
+      pinBtn.setAttribute('aria-label', isPinned ? 'Minimise Sidebar' : 'Maximise Sidebar');
+    }
     this.filterSidebarByPermissions();
+  }
+
+  initSubModuleNavSystem() {
+    // 1. Scroll helper for submodule navigation
+    window.scrollSubModuleNav = function (btnOrContainer, offset) {
+      if (!btnOrContainer) return;
+      const wrapper = btnOrContainer.closest ? btnOrContainer.closest('.submodule-nav-wrapper') : document.getElementById(btnOrContainer);
+      const header = wrapper ? (wrapper.querySelector('.submodule-nav-header') || wrapper.querySelector('.tabs-header')) : null;
+      if (header) {
+        header.scrollBy({ left: offset, behavior: 'smooth' });
+      }
+    };
+
+    // 2. Safe stub for legacy arrow updates
+    window.updateSubModuleNavArrows = function () { };
+
+    // 3. Auto-scroll active sub-module tab smoothly into view
+    window.scrollActiveSubModuleIntoView = function (rootEl) {
+      const root = rootEl || document;
+      const navHeaders = root.querySelectorAll ? root.querySelectorAll('.submodule-nav-header, .submodule-nav-wrapper .tabs-header, .tabs-header') : [];
+      navHeaders.forEach(header => {
+        const activeBtn = header.querySelector('.submodule-tab-btn.active, .tab-btn.active, button.active');
+        if (activeBtn) {
+          // Center the active tab in the visible track
+          const targetScroll = activeBtn.offsetLeft - (header.clientWidth / 2) + (activeBtn.offsetWidth / 2);
+          header.scrollTo({ left: Math.max(0, targetScroll), behavior: 'smooth' });
+        }
+      });
+    };
+
+    // 4. Initialize navigation event handlers (wheel, touch, scroll)
+    window.initSubModuleNav = function (rootEl) {
+      const root = rootEl || document;
+      const navHeaders = root.querySelectorAll ? root.querySelectorAll('.submodule-nav-header, .submodule-nav-wrapper .tabs-header, .tabs-header') : [];
+      navHeaders.forEach(header => {
+        if (header._subModuleNavInitialized) return;
+        header._subModuleNavInitialized = true;
+
+        // Mouse wheel horizontal scrolling
+        header.addEventListener('wheel', (e) => {
+          if (e.deltaY !== 0 && !e.shiftKey) {
+            e.preventDefault();
+            header.scrollLeft += (e.deltaY * 0.85);
+          }
+        }, { passive: false });
+      });
+    };
+
+    // 5. Global resize listener
+    window.addEventListener('resize', () => {
+      if (typeof window.scrollActiveSubModuleIntoView === 'function') {
+        window.scrollActiveSubModuleIntoView();
+      }
+    }, { passive: true });
+  }
+
+  updateModuleSubNav(hash) {
+    const navWrapper = document.getElementById('universal-submodule-nav');
+    const track = document.getElementById('universal-submodule-track');
+    if (!navWrapper || !track) return;
+
+    const baseHash = (hash || '').split('?')[0];
+
+    // Determine if current route belongs to Procurement, Inventory Management, or MIS Reports
+    const isProcurement = ['#/purchase-requests', '#/orders', '#/grn', '#/suppliers'].includes(baseHash) || baseHash.startsWith('#/returns');
+    const isInventory = ['#/inventory', '#/adjustments', '#/opening-balance', '#/inventory-opening', '#/transfers', '#/receive-transfers', '#/receive-stock-transfer'].includes(baseHash);
+    const isMIS = baseHash.startsWith('#/mis-reports') || baseHash === '#/reports';
+
+    if (!isProcurement && !isInventory && !isMIS) {
+      navWrapper.style.display = 'none';
+      track.innerHTML = '';
+      return;
+    }
+
+    let tabs = [];
+    if (isProcurement) {
+      const poCount = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('purchaseOrders') || []).length : 0;
+      const grnCount = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('goodsReceipts') || []).length : 0;
+      const supCount = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('suppliers') || []).length : 0;
+      const rtvCount = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('materialReturns') || []).length : 0;
+
+      const prCount = (window.PurchaseRequestsModule && Array.isArray(window.PurchaseRequestsModule.prs)) ? window.PurchaseRequestsModule.prs.length : 0;
+      tabs = [
+        { id: 'PR', label: 'Purchase Requests (PR)', icon: '📝', hash: '#/purchase-requests', perm: 'ORDERS', badge: prCount, isActive: baseHash === '#/purchase-requests' },
+        { id: 'PO', label: 'Purchase Orders (PO)', icon: '📋', hash: '#/orders', perm: 'PO_VIEW', badge: poCount, isActive: baseHash === '#/orders' },
+        { id: 'GRN', label: 'Goods Receipt (GRN)', icon: '📥', hash: '#/grn', perm: 'GRN_VIEW', badge: grnCount, isActive: baseHash === '#/grn' },
+        { id: 'SUPPLIERS', label: 'Supplier & Vendor Master', icon: '🏭', hash: '#/suppliers', perm: 'SUPPLIER_VIEW', badge: supCount, isActive: baseHash === '#/suppliers' },
+        { id: 'RETURNS', label: 'Return to Vendor (RTV) & Purchase Returns', icon: '↩️', hash: '#/returns', perm: 'RTV_VIEW', badge: rtvCount, isActive: baseHash.startsWith('#/returns') }
+      ];
+    } else if (isInventory) {
+      const invBals = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('inventoryBalances') || []) : [];
+      const invItems = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('items') || []) : [];
+      const isBatchView = !!(window.InventoryModule && window.InventoryModule.viewMode === 'BATCH');
+      const stockCount = isBatchView
+        ? invBals.length
+        : new Set(invBals.map(b => {
+          const it = invItems.find(i => i && (i.id === b.item_id || i.code === (b.item_code || b.item_id)));
+          return String((it && it.id) || b.item_id || b.item_code || 'UNKNOWN');
+        })).size;
+      const adjCount = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('stockAdjustments') || []).length : 0;
+      const trCount = (window.DB && typeof window.DB.getAll === 'function') ? (window.DB.getAll('stockTransfers') || []).length : 0;
+
+      tabs = [
+        { id: 'STOCK', label: 'Stock Balances', icon: '📊', hash: '#/inventory', perm: 'STOCK_VIEW', badge: stockCount, isActive: baseHash === '#/inventory' },
+        { id: 'ADJUST', label: 'Stock Adjustment', icon: '⚖️', hash: '#/adjustments', perm: 'ADJUST_VIEW', badge: adjCount, isActive: baseHash === '#/adjustments' },
+        { id: 'OPENING', label: 'Opening Balance', icon: '🔢', hash: '#/opening-balance', perm: 'OPENING_VIEW', isActive: (baseHash === '#/opening-balance' || baseHash === '#/inventory-opening') },
+        { id: 'TRANSFER', label: 'Stock Transfer', icon: '🚚', hash: '#/transfers', perm: 'TRANSFER_VIEW', badge: trCount, isActive: baseHash === '#/transfers' },
+        { id: 'RECEIVE', label: 'Receive Stock Transfer', icon: '📥', hash: '#/receive-transfers', perm: 'RECEIVE_TRANSFER_VIEW', isActive: (baseHash === '#/receive-transfers' || baseHash === '#/receive-stock-transfer') }
+      ];
+    } else if (isMIS) {
+      const params = new URLSearchParams(hash.includes('?') ? hash.split('?')[1] : '');
+      const activeReportParam = params.get('report') || (window.MisReportsModule ? window.MisReportsModule.activeReport : 'BILL_REGISTER');
+
+      tabs = [
+        { id: 'EXEC_REPORTS', label: 'Executive MIS Reports', icon: '📊', hash: '#/reports', isActive: baseHash === '#/reports' },
+        { id: 'BILL_REGISTER', label: '1. Bill Register', icon: '🧾', hash: '#/mis-reports?report=BILL_REGISTER', isActive: baseHash === '#/mis-reports' && activeReportParam === 'BILL_REGISTER' },
+        { id: 'CUSTOMER_VEHICLE', label: '2. Customer & Vehicle', icon: '🚗', hash: '#/mis-reports?report=CUSTOMER_VEHICLE', isActive: baseHash === '#/mis-reports' && activeReportParam === 'CUSTOMER_VEHICLE' },
+        { id: 'JOBCARD_UNBILLED', label: '3. Job Card & Unbilled', icon: '📋', hash: '#/mis-reports?report=JOBCARD_UNBILLED', isActive: baseHash === '#/mis-reports' && activeReportParam === 'JOBCARD_UNBILLED' },
+        { id: 'ITEM_SERVICE_REVENUE', label: '4. Item & Service Revenue', icon: '🛠️', hash: '#/mis-reports?report=ITEM_SERVICE_REVENUE', isActive: baseHash === '#/mis-reports' && activeReportParam === 'ITEM_SERVICE_REVENUE' },
+        { id: 'PAYMENT_RECEIPT_REGISTER', label: '5. Payment & Receipt', icon: '💳', hash: '#/mis-reports?report=PAYMENT_RECEIPT_REGISTER', isActive: baseHash === '#/mis-reports' && activeReportParam === 'PAYMENT_RECEIPT_REGISTER' },
+        { id: 'OUTSTANDING_RECEIVABLE', label: '6. Outstanding Receivable', icon: '⏳', hash: '#/mis-reports?report=OUTSTANDING_RECEIVABLE', isActive: baseHash === '#/mis-reports' && activeReportParam === 'OUTSTANDING_RECEIVABLE' },
+        { id: 'CASHIER_COLLECTION', label: '7. Cashier & Collection', icon: '💵', hash: '#/mis-reports?report=CASHIER_COLLECTION', isActive: baseHash === '#/mis-reports' && activeReportParam === 'CASHIER_COLLECTION' },
+        { id: 'DISCOUNT_TAX', label: '8. Discount & Tax', icon: '🏷️', hash: '#/mis-reports?report=DISCOUNT_TAX', isActive: baseHash === '#/mis-reports' && activeReportParam === 'DISCOUNT_TAX' },
+        { id: 'CANCELLATION_REPORT', label: '9. Bill Cancellation', icon: '❌', hash: '#/mis-reports?report=CANCELLATION_REPORT', isActive: baseHash === '#/mis-reports' && activeReportParam === 'CANCELLATION_REPORT' },
+        { id: 'REVISION_HISTORY', label: '10. Bill Revision & Reopening', icon: '📝', hash: '#/mis-reports?report=REVISION_HISTORY', isActive: baseHash === '#/mis-reports' && activeReportParam === 'REVISION_HISTORY' },
+        { id: 'BILLING_AUDIT_TRAIL', label: '11. Billing Audit Trail', icon: '🔍', hash: '#/mis-reports?report=BILLING_AUDIT_TRAIL', isActive: baseHash === '#/mis-reports' && activeReportParam === 'BILLING_AUDIT_TRAIL' },
+        { id: 'REVENUE_FACILITY_PERFORMANCE', label: '12. Revenue Performance', icon: '🏢', hash: '#/mis-reports?report=REVENUE_FACILITY_PERFORMANCE', isActive: baseHash === '#/mis-reports' && activeReportParam === 'REVENUE_FACILITY_PERFORMANCE' }
+      ];
+    }
+
+    // Filter by RBAC permissions if defined
+    const authorizedTabs = tabs.filter(t => {
+      if (!t.perm) return true;
+      if (window.State && typeof window.State.hasPermission === 'function') {
+        return window.State.hasPermission(t.perm, 'VIEW');
+      }
+      return true;
+    });
+
+    if (authorizedTabs.length === 0) {
+      navWrapper.style.display = 'none';
+      track.innerHTML = '';
+      return;
+    }
+
+    track.innerHTML = authorizedTabs.map(t => `
+      <button 
+        type="button" 
+        role="tab"
+        aria-selected="${t.isActive ? 'true' : 'false'}"
+        class="tab-btn submodule-tab-btn ${t.isActive ? 'active' : ''}" 
+        onclick="if(window.location.hash==='${t.hash}'){window.App.handleRoute();}else{window.location.hash='${t.hash}';}"
+        title="${t.label}"
+      >
+        <span>${t.icon ? `${t.icon} ` : ''}${t.label}</span>
+        ${t.badge !== undefined && t.badge !== null ? `<span class="badge badge-subtle">${t.badge}</span>` : ''}
+      </button>
+    `).join('');
+
+    navWrapper.style.display = 'flex';
+
+    if (typeof window.initSubModuleNav === 'function') {
+      window.initSubModuleNav(navWrapper);
+    }
+    if (typeof window.scrollActiveSubModuleIntoView === 'function') {
+      setTimeout(() => window.scrollActiveSubModuleIntoView(navWrapper), 30);
+    }
   }
 
   initTheme() {
@@ -471,6 +655,7 @@ class AppController {
       sidebar.classList.remove('collapsed');
     } else {
       sidebar.classList.remove('pinned');
+      sidebar.classList.remove('expanded');
       sidebar.classList.add('collapsed');
     }
     localStorage.setItem('STOCKIQ_SIDEBAR_PINNED', isPinned ? 'true' : 'false');
@@ -478,6 +663,8 @@ class AppController {
     const pinBtn = document.getElementById('sidebar-pin-btn');
     if (pinBtn) {
       pinBtn.classList.toggle('pinned', isPinned);
+      pinBtn.title = isPinned ? 'Minimise Sidebar' : 'Maximise Sidebar';
+      pinBtn.setAttribute('aria-label', isPinned ? 'Minimise Sidebar' : 'Maximise Sidebar');
     }
     if (window.State && window.State.showToast) {
       window.State.showToast(isPinned ? 'Sidebar pinned (fixed open)' : 'Sidebar unpinned (works on mouse cursor)', 'info');
@@ -513,8 +700,8 @@ class AppController {
   }
 
   initFacilityDropdowns() {
-    const plants = (window.DB && typeof window.DB.getActivePlants === 'function') 
-      ? window.DB.getActivePlants() 
+    const plants = (window.DB && typeof window.DB.getActivePlants === 'function')
+      ? window.DB.getActivePlants()
       : ((window.DB && window.DB.getAll('plants')) || []);
 
     if (window.State && window.State.currentPlantId && window.State.currentPlantId !== 'ALL') {
@@ -568,15 +755,28 @@ class AppController {
     const roleTitle = roleObj.name || user.designation || user.primary_role || 'Operator';
     const initials = displayName.split(' ').map(n => n[0]).filter(Boolean).join('').substring(0, 2).toUpperCase() || 'U';
 
+    const photoUrl = user.photo || user.avatar_url;
     const avatarEl = document.getElementById('header-user-avatar') || document.querySelector('.user-avatar');
-    if (avatarEl) avatarEl.innerText = initials;
+    if (avatarEl) {
+      if (photoUrl) {
+        avatarEl.innerHTML = `<img src="${photoUrl}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${displayName}" />`;
+      } else {
+        avatarEl.innerText = initials;
+      }
+    }
     const nameEl = document.getElementById('header-user-profile-name') || document.querySelector('.user-profile-name');
     if (nameEl) nameEl.innerText = displayName;
     const roleEl = document.getElementById('header-user-profile-role') || document.querySelector('.user-profile-role');
     if (roleEl) roleEl.innerText = roleTitle;
 
     const flyAvatar = document.getElementById('profile-dropdown-avatar') || document.querySelector('.profile-dropdown-avatar');
-    if (flyAvatar) flyAvatar.innerText = initials;
+    if (flyAvatar) {
+      if (photoUrl) {
+        flyAvatar.innerHTML = `<img src="${photoUrl}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${displayName}" />`;
+      } else {
+        flyAvatar.innerText = initials;
+      }
+    }
     const flyName = document.getElementById('profile-dropdown-name') || document.querySelector('.profile-dropdown-name');
     if (flyName) flyName.innerText = displayName;
     const flyEmail = document.getElementById('profile-dropdown-email') || document.querySelector('.profile-dropdown-email');
@@ -599,7 +799,7 @@ class AppController {
 
   switchFacility(plantId) {
     window.State.setPlant(plantId);
-    
+
     // Sync global header dropdown
     const select = document.getElementById('global-facility-select');
     if (select && select.value !== plantId) select.value = plantId;
@@ -699,29 +899,20 @@ class AppController {
   getRequiredPermCode(hash) {
     const moduleCodeMap = {
       '#/dashboard': 'DASHBOARD',
-      '#/purchase-planning': 'PLANNING',
-      '#/planning': 'PLANNING',
-      '#/requisitions': 'REQUISITIONS',
+      '#/purchase-requests': 'ORDERS',
       '#/orders': 'ORDERS',
       '#/grn': 'GRN',
-      '#/quality': 'QUALITY',
-      '#/putaway': 'PUTAWAY',
-      '#/warehouse-map': 'WAREHOUSE_MAP',
-      '#/warehouse': 'WAREHOUSE_MAP',
       '#/inventory': 'INVENTORY',
       '#/opening-balance': 'OPENING_BALANCE',
       '#/inventory-opening': 'OPENING_BALANCE',
-      '#/opening-balance-config': 'OPENING_BALANCE',
       '#/transfers': 'TRANSFERS',
       '#/receive-transfers': 'RECEIVE_TRANSFERS',
       '#/receive-stock-transfer': 'RECEIVE_TRANSFERS',
-      '#/production': 'PRODUCTION',
-      '#/dispatch': 'DISPATCH',
       '#/returns': 'RETURNS',
       '#/adjustments': 'ADJUSTMENTS',
+      '#/stock-adjustments': 'ADJUSTMENTS',
+      '#/stock-adjustment': 'ADJUSTMENTS',
       '#/reports': 'REPORTS',
-      '#/masters': 'MASTERS',
-      '#/audit': 'AUDIT',
 
       // Common Master & Tax Master Suite
       '#/common-master': 'COMMON_MASTER',
@@ -739,6 +930,7 @@ class AppController {
       '#/organizations': 'ORG_MASTER',
       '#/branches': 'BRANCH_MASTER',
       '#/facilities': 'BRANCH_MASTER',
+      '#/workflow-management': 'ORG_MASTER',
       '#/suppliers': 'SUPPLIER_MASTER',
       '#/supplier-master': 'SUPPLIER_MASTER',
       '#/doc-print-config': 'DOC_PRINT_CONFIG_MASTER',
@@ -763,10 +955,9 @@ class AppController {
       '#/job-cards': 'STORE_TX_JOB_CARD_ISSUE',
       '#/job-card-parts': 'STORE_TX_JOB_CARD_ISSUE',
       '#/billing-estimates': 'BILLING_ESTIMATES',
-      '#/draft-bills': 'DRAFT_BILLS',
-      '#/final-bills': 'FINAL_BILLS',
-      '#/bill-list': 'FINAL_BILLS',
+      '#/final-bills': 'CUSTOMER_BILLING',
       '#/customer-billing': 'CUSTOMER_BILLING',
+      '#/counter-sale': 'CUSTOMER_BILLING',
       '#/vehicle-delivery': 'VEHICLE_DELIVERY',
 
       // Consolidated MIS Reports Module (12 Comprehensive Workshop & Billing Reports)
@@ -789,6 +980,7 @@ class AppController {
       '#/store-inventory': 'STORE_MASTER',
       '#/store-master': 'STORE_MASTER',
       '#/item-master': 'STORE_MASTER',
+      '#/tgp-master': 'STORE_MASTER',
       '#/service-master': 'STORE_MASTER',
       '#/item-categories': 'STORE_MASTER',
       '#/item-subcategories': 'STORE_MASTER',
@@ -801,9 +993,6 @@ class AppController {
       '#/vehicle-compatibility': 'STORE_VEHICLE_COMPAT',
       '#/job-card-parts': 'STORE_TX_JOB_CARD_ISSUE',
       '#/stock-transfers': 'TRANSFERS',
-      '#/stock-counts': 'STORE_TX_PHYSICAL_COUNT',
-      '#/warranty-scrap': 'STORE_TX_WARRANTY_RETURN',
-      '#/inventory-rules': 'STORE_INVENTORY_RULES',
       '#/stock-ledger': 'STORE_STOCK_LEDGER',
 
       // User Roles & RBAC Security Suite (17 Sub-Modules conforming to BRD)
@@ -813,17 +1002,30 @@ class AppController {
       '#/roles': 'ROLE_MASTER',
       '#/permissions': 'PERMISSIONS',
       '#/role-permissions': 'ROLE_PERM_MAP',
-      '#/user-roles': 'USER_ROLE_MAP',
-      '#/sod-rules': 'SOD_RULES',
       '#/approval-authorities': 'APPROVAL_LIMITS',
-      '#/delegations': 'DELEGATIONS',
-      '#/access-requests': 'ACCESS_REQUESTS',
       '#/password-policy': 'PASSWORD_POLICY',
       '#/login-security': 'LOGIN_SECURITY',
       '#/sessions': 'SESSIONS',
       '#/login-history': 'LOGIN_HISTORY',
       '#/access-reports': 'ACCESS_REPORTS',
-      '#/user-activity': 'USER_ACTIVITY'
+      '#/user-activity': 'USER_ACTIVITY',
+      // HR Suite
+      '#/hr': 'HR_DASHBOARD',
+      '#/hr-dashboard': 'HR_DASHBOARD',
+      '#/hr-employees': 'HR_EMPLOYEES',
+      '#/hr-attendance': 'HR_ATTENDANCE_PUNCH',
+      '#/hr-kiosk': 'HR_ATTENDANCE_PUNCH',
+      '#/hr-biometrics': 'HR_BIOMETRICS',
+      '#/hr-register': 'HR_DAILY_REGISTER',
+      '#/hr-shifts': 'HR_SHIFTS_ROSTERS',
+      '#/hr-rosters': 'HR_SHIFTS_ROSTERS',
+      '#/hr-corrections': 'HR_CORRECTIONS',
+      '#/hr-leave': 'HR_LEAVE',
+      '#/hr-overtime': 'HR_OVERTIME',
+      '#/hr-monthly-close': 'HR_MONTH_CLOSE',
+      '#/hr-separation': 'HR_SEPARATION',
+      '#/hr-reports': 'HR_REPORTS',
+      '#/hr-policies': 'HR_POLICY_CONFIG'
     };
 
     return moduleCodeMap[hash] || null;
@@ -837,9 +1039,19 @@ class AppController {
     if (hash === '#/mis-reports') {
       if (!window.State || typeof window.State.hasPermission !== 'function') return true;
       return window.State.hasPermission('REPORTS', 'VIEW') ||
-             window.State.hasPermission('FINAL_BILLS', 'VIEW') ||
-             window.State.hasPermission('BILLING_DASHBOARD', 'VIEW') ||
-             window.State.hasPermission('CUSTOMER_BILLING', 'VIEW');
+        window.State.hasPermission('FINAL_BILLS', 'VIEW') ||
+        window.State.hasPermission('BILLING_DASHBOARD', 'VIEW') ||
+        window.State.hasPermission('CUSTOMER_BILLING', 'VIEW');
+    }
+
+    if (hash === '#/hr') {
+      const hrPerms = [
+        'HR_DASHBOARD', 'HR_EMPLOYEES', 'HR_ATTENDANCE_PUNCH', 'HR_BIOMETRICS',
+        'HR_DAILY_REGISTER', 'HR_SHIFTS_ROSTERS', 'HR_CORRECTIONS', 'HR_LEAVE',
+        'HR_OVERTIME', 'HR_MONTH_CLOSE', 'HR_SEPARATION', 'HR_REPORTS', 'HR_POLICY_CONFIG'
+      ];
+      if (!window.State || typeof window.State.hasPermission !== 'function') return true;
+      return hrPerms.some(code => window.State.hasPermission(code, 'VIEW'));
     }
 
     const permCode = this.getRequiredPermCode(hash);
@@ -860,32 +1072,38 @@ class AppController {
       '#/job-cards',
       '#/billing-estimates',
       '#/customer-billing',
+      '#/counter-sale',
       '#/final-bills',
       '#/vehicle-delivery',
       '#/store-inventory',
       '#/dashboard',
       '#/job-card-parts',
-      '#/stock-counts',
-      '#/warranty-scrap',
-      '#/inventory-rules',
       '#/stock-ledger',
       '#/grn',
-      '#/putaway',
       '#/inventory',
       '#/transfers',
       '#/receive-transfers',
       '#/returns',
       '#/adjustments',
       '#/orders',
-      '#/requisitions',
-      '#/quality',
-      '#/production',
-      '#/dispatch',
       '#/reports',
       '#/common-master',
       '#/store-master',
       '#/organizations',
-      '#/security-dashboard'
+      '#/security-dashboard',
+      '#/hr-dashboard',
+      '#/hr-employees',
+      '#/hr-attendance',
+      '#/hr-biometrics',
+      '#/hr-register',
+      '#/hr-shifts',
+      '#/hr-corrections',
+      '#/hr-leave',
+      '#/hr-overtime',
+      '#/hr-monthly-close',
+      '#/hr-separation',
+      '#/hr-reports',
+      '#/hr-policies'
     ];
 
     for (const r of preferred) {
@@ -1018,8 +1236,14 @@ class AppController {
 
   _handleRouteInternal(scroll = true) {
     const hash = window.location.hash || '#/dashboard';
+    const baseHash = hash.split('?')[0];
+
     if (hash === '#/traceability') {
       window.location.hash = '#/inventory';
+      return;
+    }
+    if (['#/user-roles', '#/sod-rules', '#/delegations', '#/access-requests'].includes(baseHash)) {
+      window.location.hash = '#/users';
       return;
     }
 
@@ -1037,7 +1261,6 @@ class AppController {
     // Filter sidebar navigation according to user permissions
     this.filterSidebarByPermissions();
 
-    const baseHash = hash.split('?')[0];
     const routeConfig = this.routes[hash] || this.routes[baseHash] || this.routes['#/dashboard'];
 
     // Update active nav item in sidebar
@@ -1046,12 +1269,12 @@ class AppController {
 
     document.querySelectorAll('.nav-item').forEach(el => {
       const itemHref = el.getAttribute('href') || '';
-      const isAddressChild = (itemHref === '#/address-master') && 
+      const isAddressChild = (itemHref === '#/address-master') &&
         ['#/address-master', '#/common-masters-2', '#/countries', '#/states', '#/districts', '#/cities', '#/pincodes'].includes(hash);
-      const isJobCardChild = (itemHref === '#/job-cards') && 
+      const isJobCardChild = (itemHref === '#/job-cards') &&
         ['#/job-cards', '#/job-card-parts'].includes(hash);
-      const isOpeningBalanceChild = (itemHref === '#/opening-balance') && 
-        ['#/opening-balance', '#/inventory-opening', '#/opening-balance-config'].includes(hash);
+      const isOpeningBalanceChild = (itemHref === '#/opening-balance') &&
+        ['#/opening-balance', '#/inventory-opening'].includes(hash);
 
       let isMatch = (itemHref === hash);
       if (!isMatch && baseHash === '#/mis-reports') {
@@ -1089,10 +1312,10 @@ class AppController {
     const breadcrumbCurrent = document.getElementById('breadcrumb-current');
     const breadcrumbsWrap = document.querySelector('.breadcrumbs');
 
-    const isOpeningBalanceRoute = hash.startsWith('#/opening-balance') || hash.startsWith('#/inventory-opening') || hash.startsWith('#/opening-balance-config');
+    const isOpeningBalanceRoute = hash.startsWith('#/opening-balance') || hash.startsWith('#/inventory-opening');
 
     const pageActionsContainer = document.getElementById('page-actions-container');
-    if (pageActionsContainer && hash !== '#/grn' && !isOpeningBalanceRoute) {
+    if (pageActionsContainer) {
       pageActionsContainer.innerHTML = '';
     }
 
@@ -1117,7 +1340,7 @@ class AppController {
       if (breadcrumbCurrent) breadcrumbCurrent.innerText = routeConfig.title;
 
       if (breadcrumbsWrap) {
-        if (hash === '#/grn' || hash === '#/inventory' || isOpeningBalanceRoute) {
+        if (hash === '#/grn' || hash === '#/inventory' || hash === '#/adjustments' || hash.startsWith('#/returns') || isOpeningBalanceRoute) {
           breadcrumbsWrap.innerHTML = '';
           breadcrumbsWrap.style.display = 'none';
         } else {
@@ -1160,8 +1383,8 @@ class AppController {
     }
 
     // Toggle page top bar for Organization & Location, Store & Inventory Master, Billing, and Login modules
-    const pageTopBar = (typeof document !== 'undefined' && document.getElementById) 
-      ? (document.getElementById('page-top-bar') || (document.querySelector && document.querySelector('.page-top-bar'))) 
+    const pageTopBar = (typeof document !== 'undefined' && document.getElementById)
+      ? (document.getElementById('page-top-bar') || (document.querySelector && document.querySelector('.page-top-bar')))
       : null;
 
     const isBilling = (routeConfig && (
@@ -1169,14 +1392,14 @@ class AppController {
       routeConfig.section === 'Billing' ||
       routeConfig.section === 'Workshop'
     )) || (
-      hash.startsWith('#/billing') ||
-      hash.startsWith('#/job-card') ||
-      hash.startsWith('#/draft-bill') ||
-      hash.startsWith('#/final-bill') ||
-      hash.startsWith('#/bill-list') ||
-      hash.startsWith('#/customer-billing') ||
-      hash.startsWith('#/vehicle-delivery')
-    );
+        hash.startsWith('#/billing') ||
+        hash.startsWith('#/job-card') ||
+        hash.startsWith('#/draft-bill') ||
+        hash.startsWith('#/final-bill') ||
+        hash.startsWith('#/customer-billing') ||
+        hash.startsWith('#/counter-sale') ||
+        hash.startsWith('#/vehicle-delivery')
+      );
 
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.toggle('is-billing-route', !!isBilling);
@@ -1187,31 +1410,41 @@ class AppController {
       routeConfig.section === 'Customer Relationship (CRM)' ||
       routeConfig.section === 'CRM'
     )) || (
-      hash.startsWith('#/customer-reminders') ||
-      hash.startsWith('#/reminder') ||
-      hash.startsWith('#/message-templates')
-    );
+        hash.startsWith('#/customer-reminders') ||
+        hash.startsWith('#/reminder') ||
+        hash.startsWith('#/message-templates')
+      );
 
     const isMIS = (routeConfig && (
       routeConfig.module === window.MisReportsModule ||
       routeConfig.section === 'MIS Reports'
-    )) || hash.startsWith('#/mis-reports');
+    )) || hash.startsWith('#/mis-reports') || hash === '#/reports';
 
     const isTopTabsModule = isBilling || isCRM || isMIS || (routeConfig && (
-      routeConfig.section === 'Masters' || 
-      routeConfig.section === 'Organization & Facility Setup' || 
-      routeConfig.section === 'User Roles & Security' || 
-      routeConfig.section === 'Organization & Location' || 
-      routeConfig.section === 'Common Master' || 
-      routeConfig.section === 'Store Master Setup' || 
-      routeConfig.section === 'Store & Inventory Master' || 
-      routeConfig.section === 'Store & Inventory' || 
-      routeConfig.section === 'Item Master Setup' || 
+      routeConfig.section === 'Masters' ||
+      routeConfig.section === 'Organization & Facility Setup' ||
+      routeConfig.section === 'User Roles & Security' ||
+      routeConfig.section === 'Organization & Location' ||
+      routeConfig.section === 'Common Master' ||
+      routeConfig.section === 'Store Master Setup' ||
+      routeConfig.section === 'Store & Inventory Master' ||
+      routeConfig.section === 'Store & Inventory' ||
+      routeConfig.section === 'Human Resources (HR)' ||
+      routeConfig.section === 'Item Master Setup' ||
+      routeConfig.section === 'Inventory Management' ||
       routeConfig.section === 'Inventory & Logistics' ||
+      routeConfig.section === 'Procurement' ||
+      hash === '#/orders' ||
+      hash === '#/grn' ||
+      hash === '#/suppliers' ||
+      hash.startsWith('#/returns') ||
       hash === '#/inventory' ||
       hash.startsWith('#/opening-balance') ||
       hash.startsWith('#/inventory-opening') ||
-      hash === '#/transfers'
+      hash === '#/adjustments' ||
+      hash === '#/transfers' ||
+      hash === '#/receive-transfers' ||
+      hash === '#/reports'
     ));
 
     if (pageTopBar) {
@@ -1306,16 +1539,10 @@ class AppController {
           if (!window.BillingModule._explicitNavigationContext && !window.BillingModule.activeBillingBillId) {
             window.BillingModule.activeBillingBillId = null;
           }
-        } else if (hash === '#/draft-bills') {
+        } else if (hash === '#/final-bills') {
           window.BillingModule.activeTab = 'CUSTOMER_BILLING';
-          if (!window.BillingModule._explicitNavigationContext && !window.BillingModule.activeBillingBillId) {
-            window.BillingModule.activeBillingBillId = null;
-          }
-          if (!window.BillingModule.customerBillingFilter || window.BillingModule.customerBillingFilter === 'ALL') {
-            window.BillingModule.customerBillingFilter = 'DRAFT';
-          }
-        } else if (hash === '#/final-bills' || hash === '#/bill-list') {
-          window.BillingModule.activeTab = 'FINAL_BILLS';
+        } else if (hash === '#/counter-sale') {
+          window.BillingModule.activeTab = 'COUNTER_SALE';
         } else if (hash === '#/vehicle-delivery') {
           window.BillingModule.activeTab = 'DELIVERY';
         } else if (hash === '#/billing' || hash === '#/billing-dashboard') {
@@ -1329,6 +1556,13 @@ class AppController {
       }
       routeConfig.module.render(container);
       if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (typeof window.initSubModuleNav === 'function') {
+        window.initSubModuleNav(container);
+      }
+      if (typeof window.scrollActiveSubModuleIntoView === 'function') {
+        setTimeout(() => window.scrollActiveSubModuleIntoView(container), 25);
+      }
+      this.updateModuleSubNav(hash);
     }
   }
 
@@ -1363,13 +1597,6 @@ class AppController {
   openQuickActionModal() {
     const actions = [
       {
-        perm: 'REQUISITIONS',
-        icon: '📝',
-        title: 'Purchase Requisition',
-        desc: 'Raise material demand',
-        onClick: "window.State.closeModal(); window.RequisitionsModule.showCreateModal();"
-      },
-      {
         perm: 'ORDERS',
         icon: '📑',
         title: 'Purchase Order',
@@ -1381,14 +1608,7 @@ class AppController {
         icon: '📥',
         title: 'Goods Receipt (GRN)',
         desc: 'Receive supplier delivery',
-        onClick: "window.State.closeModal(); window.GoodsReceiptModule.showInwardModal();"
-      },
-      {
-        perm: 'DISPATCH',
-        icon: '🚚',
-        title: 'Outbound Gate Pass',
-        desc: 'Dispatch sales shipment',
-        onClick: "window.State.closeModal(); window.DispatchModule.showCreateShipmentModal();"
+        onClick: "window.State.closeModal(); window.GoodsReceiptModule.openNewInwardModal();"
       },
       {
         perm: 'ADJUSTMENTS',
@@ -1488,7 +1708,7 @@ class AppController {
       if (window.State && typeof window.State.closeModal === 'function') {
         window.State.closeModal();
       }
-    } catch (_) {}
+    } catch (_) { }
 
     // Force close any open overlays or dropdowns
     const overlay = document.getElementById('global-modal-overlay');
@@ -1582,7 +1802,7 @@ class AppController {
           <div style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: var(--radius-md); padding: 14px;">
             <div style="font-weight: 600; font-size: 12.5px; color: var(--primary-200); margin-bottom: 6px;">🔐 Security & Access Rights</div>
             <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
-              Granted full approval authority over Purchase Requisitions (PR), Purchase Orders (PO), Quality Hold releases, Inter-Facility Stock Transfers, and physical inventory balance adjustments.
+              Granted full approval authority over Purchase Orders (PO), Inter-Facility Stock Transfers, and physical inventory balance adjustments.
             </div>
           </div>
         </div>
@@ -1599,31 +1819,31 @@ class AppController {
 window.App = new AppController();
 
 // Global bindings for inline onclick attributes
-window.toggleModuleGroup = function(headerEl) {
+window.toggleModuleGroup = function (headerEl) {
   if (window.App && typeof window.App.toggleModuleGroup === 'function') {
     window.App.toggleModuleGroup(headerEl);
   }
 };
 
-window.toggleSidebarPin = function() {
+window.toggleSidebarPin = function () {
   if (window.App && typeof window.App.toggleSidebarPin === 'function') {
     window.App.toggleSidebarPin();
   }
 };
 
-window.setThemeMode = function(mode) {
+window.setThemeMode = function (mode) {
   if (window.App && typeof window.App.setThemeMode === 'function') {
     window.App.setThemeMode(mode);
   }
 };
 
-window.toggleTheme = function() {
+window.toggleTheme = function () {
   if (window.App && typeof window.App.toggleTheme === 'function') {
     window.App.toggleTheme();
   }
 };
 
-window.handleSignOut = function(bypassConfirm) {
+window.handleSignOut = function (bypassConfirm) {
   if (window.App && typeof window.App.handleSignOut === 'function') {
     window.App.handleSignOut(bypassConfirm);
   } else {
@@ -1631,7 +1851,7 @@ window.handleSignOut = function(bypassConfirm) {
   }
 };
 
-window.performSignOut = function() {
+window.performSignOut = function () {
   if (window.App && typeof window.App.performSignOut === 'function') {
     window.App.performSignOut();
   } else {
@@ -1641,43 +1861,113 @@ window.performSignOut = function() {
 };
 
 /* ==========================================================================
-   INVENTORY & LOGISTICS SUB-MODULE NAVIGATION TABS (BRD COMPLIANT)
-   Renders horizontal tabs for instant switching across Inventory sub-modules
+   INVENTORY MANAGEMENT SUB-MODULE NAVIGATION TABS (DEPRECATED: Handled by Universal Subnav)
    ========================================================================== */
-window.renderInventoryLogisticsTabs = function(activeHash) {
-  const current = (activeHash || (typeof window !== 'undefined' && window.location ? window.location.hash : '#/inventory')).split('?')[0];
-  const tabs = [
-    { key: 'inventory', label: 'Stock Balances', route: '#/inventory', perm: 'INVENTORY' },
-    { key: 'opening-balance', label: 'Opening Balance', route: '#/opening-balance', perm: 'OPENING_BALANCE' },
-    { key: 'transfers', label: 'Stock Transfer', route: '#/transfers', perm: 'TRANSFERS' },
-    { key: 'receive-transfers', label: 'Receive Stock Transfer', route: '#/receive-transfers', perm: 'RECEIVE_TRANSFERS' }
-  ];
-
-  const visibleTabs = tabs.filter(t => {
-    if (window.App && typeof window.App.canAccessRoute === 'function') {
-      return window.App.canAccessRoute(t.route);
-    }
-    if (window.State && typeof window.State.hasPermission === 'function') {
-      return window.State.hasPermission(t.perm, 'VIEW');
-    }
-    return true;
-  });
-
-  return `
-    <div class="tabs-header inventory-logistics-tabs" style="margin-top: 0 !important; margin-bottom: 4px !important; overflow-x: auto; white-space: nowrap;">
-      ${visibleTabs.map(t => {
-        const isActive = (current === t.route || 
-          (t.key === 'inventory' && current === '#/inventory') ||
-          (t.key === 'opening-balance' && (current.startsWith('#/opening-balance') || current.startsWith('#/inventory-opening') || current.startsWith('#/opening-balance-config'))) ||
-          (t.key === 'transfers' && current === '#/transfers') ||
-          (t.key === 'receive-transfers' && (current === '#/receive-transfers' || current === '#/receive-stock-transfer')));
-        return `
-          <button type="button" class="tab-btn ${isActive ? 'active' : ''}" onclick="window.location.hash='${t.route}'" style="cursor: pointer;">
-            <span>${t.label}</span>
-          </button>
-        `;
-      }).join('')}
-    </div>
-  `;
+window.renderInventoryLogisticsTabs = function (activeHash) {
+  // Handled by universal-submodule-nav with billing pill format
+  return '';
 };
+
+/* ==========================================================================
+   UNIVERSAL TRANSACTION QUANTITY ENFORCEMENT
+   - System should not allow negative (-9)
+   - System should not allow more than 6 digits (999999)
+   - Minimum qty should not be greater than max qty
+   - System should not allow decimal point if decimal check box is disabled
+   ========================================================================== */
+(function () {
+  function isTransactionQtyInput(target) {
+    if (!target || target.tagName !== 'INPUT') return false;
+    if (target.matches('.adj-qty-input, .grn-po-recv-qty, .direct-row-qty, .po-qty-input, [data-ob-qty-row], #new-trf-qty, .trf-qty-input, .rtv-qty-input, #add-jc-part-qty, #tx-cfg-min-qty, #tx-cfg-max-qty, [data-transaction-qty], .tx-qty-input')) {
+      return true;
+    }
+    const idOrClass = (target.id || '') + ' ' + (target.className || '');
+    if (/qty|quantity|count/i.test(idOrClass) && !/price|cost|rate|total|discount|tax/i.test(idOrClass)) {
+      return true;
+    }
+    return false;
+  }
+
+  function getElementDecimalAllowance(inputEl) {
+    if (inputEl.dataset.allowDecimal !== undefined) {
+      return inputEl.dataset.allowDecimal === 'true';
+    }
+    const cfgCb = document.getElementById('tx-cfg-allow-decimal');
+    if (cfgCb && (inputEl.id === 'tx-cfg-min-qty' || inputEl.id === 'tx-cfg-max-qty')) {
+      return cfgCb.checked;
+    }
+    const step = inputEl.getAttribute('step');
+    if (step === '1') return false;
+    if (step && Number(step) < 1) return true;
+    return false;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (!isTransactionQtyInput(e.target)) return;
+    const inputEl = e.target;
+    const key = e.key;
+
+    // Disallow negative and exponential keys
+    if (['-', '+', 'e', 'E'].includes(key)) {
+      e.preventDefault();
+      return;
+    }
+
+    const allowDec = getElementDecimalAllowance(inputEl);
+    // Disallow decimal point if decimal check box is disabled
+    if (key === '.' || key === 'Decimal') {
+      if (!allowDec) {
+        e.preventDefault();
+        return;
+      }
+      if (inputEl.value && inputEl.value.includes('.')) {
+        e.preventDefault();
+        return;
+      }
+    }
+
+    // Disallow more than 6 digits (999999)
+    if (/^[0-9]$/.test(key)) {
+      const selStart = (typeof inputEl.selectionStart === 'number') ? inputEl.selectionStart : 0;
+      const selEnd = (typeof inputEl.selectionEnd === 'number') ? inputEl.selectionEnd : 0;
+      if (selStart === selEnd) {
+        const cur = inputEl.value || '';
+        const dotIdx = cur.indexOf('.');
+        if (dotIdx === -1 || selStart <= dotIdx) {
+          const intDigits = (dotIdx === -1 ? cur : cur.slice(0, dotIdx)).replace(/^0+/, '');
+          if (intDigits.length >= 6) {
+            e.preventDefault();
+            return;
+          }
+        }
+      }
+    }
+  }, true);
+
+  document.addEventListener('input', function (e) {
+    if (!isTransactionQtyInput(e.target)) return;
+    const inputEl = e.target;
+    let val = String(inputEl.value ?? '');
+    // Sanitize negative signs
+    val = val.replace(/[-+eE]/g, '');
+
+    const allowDec = getElementDecimalAllowance(inputEl);
+    if (!allowDec) {
+      val = val.replace(/\..*$/, '');
+      if (val.length > 6) val = val.slice(0, 6);
+    } else {
+      const parts = val.split('.');
+      if (parts[0].length > 6) parts[0] = parts[0].slice(0, 6);
+      if (parts.length > 1) {
+        val = parts[0] + '.' + parts.slice(1).join('').slice(0, 6);
+      } else {
+        val = parts[0];
+      }
+    }
+    if (Number(val) > 999999) val = '999999';
+    if (inputEl.value !== val) {
+      inputEl.value = val;
+    }
+  }, true);
+})();
 
