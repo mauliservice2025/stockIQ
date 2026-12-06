@@ -243,7 +243,8 @@
   gap: 10px;
 }
 
-.toolbar-left, .toolbar-right {
+.toolbar-left,
+.toolbar-right {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -432,25 +433,30 @@
   border: 1px solid var(--color-warning-border);
 }
 
-.status-approved, .status-completed, .status-accepted {
+.status-approved,
+.status-completed,
+.status-accepted {
   background: var(--color-success-bg);
   color: var(--color-success);
   border: 1px solid var(--color-success-border);
 }
 
-.status-rejected, .status-cancelled {
+.status-rejected,
+.status-cancelled {
   background: var(--color-danger-bg);
   color: var(--color-danger);
   border: 1px solid var(--color-danger-border);
 }
 
-.status-in-transit, .status-released {
+.status-in-transit,
+.status-released {
   background: var(--color-info-bg);
   color: var(--color-info);
   border: 1px solid var(--color-info-border);
 }
 
-.status-quarantine, .status-hold {
+.status-quarantine,
+.status-hold {
   background: var(--color-purple-bg);
   color: var(--color-purple);
   border: 1px solid var(--color-purple-border);
@@ -744,11 +750,11 @@ textarea.form-control {
   padding: 20px;
 }
 
-.modal.active > .modal-backdrop {
+.modal.active>.modal-backdrop {
   z-index: 0;
 }
 
-.modal.active > .modal-dialog {
+.modal.active>.modal-dialog {
   position: relative;
   z-index: 1;
 }
@@ -878,10 +884,12 @@ textarea.form-control {
   flex-direction: column;
   gap: 8px;
 }
+
 .ob-compact-form .form-group {
   margin-bottom: 0 !important;
   min-width: 0;
 }
+
 .ob-compact-form .form-label {
   font-size: 11px !important;
   font-weight: 600 !important;
@@ -892,20 +900,24 @@ textarea.form-control {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 .ob-compact-form input.form-control,
 .ob-compact-form select.form-control {
   height: 28px !important;
   font-size: 11.5px !important;
   padding: 2px 7px !important;
 }
+
 .ob-compact-form .data-table th,
 .ob-compact-form .data-table td {
   padding: 4px 6px !important;
   vertical-align: middle;
 }
+
 .modal-fullscreen .ob-compact-form {
   gap: 10px;
 }
+
 .modal-fullscreen .ob-modal-table-wrap {
   max-height: calc(100vh - 215px) !important;
 }
@@ -914,9 +926,11 @@ textarea.form-control {
 .modal-container.modal-fullscreen:has(#new-adj-form) .modal-header {
   padding: 8px 16px !important;
 }
+
 .modal-container.modal-fullscreen:has(#new-adj-form) .modal-body {
   padding: 6px 14px !important;
 }
+
 .modal-fullscreen #new-adj-form {
   gap: 6px !important;
 }
@@ -927,11 +941,13 @@ textarea.form-control {
   flex-direction: column;
   gap: 3px;
 }
+
 .jc-compact-form .form-group {
   margin-bottom: 0 !important;
   gap: 1px !important;
   min-width: 0;
 }
+
 .jc-compact-form .form-label {
   font-size: 9.5px !important;
   font-weight: 600 !important;
@@ -942,6 +958,7 @@ textarea.form-control {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 .jc-compact-form input.form-control,
 .jc-compact-form select.form-control {
   height: 22px !important;
@@ -950,15 +967,18 @@ textarea.form-control {
   line-height: 1.2 !important;
   border-radius: 4px !important;
 }
+
 .jc-compact-form input::placeholder,
 .jc-compact-form textarea::placeholder {
   font-size: 10px !important;
   line-height: 1.1 !important;
 }
+
 .jc-compact-form select option {
   font-size: 11px !important;
   padding: 2px 4px !important;
 }
+
 .jc-compact-form textarea.form-control {
   font-size: 10.5px !important;
   height: 24px !important;
@@ -970,6 +990,7 @@ textarea.form-control {
   border-radius: 4px !important;
   transition: height 0.15s ease;
 }
+
 .jc-compact-form textarea.form-control:focus {
   height: 40px !important;
 }
@@ -1208,6 +1229,7 @@ body:not(.light-theme) .submodule-tab-btn.active .badge {
   .submodule-nav-wrapper {
     margin-bottom: 8px !important;
   }
+
   .submodule-tab-btn,
   .submodule-nav-wrapper .tab-btn {
     height: 38px !important;
@@ -1223,11 +1245,13 @@ body:not(.light-theme) .submodule-tab-btn.active .badge {
     margin-bottom: 6px !important;
     border-radius: 0 !important;
   }
+
   .submodule-nav-header,
   .tabs-header.submodule-nav-header,
   .submodule-nav-wrapper .tabs-header {
     padding: 0 2px 4px 2px !important;
   }
+
   .submodule-tab-btn,
   .submodule-nav-wrapper .tab-btn {
     height: 36px !important;
@@ -1311,7 +1335,8 @@ body:not(.light-theme) .submodule-tab-btn.active .badge {
   transition: opacity var(--transition-fast);
 }
 
-.step-node.active, .step-node.completed {
+.step-node.active,
+.step-node.completed {
   opacity: 1;
 }
 
@@ -1391,6 +1416,7 @@ body:not(.light-theme) .submodule-tab-btn.active .badge {
     transform: translateX(100%);
     opacity: 0;
   }
+
   to {
     transform: translateX(0);
     opacity: 1;
@@ -1654,6 +1680,7 @@ textarea::placeholder,
 
 /* 1. Touch targets and smooth scrolling base */
 @media (pointer: coarse) {
+
   .btn,
   .tab-btn,
   .form-control,
@@ -1741,6 +1768,7 @@ textarea::placeholder,
 
 /* 5. Breakpoint: Mobile & Small Tablet (<= 768px) */
 @media (max-width: 768px) {
+
   /* Modals: mobile card sheets */
   .modal-overlay {
     padding: 6px;
@@ -1842,7 +1870,7 @@ textarea::placeholder,
     gap: 8px !important;
   }
 
-  .store-submodules-nav > div {
+  .store-submodules-nav>div {
     width: 100%;
     justify-content: center;
   }
@@ -1855,6 +1883,7 @@ textarea::placeholder,
 
 /* 6. Breakpoint: Compact Mobile Screens (<= 640px) */
 @media (max-width: 640px) {
+
   /* KPI 2-Column Grid */
   .kpi-grid {
     grid-template-columns: repeat(2, 1fr) !important;
@@ -1921,8 +1950,8 @@ textarea::placeholder,
   .filter-input,
   .filter-select,
   .toolbar .btn,
-  .toolbar-left > *,
-  .toolbar-right > * {
+  .toolbar-left>*,
+  .toolbar-right>* {
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
@@ -1942,7 +1971,7 @@ textarea::placeholder,
     gap: 10px !important;
   }
 
-  .card-header > div {
+  .card-header>div {
     width: 100% !important;
     flex-wrap: wrap !important;
   }
@@ -2023,8 +2052,8 @@ textarea::placeholder,
 }
 
 .billing-top-nav-card,
-.billing-module-container > .billing-top-nav-card,
-.reminder-module-container > .billing-top-nav-card {
+.billing-module-container>.billing-top-nav-card,
+.reminder-module-container>.billing-top-nav-card {
   margin-bottom: 0 !important;
   border-bottom: 1px solid var(--border-subtle) !important;
   border-bottom-left-radius: 0 !important;
@@ -2038,9 +2067,9 @@ textarea::placeholder,
 }
 
 .billing-module-container #billing-subview-container,
-.billing-module-container #billing-subview-container > div,
+.billing-module-container #billing-subview-container>div,
 .reminder-module-container #reminder-subview-container,
-.reminder-module-container #reminder-subview-container > div {
+.reminder-module-container #reminder-subview-container>div {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -2048,10 +2077,10 @@ textarea::placeholder,
   width: 100%;
 }
 
-.billing-module-container #billing-subview-container > .content-card,
-.billing-module-container #billing-subview-container > div:not(.billing-dashboard-view) > .content-card,
-.reminder-module-container #reminder-subview-container > .content-card,
-.reminder-module-container #reminder-subview-container > div > .content-card,
+.billing-module-container #billing-subview-container>.content-card,
+.billing-module-container #billing-subview-container>div:not(.billing-dashboard-view)>.content-card,
+.reminder-module-container #reminder-subview-container>.content-card,
+.reminder-module-container #reminder-subview-container>div>.content-card,
 .estimate-management-screen-card {
   display: flex;
   flex-direction: column;
@@ -2070,12 +2099,14 @@ textarea::placeholder,
   min-height: 0;
   flex: 1 1 auto;
 }
+
 .billing-dashboard-view .content-card,
 .billing-dashboard-view .dashboard-stepper-card {
   flex: none !important;
   height: auto !important;
   min-height: auto !important;
 }
+
 .billing-dashboard-view .content-card {
   border-top: 1px solid var(--border-subtle) !important;
   border-radius: var(--radius-md) !important;
@@ -2100,8 +2131,16 @@ table,
 th,
 td,
 label,
-h1, h2, h3, h4, h5, h6,
-p, span, div, a {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+span,
+div,
+a {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -2245,23 +2284,23 @@ input[type="search"],
 input.search-input,
 input[id*="search" i],
 input[class*="search" i],
-div:has(> span[style*="position: absolute"]) > input,
-div:has(> span:first-child) > input.form-control[placeholder*="Search" i],
-div:has(> span:first-child) > input.form-control[placeholder*="search" i],
-div:has(> span:first-child) > input.filter-input {
+div:has(> span[style*="position: absolute"])>input,
+div:has(> span:first-child)>input.form-control[placeholder*="Search" i],
+div:has(> span:first-child)>input.form-control[placeholder*="search" i],
+div:has(> span:first-child)>input.filter-input {
   padding-left: 32px !important;
 }
 
 /* Clear button spacing on right when search input has a clear button */
-div:has(> button[onclick*="search" i]) > input,
-div:has(> button[onclick*="Search"]) > input,
-div:has(> button[title*="Clear" i]) > input,
-div:has(> button[style*="position: absolute; right"]) > input {
+div:has(> button[onclick*="search" i])>input,
+div:has(> button[onclick*="Search"])>input,
+div:has(> button[title*="Clear" i])>input,
+div:has(> button[style*="position: absolute; right"])>input {
   padding-right: 28px !important;
 }
 
 /* Ensure search icon is properly aligned vertically and cannot block clicks */
-div:has(> input) > span:first-child,
+div:has(> input)>span:first-child,
 .search-icon-left,
 .sidebar-search-icon {
   pointer-events: none !important;
@@ -2408,9 +2447,9 @@ body.light-theme .tab-btn.active {
 }
 
 /* Universal Full Viewport Expansion for all Module Screens */
-.main-content > div:not(.modal-overlay):not(.toast-container):not(.tabs-header):not(.inventory-logistics-tabs):not(.user-management-nav-ribbon):not(.kpi-grid):not(.dash-kpi-grid):not(.lifecycle-stepper),
-.main-content > .content-card,
-.main-content > form {
+.main-content>div:not(.modal-overlay):not(.toast-container):not(.tabs-header):not(.inventory-logistics-tabs):not(.user-management-nav-ribbon):not(.kpi-grid):not(.dash-kpi-grid):not(.lifecycle-stepper),
+.main-content>.content-card,
+.main-content>form {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -2419,8 +2458,8 @@ body.light-theme .tab-btn.active {
 }
 
 .kpi-grid,
-.main-content > .kpi-grid,
-.main-content > div.kpi-grid {
+.main-content>.kpi-grid,
+.main-content>div.kpi-grid {
   display: grid !important;
   grid-template-columns: repeat(4, 1fr) !important;
   grid-auto-flow: row !important;
@@ -2430,7 +2469,7 @@ body.light-theme .tab-btn.active {
   flex: 0 0 auto !important;
 }
 
-.main-content > .tabs-header {
+.main-content>.tabs-header {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
@@ -2443,7 +2482,7 @@ body.light-theme .tab-btn.active {
   overflow-y: hidden !important;
 }
 
-.main-content > .content-card:not(.billing-top-nav-card):not(.top-nav-card) {
+.main-content>.content-card:not(.billing-top-nav-card):not(.top-nav-card) {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -2932,10 +2971,12 @@ body.light-theme .form-control:focus {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
   :root {
     --bg-surface: #ffffff !important;
     --text-primary: #0f172a !important;
@@ -2947,6 +2988,7 @@ body.light-theme .form-control:focus {
     --color-success: #059669 !important;
     --color-danger: #dc2626 !important;
   }
+
   #app,
   .app-sidebar,
   .app-header,
@@ -2959,12 +3001,14 @@ body.light-theme .form-control:focus {
   button {
     display: none !important;
   }
+
   .modal-overlay {
     position: static !important;
     background: transparent !important;
     padding: 0 !important;
     display: block !important;
   }
+
   .modal-container {
     box-shadow: none !important;
     border: none !important;
@@ -2974,9 +3018,11 @@ body.light-theme .form-control:focus {
     background: #ffffff !important;
     color: #0f172a !important;
   }
+
   .modal-body {
     padding: 0 !important;
   }
+
   #printable-tax-invoice,
   #printable-estimate,
   #printable-estimate-quotation,
@@ -2995,6 +3041,7 @@ body.light-theme .form-control:focus {
     max-height: none !important;
     overflow: visible !important;
   }
+
   #printable-tax-invoice *,
   #printable-estimate *,
   #printable-estimate-quotation *,
@@ -3004,6 +3051,7 @@ body.light-theme .form-control:focus {
     max-height: none !important;
     overflow: visible !important;
   }
+
   #printable-tax-invoice th,
   #printable-estimate th,
   #printable-estimate-quotation th,
@@ -3014,6 +3062,7 @@ body.light-theme .form-control:focus {
     color: #334155 !important;
     border-bottom: 1.5px solid #cbd5e1 !important;
   }
+
   @page {
     size: auto;
     margin: 8mm 10mm;
@@ -3172,4 +3221,4 @@ input.adj-qty-input,
   appearance: textfield !important;
 }
 
-
+.test {}
